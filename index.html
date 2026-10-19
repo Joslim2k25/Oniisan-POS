@@ -439,6 +439,7 @@ button{cursor:pointer;font-family:inherit}
       <div id="empList"><div style="text-align:center;padding:20px;color:#ccc;font-size:12px">Loading employees...</div></div>
     </div>
     <button class="open-pos-btn" id="openPosBtn" onclick="openPosOrAdmin()">OPEN POS</button>
+    <button class="open-pos-btn" id="openKitchenBtn" style="display:none;background:#1a1a1a" onclick="window.location.href='kitchen.html'">🍳 OPEN KITCHEN</button>
     <button class="back-role-btn" onclick="logoutCashier()">← Change Role / Logout</button>
 
     <!-- SALES SUMMARY FOR SM REPORT -->
@@ -1788,17 +1789,11 @@ async function checkUnifiedPin(){
       goScreen('adminScreen');
       setActiveTab('dashboard');
       renderTabContent('dashboard');
-    } else if(emp.role==='cook'){
-      // Cook goes directly to kitchen display
-      showToast('🍳 Welcome to Kitchen, '+emp.name+'!');
-      clearEmpSelection();
-      setTimeout(()=>{
-        const base=window.location.href.substring(0,window.location.href.lastIndexOf('/')+1);
-        window.location.href=base+'kitchen.html';
-      },800);
-      return;
     } else {
-      // go to cashier time record
+      // Cashier AND cook both land on the Time Record screen first (TIME IN / BREAK / TIME OUT).
+      // Cooks get an extra Kitchen button there instead of being redirected straight to the kitchen display.
+      const kb=document.getElementById('openKitchenBtn');
+      if(kb) kb.style.display=(emp.role==='cook')?'block':'none';
       goScreen('loginScreen');
       refreshEmpStatusFromDB().then(renderEmpList);
       renderEmpList();
@@ -4871,7 +4866,8 @@ async function showMonthlyPaymentDetail(dk,type){
   const matching=isDiscount
     ? dayTxns.filter(t=>t.discount&&t.discount!=='none'&&(t.discount_amount||0)>0)
     : dayTxns.filter(t=>t.payment_method===type);
-  const total=matching.reduce((s,t)=>s+(isDiscount?(t.discount_amount||0):(t.total||0)),0);
+  const total=matching.reduce((s,t)=>s+(isDiscount?discountSplit(t).discount:(t.total||0)),0); // Discount only (VAT exemption is shown separately)
+  const totalVat=isDiscount?matching.reduce((s,t)=>s+discountSplit(t).vat,0):0;
 
   document.getElementById('paymentDetailTitle').textContent=`${PAYMENT_LABELS[type]||type} — ${dk} (${matching.length} ${matching.length===1?'order':'orders'})`;
   document.getElementById('paymentDetailContent').innerHTML=matching.length?`
@@ -4885,6 +4881,7 @@ async function showMonthlyPaymentDetail(dk,type){
         ${isDiscount?'<th style="text-align:center;padding:6px 8px;color:var(--muted);font-size:10px;text-transform:uppercase">ID Photo</th>':''}
         ${isCashless?'<th style="text-align:center;padding:6px 8px;color:var(--muted);font-size:10px;text-transform:uppercase">Proof</th>':''}
         <th style="text-align:right;padding:6px 8px;color:var(--muted);font-size:10px;text-transform:uppercase">${isDiscount?'Discount':'Amount'}</th>
+        ${isDiscount?'<th style="text-align:right;padding:6px 8px;color:var(--muted);font-size:10px;text-transform:uppercase">VAT Exempt</th>':''}
       </tr></thead>
       <tbody>
         ${matching.map(t=>`<tr style="border-bottom:1px solid #f5f5f5">
@@ -4895,12 +4892,14 @@ async function showMonthlyPaymentDetail(dk,type){
           ${isDiscount?`<td style="padding:6px 8px;text-transform:uppercase;font-size:11px">${t.discount||'—'}</td>`:''}
           ${isDiscount?`<td style="padding:6px 8px;text-align:center">${t.discount_id_photo?`<img src="${t.discount_id_photo}" onclick="zoomImage(this.src)" style="width:36px;height:36px;object-fit:cover;border-radius:6px;border:1px solid var(--border);cursor:pointer" title="Click to view full size"/>`:'<span style="color:#ccc;font-size:10px">No photo</span>'}</td>`:''}
           ${isCashless?`<td style="padding:6px 8px;text-align:center">${t.cashless_proof_photo?`<img src="${t.cashless_proof_photo}" onclick="zoomImage(this.src)" style="width:36px;height:36px;object-fit:cover;border-radius:6px;border:1px solid var(--border);cursor:pointer" title="Click to view full size"/>`:'<span style="color:#ccc;font-size:10px">No screenshot</span>'}</td>`:''}
-          <td style="padding:6px 8px;text-align:right;font-weight:700">${fmt(isDiscount?(t.discount_amount||0):(t.total||0))}</td>
+          <td style="padding:6px 8px;text-align:right;font-weight:700">${fmt(isDiscount?discountSplit(t).discount:(t.total||0))}</td>
+          ${isDiscount?`<td style="padding:6px 8px;text-align:right;font-weight:700">${fmt(discountSplit(t).vat)}</td>`:''}
         </tr>`).join('')}
       </tbody>
       <tfoot><tr style="border-top:2px solid var(--border);font-weight:800">
         <td colspan="${isDiscount?6:(isCashless?5:4)}" style="padding:8px">TOTAL</td>
         <td style="padding:8px;text-align:right">${fmt(total)}</td>
+        ${isDiscount?`<td style="padding:8px;text-align:right">${fmt(totalVat)}</td>`:''}
       </tr></tfoot>
     </table>`
     : '<div style="text-align:center;color:#ccc;padding:30px">No matching transactions found.</div>';
@@ -4985,7 +4984,8 @@ function showDiscountIdLog(mk){
     g.types.add((t.discount||'').toUpperCase());
     g.dates.add(manilaDateKey(t.ts));
     g.count++;
-    g.total+=(t.discount_amount||0);
+    g.total+=discountSplit(t).discount;
+    g.vat=(g.vat||0)+discountSplit(t).vat;
     g.rows.push(t);
   });
   const list=Object.values(groups).sort((a,b)=>b.count-a.count);
@@ -5002,6 +5002,7 @@ function showDiscountIdLog(mk){
         <th style="text-align:center;padding:6px 8px;color:var(--muted);font-size:10px;text-transform:uppercase">Times Used</th>
         <th style="text-align:left;padding:6px 8px;color:var(--muted);font-size:10px;text-transform:uppercase">Dates</th>
         <th style="text-align:right;padding:6px 8px;color:var(--muted);font-size:10px;text-transform:uppercase">Total Discount</th>
+        <th style="text-align:right;padding:6px 8px;color:var(--muted);font-size:10px;text-transform:uppercase">VAT Exempt</th>
       </tr></thead>
       <tbody>
         ${list.map(g=>{
@@ -5013,6 +5014,7 @@ function showDiscountIdLog(mk){
           <td style="padding:6px 8px;text-align:center;font-weight:800;${flagged?'color:#c0392b':''}">${g.count}</td>
           <td style="padding:6px 8px;font-size:10.5px">${[...g.dates].sort().join(', ')}</td>
           <td style="padding:6px 8px;text-align:right;font-weight:700">${fmt(g.total)}</td>
+          <td style="padding:6px 8px;text-align:right;font-weight:700">${fmt(g.vat||0)}</td>
         </tr>`;}).join('')}
       </tbody>
       <tfoot><tr style="border-top:2px solid var(--border);font-weight:800">
@@ -5020,6 +5022,7 @@ function showDiscountIdLog(mk){
         <td style="padding:8px;text-align:center">${txns.length}</td>
         <td></td>
         <td style="padding:8px;text-align:right">${fmt(list.reduce((s,g)=>s+g.total,0))}</td>
+        <td style="padding:8px;text-align:right">${fmt(list.reduce((s,g)=>s+(g.vat||0),0))}</td>
       </tr></tfoot>
     </table>`
     : '<div style="text-align:center;color:#ccc;padding:30px">No PWD/Senior discounts logged this month.</div>';
