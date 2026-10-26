@@ -2576,7 +2576,7 @@ async function renderRecentOrders(){
         <div style="font-size:13px;font-weight:800;color:var(--green)">${fmt(t.total||0)}</div>
         <div style="font-size:9px;font-weight:700;text-transform:uppercase;color:var(--muted)">${t.payment_method||'cash'}</div>
       </div>
-      ${t.id?`<button onclick="voidTransaction('${t.id}','${t.or_num}')" style="padding:3px 8px;background:var(--red-light);color:var(--red);border:1px solid #f5b7b1;border-radius:6px;font-size:10px;font-weight:800;cursor:pointer">VOID</button>`:''}
+      ${t.id&&isVoidManager()?`<button onclick="voidTransaction('${t.id}','${t.or_num}')" style="padding:3px 8px;background:var(--red-light);color:var(--red);border:1px solid #f5b7b1;border-radius:6px;font-size:10px;font-weight:800;cursor:pointer">VOID</button>`:''}
     </div>`).join('');
 }
 
@@ -3991,6 +3991,7 @@ async function renderSalesLog(dateKey,silent){
 
 async function voidTransaction(id, orNum){
   if(!currentLoginEmp){showToast('Mag-login muna.');return;}
+  if(!isVoidManager()){showToast('🔒 Walang access sa void. Manager lang.');return;} // cashiers cannot void, even with a PIN
   if(!id||id===orNum){showToast('Hindi ma-void: walang transaction ID. I-refresh ang Sales Log at subukan ulit.');return;}
   // A SECOND code is required to void. It is checked by the database (void_transaction), not here, so it
   // cannot be bypassed from the browser. The voider's name, reason, machine and time are recorded.
@@ -4018,13 +4019,14 @@ async function voidTransaction(id, orNum){
       <button onclick="document.getElementById('voidApprovalOverlay').remove()" style="flex:1;padding:11px;background:#f1f5f9;border:none;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer">Cancel</button>
       <button id="voidApprovalBtn" onclick="submitVoidApproval('${id}','${orNum}')" style="flex:1;padding:11px;background:#c0392b;color:#fff;border:none;border-radius:10px;font-weight:800;font-size:13px;cursor:pointer">VOID</button>
     </div>
-    ${isAdminRole(currentRole)?'':`<button id="voidRequestBtn" onclick="submitVoidRequest('${id}','${orNum}')" style="width:100%;margin-top:8px;padding:10px;background:#fff7e6;color:#9a6700;border:1px solid #f0d49a;border-radius:10px;font-weight:800;font-size:12px;cursor:pointer">🔔 I-request sa manager (walang PIN)</button>`}
+    ${isVoidManager()?'':`<button id="voidRequestBtn" onclick="submitVoidRequest('${id}','${orNum}')" style="width:100%;margin-top:8px;padding:10px;background:#fff7e6;color:#9a6700;border:1px solid #f0d49a;border-radius:10px;font-weight:800;font-size:12px;cursor:pointer">🔔 I-request sa manager (walang PIN)</button>`}
   </div>`;
   document.body.appendChild(overlay);
   document.getElementById('voidReason').focus();
   document.getElementById('voidApprovalPin').addEventListener('keydown',e=>{if(e.key==='Enter')submitVoidApproval(id,orNum);});
 }
 async function submitVoidApproval(id, orNum){
+  if(!isVoidManager()){showToast('🔒 Walang access sa void. Manager lang.');return;}
   const pin=(document.getElementById('voidApprovalPin').value||'').trim();
   const sel=document.getElementById('voidReason').value;
   const note=(document.getElementById('voidReasonNote').value||'').trim();
@@ -4065,6 +4067,7 @@ async function submitVoidApproval(id, orNum){
 
 // Cashier asks the manager to void (no PIN). The manager sees a red alert and approves with their own PIN.
 async function submitVoidRequest(id, orNum){
+  if(!isVoidManager()){showToast('🔒 Walang access sa void. Manager lang.');return;}
   const sel=document.getElementById('voidReason').value;
   const note=(document.getElementById('voidReasonNote').value||'').trim();
   const errBox=document.getElementById('voidApprovalError');
