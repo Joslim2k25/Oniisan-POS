@@ -2562,6 +2562,10 @@ updateClock();
 async function renderRecentOrders(){
   const el=document.getElementById('recentOrdersList');
   if(!el)return;
+  // The order log (last orders) is for MANAGERS only. Cashiers don't see it at all — the whole card is hidden and nothing is even loaded for them.
+  const _card=el.closest('.lcard');
+  if(!isVoidManager()){ if(_card)_card.style.display='none'; el.innerHTML=''; return; }
+  if(_card)_card.style.display='';
   const txns=await sbGetTransactions();
   const last8=txns.slice(-8).reverse();
   if(!last8.length){el.innerHTML='<div style="text-align:center;padding:16px;color:#ccc;font-size:12px">No orders yet today</div>';return;}
