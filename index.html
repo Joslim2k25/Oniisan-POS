@@ -5712,9 +5712,22 @@ async function downloadMonthlyExcel(mk){
 }
 
 // ══════ X & Z READING ══════
+// Expected vs actual CASH for today (shown on both X and Z reading): Cash Sales - Expenses - SM Rental = Expected Cash; Actual = what the cashier declared.
+async function sbGetCashInfo(){
+  let exps=[],sm=0,decl=null;
+  try{exps=await sbGetExpenses();}catch(e){}
+  try{sm=await sbGetSmRentalTotal(getTodayKey());}catch(e){}
+  try{
+    const{data}=await sb.from('cash_declarations').select('declared_amount,expected_amount,variance,declared_by,created_at').eq('date_key',getTodayKey()).eq('branch','SM Bicutan').order('created_at',{ascending:false}).limit(1);
+    decl=(data&&data[0])||null;
+  }catch(e){}
+  return{expTotal:(exps||[]).reduce((s,e)=>s+(e.amount||0),0),sm:sm||0,decl};
+}
+
 async function renderXReading(){
   document.getElementById('adminBody').innerHTML='<div style="text-align:center;padding:40px;color:#ccc">Loading...</div>';
   const txns=await sbGetTransactions();
+  const cashInfo=await sbGetCashInfo();
   const now=new Date();
   document.getElementById('adminBody').innerHTML=`
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px" class="no-print">
@@ -5722,7 +5735,7 @@ async function renderXReading(){
     <button class="btn-green no-print" onclick="window.print()" style="padding:8px 16px">🖨️ Print X Reading</button>
   </div>
   <div class="card" style="max-width:500px;margin:0 auto;font-family:monospace">
-    ${buildReadingContent(txns,now,'X')}
+    ${buildReadingContent(txns,now,'X',undefined,undefined,cashInfo)}
   </div>`;
 }
 
@@ -5730,6 +5743,7 @@ async function renderZReading(){
   document.getElementById('adminBody').innerHTML='<div style="text-align:center;padding:40px;color:#ccc">Loading...</div>';
   const txns=await sbGetTransactions();
   const exps=await sbGetExpenses();
+  const cashInfo=await sbGetCashInfo();
   const now=new Date();
   document.getElementById('adminBody').innerHTML=`
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px" class="no-print">
@@ -5737,11 +5751,11 @@ async function renderZReading(){
     <button class="btn-green no-print" onclick="window.print()" style="padding:8px 16px">🖨️ Print Z Reading</button>
   </div>
   <div class="card" style="max-width:500px;margin:0 auto;font-family:monospace">
-    ${buildReadingContent(txns,now,'Z',exps,await sbGetSmRentalTotal(getTodayKey()))}
+    ${buildReadingContent(txns,now,'Z',exps,await sbGetSmRentalTotal(getTodayKey()),cashInfo)}
   </div>`;
 }
 
-function buildReadingContent(txns,now,type,exps,smRental){
+function buildReadingContent(txns,now,type,exps,smRental,cashInfo){
   const gross=txns.reduce((s,t)=>s+(t.total||0),0);
   const pmBreak={cash:0,gcash:0,maya:0,gotyme:0,card:0,grabfood:0,foodpanda:0};
   txns.forEach(t=>{if(pmBreak[t.payment_method]!==undefined)pmBreak[t.payment_method]+=(t.total||0);});
@@ -5769,6 +5783,11 @@ function buildReadingContent(txns,now,type,exps,smRental){
   const grossPre=txns.reduce((s,t)=>s+(t.subtotal!=null?t.subtotal:(t.total||0)),0);
   const smRentalAmt=smRental||0;
   const netSales=computeNetSales({gross:grossPre,discount:split.discount,vat:split.vat,cashless:nonCash,expenses:expTotal,smRental:smRentalAmt});
+  // CASH ON HAND: Expected cash = Cash Sales - Expenses - SM Rental. Actual cash = the amount the cashier declared.
+  const _ci=cashInfo||{expTotal:expTotal,sm:smRentalAmt,decl:null};
+  const expectedCash=roundCents(pmBreak.cash-_ci.expTotal-_ci.sm);
+  const _declared=_ci.decl?_ci.decl.declared_amount:null;
+  const cashVar=_declared!=null?roundCents(_declared-expectedCash):null;
   const line=(label,val,bold=false)=>`
     <div style="display:flex;justify-content:space-between;padding:2px 0;${bold?'font-weight:900;font-size:13px;':'font-size:12px;'}border-bottom:1px dotted #eee">
       <span>${label}</span><span>${val}</span>
@@ -5826,6 +5845,16 @@ function buildReadingContent(txns,now,type,exps,smRental){
     ${divider()}
     ${line('NET SALES',fmtn(netSales),true)}
     ${line('VAT Amount',fmtn(vatAmount))}
+  </div>
+  ${divider('Cash On Hand')}
+  <div style="font-size:12px;margin-bottom:6px">
+    ${line('Cash Sales',fmtn(pmBreak.cash))}
+    ${line('Less: Expenses',`(-) ${fmtn(_ci.expTotal)}`)}
+    ${line('Less: SM Rental',`(-) ${fmtn(_ci.sm)}`)}
+    ${divider()}
+    ${line('EXPECTED CASH',fmtn(expectedCash),true)}
+    ${_declared!=null?line(`ACTUAL CASH${_ci.decl.declared_by?' ('+_ci.decl.declared_by+')':''}`,fmtn(_declared),true):line('ACTUAL CASH','not yet declared')}
+    ${cashVar!=null?line(cashVar===0?'EXACT':(cashVar>0?'OVER':'SHORT'),cashVar===0?'0.00':fmtn(Math.abs(cashVar)),true):''}
   </div>
   ${divider('Breakdown of Sales')}
   <div style="font-size:11px;margin-bottom:6px">
