@@ -262,18 +262,42 @@ function setFilter(f){
 
 // ── Load Orders from Supabase ──
 // -- ACCESS GATE: only kitchen staff (cook) and managers (admin / owner) may use the Kitchen view --
+// Checked when the page opens AND again every 20s / when the login changes in another tab / when the tab is shown,
+// so an already-open Kitchen tab locks itself as soon as the logged-in person is not kitchen staff or a manager (e.g. a cashier logs in).
 const KITCHEN_ROLES=['cook','admin','owner'];
 let kitchenAllowed=false;
-async function kitchenGate(){
-  const deny=(msg)=>{document.getElementById('kGateMsg').textContent=msg;document.getElementById('kGateBtn').style.display='';return false;};
+function kitchenLock(msg){
+  kitchenAllowed=false;
+  document.getElementById('kGateMsg').textContent=msg;
+  document.getElementById('kGateBtn').style.display='';
+  document.getElementById('kAccessGate').style.display='flex';
+}
+// returns 'allow' | 'deny' | 'unknown' (unknown = could not reach the database; never used to lock an already-open screen)
+async function kitchenCheck(){
   let empId=null;try{empId=JSON.parse(localStorage.getItem('active_session_emp'));}catch(e){}
-  if(!empId)return deny('Walang access. Mag-login muna bilang kitchen staff o manager.');
+  if(!empId)return{r:'deny',msg:'Walang access. Mag-login muna bilang kitchen staff o manager.'};
   try{
     const{data,error}=await sb.from('employees').select('id,name,role,is_active').eq('id',empId).maybeSingle();
-    if(error||!data)return deny('Hindi ma-check ang access. Siguraduhing may internet, tapos mag-login ulit.');
-    if(data.is_active===false||!KITCHEN_ROLES.includes(String(data.role||'').toLowerCase()))return deny('Walang access sa Kitchen. Para lang sa kitchen staff at manager.');
-    return true;
-  }catch(e){return deny('Hindi ma-check ang access. Siguraduhing may internet, tapos mag-login ulit.');}
+    if(error)return{r:'unknown'};
+    if(!data)return{r:'deny',msg:'Walang access. Mag-login ulit.'};
+    if(data.is_active===false||!KITCHEN_ROLES.includes(String(data.role||'').toLowerCase()))return{r:'deny',msg:'Walang access sa Kitchen. Para lang sa kitchen staff at manager.'};
+    return{r:'allow'};
+  }catch(e){return{r:'unknown'};}
+}
+async function kitchenRecheck(){
+  const c=await kitchenCheck();
+  if(c.r==='deny'){kitchenLock(c.msg);return;}
+  if(c.r==='allow'&&!kitchenAllowed){ // (re)opened by an allowed person
+    kitchenAllowed=true;document.getElementById('kAccessGate').style.display='none';
+    try{setFilter('active');}catch(e){} loadOrders();
+  }
+}
+// kept for first load: fail CLOSED when the check cannot be done
+async function kitchenGate(){
+  const c=await kitchenCheck();
+  if(c.r==='allow')return true;
+  kitchenLock(c.r==='deny'?c.msg:'Hindi ma-check ang access. Siguraduhing may internet, tapos mag-login ulit.');
+  return false;
 }
 
 async function loadOrders(){
@@ -568,11 +592,19 @@ try{
 // ── Init ──
 // Init only after the access gate passes
 (async()=>{
-  if(!(await kitchenGate()))return;
+  if(!(await kitchenGate())){ // keep watching: if a manager / cook logs in later, this screen opens by itself
+    setInterval(kitchenRecheck,5000);
+    window.addEventListener('storage',e=>{if(e.key==='active_session_emp')kitchenRecheck();});
+    return;
+  }
   kitchenAllowed=true;
-  document.getElementById('kAccessGate').remove();
+  document.getElementById('kAccessGate').style.display='none';
   setFilter('active');
   loadOrders();
+  // keep re-checking while the screen is open
+  setInterval(kitchenRecheck,20000);
+  window.addEventListener('storage',e=>{if(e.key==='active_session_emp')kitchenRecheck();});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)kitchenRecheck();});
 })();
 
 // ══════ KITCHEN CHATBOT ══════
