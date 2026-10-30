@@ -762,7 +762,7 @@ button{cursor:pointer;font-family:inherit}
     <div id="printReceiptContent" style="padding:20px;font-family:'Courier New',monospace;font-size:11px;line-height:1.6"></div>
     <div style="padding:12px;border-top:1px solid var(--border);display:flex;gap:8px" class="no-print">
       <button class="mbtn secondary" onclick="document.getElementById('printReceiptModal').classList.remove('open')">Close</button>
-      <button class="mbtn primary" onclick="window.print()" style="background:var(--green)">🖨️ Print Receipt</button>
+      <button class="mbtn primary" onclick="printThermal('printReceiptContent','Receipt')" style="background:var(--green)">🖨️ Print Receipt</button>
     </div>
   </div>
 </div>
@@ -5732,9 +5732,9 @@ async function renderXReading(){
   document.getElementById('adminBody').innerHTML=`
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px" class="no-print">
     <div style="font-size:15px;font-weight:800;display:flex;align-items:center;gap:8px"><div class="red-bar"></div>X Reading <span style="font-size:11px;color:var(--muted);font-weight:400">(Interim — does not close day)</span></div>
-    <button class="btn-green no-print" onclick="window.print()" style="padding:8px 16px">🖨️ Print X Reading</button>
+    <button class="btn-green no-print" onclick="printThermal('xzPrintArea','X Reading')" style="padding:8px 16px">🖨️ Print X Reading</button>
   </div>
-  <div class="card" style="max-width:500px;margin:0 auto;font-family:monospace">
+  <div class="card" id="xzPrintArea" style="max-width:500px;margin:0 auto;font-family:monospace">
     ${buildReadingContent(txns,now,'X',undefined,undefined,cashInfo)}
   </div>`;
 }
@@ -5748,9 +5748,9 @@ async function renderZReading(){
   document.getElementById('adminBody').innerHTML=`
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px" class="no-print">
     <div style="font-size:15px;font-weight:800;display:flex;align-items:center;gap:8px"><div class="red-bar"></div>Z Reading <span style="font-size:11px;color:var(--red);font-weight:700">(End of Day Report)</span></div>
-    <button class="btn-green no-print" onclick="window.print()" style="padding:8px 16px">🖨️ Print Z Reading</button>
+    <button class="btn-green no-print" onclick="printThermal('xzPrintArea','Z Reading')" style="padding:8px 16px">🖨️ Print Z Reading</button>
   </div>
-  <div class="card" style="max-width:500px;margin:0 auto;font-family:monospace">
+  <div class="card" id="xzPrintArea" style="max-width:500px;margin:0 auto;font-family:monospace">
     ${buildReadingContent(txns,now,'Z',exps,await sbGetSmRentalTotal(getTodayKey()),cashInfo)}
   </div>`;
 }
@@ -7786,6 +7786,26 @@ async function confirmCharge(){
   // Auto-deduct inventory based on recipes
   deductInventoryForOrder(items);
   showPrintReceipt(txn);
+}
+
+// THERMAL (80mm roll) PRINTING for the customer receipt and the X / Z Reading.
+// Opens a clean window that contains ONLY that receipt (72mm wide, no margins) and prints it, so nothing else on the POS screen is printed.
+function printThermal(elId,title){
+  const el=document.getElementById(elId);
+  if(!el){window.print();return;}
+  const w=window.open('','_blank','width=420,height=720');
+  if(!w){showToast('⚠️ Hindi nabuksan ang print window. Payagan ang pop-up para sa site na ito.');return;}
+  const appCss=Array.from(document.querySelectorAll('style')).map(x=>x.textContent).join('\n');
+  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escHtml(title||'Receipt')+'</title>'
+    +'<style>'+appCss+'</style>'
+    +'<style>@page{size:80mm auto;margin:0}'
+    +'html,body{height:auto!important;overflow:visible!important;position:static!important;margin:0!important;background:#fff!important;color:#000!important}'
+    +'body{width:72mm!important;max-width:72mm!important;margin:0 auto!important;padding:1mm!important;box-sizing:border-box;font-family:\'Courier New\',monospace}'
+    +'.no-print{display:none!important}#thermalRoot,#thermalRoot *{max-width:100%;box-sizing:border-box}'
+    +'#thermalRoot{padding:0!important;margin:0!important;box-shadow:none!important;border:none!important;border-radius:0!important}</style></head>'
+    +'<body><div id="thermalRoot">'+el.innerHTML+'</div>'
+    +'<script>window.onload=function(){setTimeout(function(){window.print();},250);};window.onafterprint=function(){window.close();};<\/script></body></html>');
+  w.document.close();
 }
 
 function showPrintReceipt(txn){
