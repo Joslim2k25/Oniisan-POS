@@ -442,7 +442,7 @@ button{cursor:pointer;font-family:inherit}
     <button class="back-role-btn" onclick="logoutCashier()">← Change Role / Logout</button>
 
     <!-- SALES SUMMARY FOR SM REPORT -->
-    <div class="lcard" style="margin-top:12px;border:2px solid var(--blue);background:var(--blue-light)">
+    <div class="lcard" style="display:none;margin-top:12px;border:2px solid var(--blue);background:var(--blue-light)">
       <div class="lcard-label" style="color:var(--blue)">TODAY'S SALES SUMMARY</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px">
         <div style="text-align:center;background:#fff;border-radius:10px;padding:12px;border:1px solid #a9cce3">
@@ -2370,6 +2370,7 @@ async function saveCashDeclaration(){
 
   // CLOSE THE DAY — disable POS button + time buttons
   LS.set('day_closed_'+getTodayKey(), true);
+  try{refreshCashierSales();}catch(e){} // the sales summary appears now that the cash on hand is declared
   const posBtn=document.getElementById('openPosBtn');
   if(posBtn){
     posBtn.disabled=true;
@@ -2604,7 +2605,27 @@ async function renderCashierExpList(){
     </div>`;
 }
 
+// True once today's Cash On Hand has been declared (this device remembers it; otherwise ask the database).
+// If it cannot be checked (offline / error) the answer is false, so the sales stay hidden.
+async function hasDeclaredCashToday(){
+  if(LS.get('day_closed_'+getTodayKey(),false))return true;
+  try{
+    const{data,error}=await sb.from('cash_declarations').select('id').eq('date_key',getTodayKey()).eq('branch','SM Bicutan').limit(1);
+    return !error&&!!(data&&data.length);
+  }catch(e){return false;}
+}
 async function refreshCashierSales(){
+  // TODAY'S SALES SUMMARY: a cashier must have NO idea of the day's sales until she has declared her actual Cash On Hand.
+  // Managers (Owner / Admin / Manager / Aimee) always see it. Before the declaration the card stays hidden, its numbers are
+  // cleared and nothing is even loaded for the cashier.
+  const _salesEl=document.getElementById('cashierTotalSales');
+  const _card=_salesEl?_salesEl.closest('.lcard'):null;
+  if(!isVoidManager() && !(await hasDeclaredCashToday())){
+    if(_card)_card.style.display='none';
+    ['cashierTotalSales','cashierTotalTxns','cashierSalesBreakdown'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent='';});
+    return;
+  }
+  if(_card)_card.style.display='';
   const txns=await sbGetTransactions();
   const paid=txns.reduce((s,t)=>s+(t.total||0),0);
   const gross=grossBeforeDiscount(txns); // SAME Gross as the Monthly Report / Dashboard (before discount)
