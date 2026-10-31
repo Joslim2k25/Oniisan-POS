@@ -302,23 +302,14 @@ async function checkBalance(){
   else if(phone.startsWith('63')&&phone.length===12)phone='0'+phone.slice(2);
   else if(!phone.startsWith('0'))phone='0'+phone;
 
-  console.log('Looking up phone:', phone);
-
-  const{data,error:qErr}=await sb.from('loyalty_customers').select('*').eq('phone',phone).limit(1);
-  console.log('Result:', data, 'Error:', qErr);
-
-  // Fallback: search all and filter client-side
-  let found=data&&data.length?data[0]:null;
-  if(!found){
-    const{data:all}=await sb.from('loyalty_customers').select('*');
-    console.log('All customers:', all);
-    if(all&&all.length){
-      found=all.find(c=>c.phone===phone||c.phone===raw||
-        c.phone===('0'+phone)||c.phone===phone.slice(1));
-    }
-  }
+  const{data:found,error:qErr}=await sb.rpc('loyalty_lookup',{p_phone:phone});
 
   btn.textContent='Check Balance';btn.disabled=false;
+  if(qErr){
+    err.textContent='Could not check right now. Please try again.';
+    err.style.display='block';
+    return;
+  }
   if(!found){
     err.textContent='Number not found. Please sign up to join the loyalty program.';
     err.style.display='block';
@@ -335,13 +326,11 @@ async function checkBalance(){
   document.getElementById('statAvailable').textContent=fmt(available);
   document.getElementById('memberResult').style.display='block';
   document.querySelector('.card').style.display='none';
-  loadTxns(c.id);
+  renderTxns(c.transactions||[]);
 }
 
-async function loadTxns(custId){
+function renderTxns(txns){
   const el=document.getElementById('txnList');
-  const{data}=await sb.from('loyalty_transactions').select('*').eq('customer_id',custId).order('created_at',{ascending:false}).limit(20);
-  const txns=data||[];
   if(!txns.length){el.innerHTML='<div class="empty"><div class="empty-icon">📭</div><div>No transactions yet</div></div>';return;}
   el.innerHTML=txns.map(t=>{
     const isEarn=t.type==='earn'||(t.rebate_earned||0)>0;
@@ -376,19 +365,17 @@ async function signUp(){
   if(!name){alert('Please enter your full name.');return;}
   if(!phone||phone.length!==11||!phone.startsWith('0')){errPhone.style.display='block';return;}
   btn.textContent='Signing up...';btn.disabled=true;
-  // Check if already enrolled
-  const{data:existing}=await sb.from('loyalty_customers').select('id').eq('phone',phone).limit(1);
-  if(existing&&existing.length){
-    errGeneral.textContent='This number is already enrolled! Go to Check Balance tab.';
-    errGeneral.style.display='block';
-    btn.textContent='Join Loyalty Program 🎉';btn.disabled=false;
-    return;
-  }
-  const rec={name,phone,rebate_earned:0,rebate_used:0,total_spent:0};
-  if(bday)rec.birthday=bday;
-  const{error}=await sb.from('loyalty_customers').insert([rec]);
+  const{data:res,error}=await sb.rpc('loyalty_signup',{p_name:name,p_phone:phone,p_birthday:bday||null});
   btn.textContent='Join Loyalty Program 🎉';btn.disabled=false;
   if(error){alert('Error: '+error.message);return;}
+  if(!res||!res.ok){
+    if(res&&res.error==='already_enrolled'){
+      errGeneral.textContent='This number is already enrolled! Go to Check Balance tab.';
+      errGeneral.style.display='block';
+    }else if(res&&res.error==='invalid_phone'){errPhone.style.display='block';}
+    else{alert('Could not sign up. Please try again.');}
+    return;
+  }
   document.getElementById('signupForm').style.display='none';
   document.getElementById('successMsg').textContent=`Welcome, ${name}! You're now a loyalty member. Tell the cashier your number ${phone} when ordering to start earning rebates!`;
   document.getElementById('signupSuccess').style.display='block';
