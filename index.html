@@ -6057,10 +6057,11 @@ function buildReadingContent(txns,now,type,exps,smRental,cashInfo){
   const cOtherAmt=pmBreak.card-cAmex.amt-cDiner.amt-cJcb.amt-cMaster.amt-cVisa.amt;
   const split=splitTotals(txns); // discount only + VAT exempted (their sum = totalDisc)
   const lessVAT=split.vat;
-  const expTotal=exps?exps.reduce((s,e)=>s+(e.amount||0),0):0;
+  // X Reading passes no expense list: use the same totals as the Cash On Hand section so X and Z agree (expenses taken off ONCE)
+  const expTotal=exps?exps.reduce((s,e)=>s+(e.amount||0),0):(cashInfo&&cashInfo.expTotal||0);
   // `gross` (sum of each sale's total) is ALREADY after discount/VAT exemption; GROSS TOTAL on the receipt is the amount BEFORE discount.
   const grossPre=txns.reduce((s,t)=>s+(t.subtotal!=null?t.subtotal:(t.total||0)),0);
-  const smRentalAmt=smRental||0;
+  const smRentalAmt=smRental!=null?smRental:(cashInfo&&cashInfo.sm||0);
   const netSales=computeNetSales({gross:grossPre,discount:split.discount,vat:split.vat,cashless:nonCash,expenses:expTotal,smRental:smRentalAmt});
   // CASH ON HAND: Expected cash = Cash Sales - Expenses - SM Rental. Actual cash = the amount the cashier declared.
   const _ci=cashInfo||{expTotal:expTotal,sm:smRentalAmt,decl:null};
