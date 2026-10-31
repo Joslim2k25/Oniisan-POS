@@ -8392,6 +8392,38 @@ window.addEventListener('DOMContentLoaded',function(){
   loadEmployees();
   loadCategories().then(loadProducts);
 });
+
+// ===== AUTO-UPDATE: kusang nagre-refresh kapag may bagong bersyon at walang ginagawa =====
+(function(){
+  let baseTag=null,lastAct=Date.now();
+  ['click','keydown','touchstart','input'].forEach(ev=>document.addEventListener(ev,()=>{lastAct=Date.now();},{passive:true,capture:true}));
+  async function tag(){
+    try{
+      const r=await fetch('/index.html?_v='+Date.now(),{method:'HEAD',cache:'no-store'});
+      if(!r.ok)return null;
+      return (r.headers.get('etag')||'')+'|'+(r.headers.get('last-modified')||'')+'|'+(r.headers.get('content-length')||'');
+    }catch(e){return null;}
+  }
+  function isIdle(){
+    try{
+      if(Date.now()-lastAct<120000)return false;                       // may gumagalaw sa loob ng 2 minuto
+      if(typeof order!=='undefined'&&order&&Object.keys(order).length)return false; // may order na binubuo
+      if(LS.get(QUEUE_KEY,[]).length)return false;                      // may unsynced
+      if(document.querySelector('.modal-overlay.open'))return false;     // may bukas na modal
+      const a=document.activeElement;
+      if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return false;    // may tina-type
+      return true;
+    }catch(e){return false;}
+  }
+  async function check(){
+    const t=await tag(); if(!t)return;
+    if(baseTag===null){baseTag=t;return;}
+    if(t!==baseTag&&isIdle()){location.reload();}
+  }
+  setTimeout(check,5000);
+  setInterval(check,180000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});
+})();
 </script>
 
 </body>
