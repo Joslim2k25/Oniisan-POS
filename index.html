@@ -441,6 +441,8 @@ button{cursor:pointer;font-family:inherit}
     <button class="open-pos-btn" id="openPosBtn" onclick="openPosOrAdmin()">OPEN POS</button>
     <button class="back-role-btn" onclick="logoutCashier()">← Change Role / Logout</button>
 
+    <button id="cashierZBtn" onclick="openCashierZReading()" style="display:none;width:100%;margin-top:12px;padding:14px;border:2px solid var(--green);background:#fff;color:var(--green);border-radius:12px;font-weight:900;font-size:14px;cursor:pointer">📄 Z READING (End of Day Report)</button>
+
     <!-- SALES SUMMARY FOR SM REPORT -->
     <div class="lcard" style="display:none;margin-top:12px;border:2px solid var(--blue);background:var(--blue-light)">
       <div class="lcard-label" style="color:var(--blue)">TODAY'S SALES SUMMARY</div>
@@ -741,6 +743,17 @@ button{cursor:pointer;font-family:inherit}
     <button class="kback" onclick="goScreen('posScreen');renderMenu()">Back to POS</button>
   </div>
   <div class="kitchen-grid" id="kitchenGrid"></div>
+</div>
+
+<!-- CASHIER Z READING MODAL -->
+<div class="modal-overlay" id="cashierZModal">
+  <div class="modal" style="width:440px;max-width:98vw;padding:0;max-height:94vh;display:flex;flex-direction:column">
+    <div id="cashierZContent" style="padding:16px;overflow:auto;font-family:monospace"></div>
+    <div style="padding:12px;border-top:1px solid var(--border);display:flex;gap:8px">
+      <button class="mbtn secondary" onclick="document.getElementById('cashierZModal').classList.remove('open')">Close</button>
+      <button class="mbtn primary" onclick="printCashierZ()" style="background:var(--green)">🖨️ Print Z Reading</button>
+    </div>
+  </div>
 </div>
 
 <!-- RECEIPT PRINT MODAL -->
@@ -2620,12 +2633,15 @@ async function refreshCashierSales(){
   // cleared and nothing is even loaded for the cashier.
   const _salesEl=document.getElementById('cashierTotalSales');
   const _card=_salesEl?_salesEl.closest('.lcard'):null;
+  const _zBtn=document.getElementById('cashierZBtn');
   if(!isVoidManager() && !(await hasDeclaredCashToday())){
+    if(_zBtn)_zBtn.style.display='none';
     if(_card)_card.style.display='none';
     ['cashierTotalSales','cashierTotalTxns','cashierSalesBreakdown'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent='';});
     return;
   }
   if(_card)_card.style.display='';
+  if(_zBtn)_zBtn.style.display='';
   const txns=await sbGetTransactions();
   const paid=txns.reduce((s,t)=>s+(t.total||0),0);
   const gross=grossBeforeDiscount(txns); // SAME Gross as the Monthly Report / Dashboard (before discount)
@@ -5928,6 +5944,33 @@ async function renderXReading(){
   <div class="card" style="max-width:500px;margin:0 auto;font-family:monospace">
     ${buildReadingContent(txns,now,'X',undefined,undefined,cashInfo)}
   </div>`;
+}
+
+// Cashier's own copy of the Z Reading: available only AFTER she has declared her Cash On Hand for today.
+async function openCashierZReading(){
+  const box=document.getElementById('cashierZContent');
+  document.getElementById('cashierZModal').classList.add('open');
+  box.innerHTML='<div style="text-align:center;padding:30px;color:#999">Loading...</div>';
+  try{
+    const cashInfo=await sbGetCashInfo();
+    if(!cashInfo.decl && !isVoidManager()){
+      box.innerHTML='<div style="text-align:center;padding:24px"><div style="font-size:30px">🔒</div><div style="font-weight:900;margin:8px 0">Z Reading — hindi pa available</div><div style="font-size:12px;color:#777">Ilagay muna ang Cash On Hand declaration.</div></div>';
+      return;
+    }
+    const txns=await sbGetTransactions();
+    const exps=await sbGetExpenses();
+    const rent=await sbGetSmRentalTotal(getTodayKey());
+    box.innerHTML=buildReadingContent(txns,new Date(),'Z',exps,rent,cashInfo);
+  }catch(err){
+    box.innerHTML='<div style="text-align:center;padding:24px;color:#c0392b;font-weight:700">Hindi ma-load ang Z Reading. I-check ang internet at subukan ulit.</div>';
+  }
+}
+function printCashierZ(){
+  const html=document.getElementById('cashierZContent').innerHTML;
+  const w=window.open('','_blank','width=460,height=700');
+  if(!w){window.print();return;}
+  w.document.write('<!DOCTYPE html><html><head><title>Z Reading</title><style>*{box-sizing:border-box}body{font-family:monospace;padding:16px;max-width:440px;margin:0 auto}</style></head><body>'+html+'<scr'+'ipt>window.onload=function(){window.print();}</scr'+'ipt></body></html>');
+  w.document.close();
 }
 
 async function renderZReading(){
