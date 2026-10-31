@@ -6165,8 +6165,9 @@ function buildReadingContent(txns,now,type,exps,smRental,cashInfo){
   </div>
   ${type==='Z'&&expTotal>0?`${divider('Expenses')}
   <div style="font-size:11px;margin-bottom:6px">
-    ${(exps||[]).map(e=>line(e.category,fmtn(e.amount))).join('')}
+    ${(exps||[]).map(e=>line(`${e.description||e.category}${e.vat_amount>0?` <span style="color:#888">(VAT ${fmtn(+e.vat_amount)})</span>`:''}`,fmtn(e.amount))).join('')}
     ${line('TOTAL EXPENSES',fmtn(expTotal),true)}
+    ${(()=>{const iv=(exps||[]).reduce((s,e)=>s+(+e.vat_amount||0),0);return iv>0?line('  Input VAT',fmtn(iv))+line('  Net of VAT',fmtn(expTotal-iv)):'';})()}
     ${divider()}
     ${line('NET AFTER EXPENSES',fmtn(netSales),true)}
   </div>`:''}
