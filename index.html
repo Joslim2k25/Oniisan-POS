@@ -2370,6 +2370,7 @@ async function saveCashDeclaration(){
 
   // CLOSE THE DAY — disable POS button + time buttons
   LS.set('day_closed_'+getTodayKey(), true);
+  try{refreshCashierSales();}catch(e){} // the sales summary appears now that the cash on hand is declared
   const posBtn=document.getElementById('openPosBtn');
   if(posBtn){
     posBtn.disabled=true;
@@ -2604,12 +2605,22 @@ async function renderCashierExpList(){
     </div>`;
 }
 
+// True once today's Cash On Hand has been declared (this device remembers it; otherwise ask the database).
+// If it cannot be checked (offline / error) the answer is false, so the sales stay hidden.
+async function hasDeclaredCashToday(){
+  if(LS.get('day_closed_'+getTodayKey(),false))return true;
+  try{
+    const{data,error}=await sb.from('cash_declarations').select('id').eq('date_key',getTodayKey()).eq('branch','SM Bicutan').limit(1);
+    return !error&&!!(data&&data.length);
+  }catch(e){return false;}
+}
 async function refreshCashierSales(){
-  // TODAY'S SALES SUMMARY is for MANAGERS only (Owner / Admin / Manager / Aimee). Cashiers don't see it at all:
-  // the whole card stays hidden, its numbers are cleared and nothing is even loaded for them.
+  // TODAY'S SALES SUMMARY: a cashier must have NO idea of the day's sales until she has declared her actual Cash On Hand.
+  // Managers (Owner / Admin / Manager / Aimee) always see it. Before the declaration the card stays hidden, its numbers are
+  // cleared and nothing is even loaded for the cashier.
   const _salesEl=document.getElementById('cashierTotalSales');
   const _card=_salesEl?_salesEl.closest('.lcard'):null;
-  if(!isVoidManager()){
+  if(!isVoidManager() && !(await hasDeclaredCashToday())){
     if(_card)_card.style.display='none';
     ['cashierTotalSales','cashierTotalTxns','cashierSalesBreakdown'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent='';});
     return;
