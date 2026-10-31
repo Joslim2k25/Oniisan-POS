@@ -508,6 +508,11 @@ button{cursor:pointer;font-family:inherit}
         <div style="text-align:center;margin-top:8px;font-size:13px;font-weight:800" id="varianceStatus"></div>
         <button onclick="clearCashDeclaration()" style="width:100%;margin-top:10px;padding:8px;border:1px solid var(--border);border-radius:8px;background:#f5f5f5;color:var(--muted);font-size:12px;font-weight:700;cursor:pointer">Clear / Hide Result</button>
       </div>
+      <!-- Cashiers only get this confirmation. Expected Cash / SHORT / OVER are for managers (and show in the Admin Z Reading). -->
+      <div id="cashSubmittedNote" style="display:none;border-radius:10px;padding:14px;margin-top:12px;text-align:center;background:var(--green-light);border:2px solid var(--green)">
+        <div style="font-size:15px;font-weight:900;color:var(--green)">✅ Naisumite na ang Cash Declaration</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px">Salamat! Ang manager na ang magsusuri nito.</div>
+      </div>
       <div id="cashDeclStatus" style="margin-top:8px;font-size:11px;text-align:center;color:var(--muted)"></div>
     </div>
     
@@ -2160,6 +2165,7 @@ function clearCashDeclaration(){
   const smInput=document.getElementById('smRentalTodayAmt');
   if(smInput){smInput.value='';smInput.disabled=false;}
   document.getElementById('cashVarianceBox').style.display='none';
+  const _sn=document.getElementById('cashSubmittedNote');if(_sn)_sn.style.display='none';
   clearCashDeclSignature();
   setTimeout(()=>initCashDeclSigPad(),100);
   const btn=document.querySelector('[onclick="saveCashDeclaration()"]');
@@ -2172,7 +2178,26 @@ function clearCashDeclaration(){
   }
 }
 
+function showCashSubmittedModal(){
+  const old=document.getElementById('cashResultModal');if(old)old.remove();
+  const d=document.createElement('div');
+  d.id='cashResultModal';
+  d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
+  d.innerHTML=`<div style="background:#fff;border-radius:16px;max-width:360px;width:100%;padding:22px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.4)">
+    <div style="font-size:34px;margin-bottom:6px">✅</div>
+    <div style="font-size:16px;font-weight:900;color:#1e8449">Naisumite na ang Cash Declaration</div>
+    <div style="font-size:12px;color:#777;margin-top:6px">Salamat! Ang manager na ang magsusuri nito.</div>
+    <button onclick="document.getElementById('cashResultModal').remove()" style="width:100%;margin-top:16px;padding:12px;background:#1e8449;color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:800;cursor:pointer">OK</button>
+  </div>`;
+  document.body.appendChild(d);
+}
+function showCashSubmittedNote(){
+  const box=document.getElementById('cashVarianceBox');if(box)box.style.display='none';
+  const n=document.getElementById('cashSubmittedNote');if(n)n.style.display='block';
+}
 function showCashResultModal(declared,expected,variance,smRental){
+  // Expected Cash / SHORT / OVER are for MANAGERS only. A cashier just gets a plain confirmation (no numbers).
+  if(!isVoidManager()){showCashSubmittedModal();return;}
   const old=document.getElementById('cashResultModal');if(old)old.remove();
   const v=roundCents(variance);
   const col=v===0?'#1e8449':v>0?'#2471a3':'#c0392b';
@@ -2197,6 +2222,7 @@ function showCashResultModal(declared,expected,variance,smRental){
 }
 // When the day is already closed (page reloaded / re-login), show the SAVED result again instead of leaving the box empty.
 async function showSavedCashResult(){
+  if(!isVoidManager()){showCashSubmittedNote();return;} // cashiers never see the saved Expected Cash / variance
   try{
     const{data}=await sb.from('cash_declarations').select('declared_amount,expected_amount,variance,sm_rental_deducted').eq('date_key',getTodayKey()).eq('branch','SM Bicutan').order('created_at',{ascending:false}).limit(1);
     const r=data&&data[0];if(!r)return;
@@ -2239,6 +2265,7 @@ async function loadExpectedCash(){
 }
 
 async function computeCashVariance(){
+  if(!isVoidManager())return;
   const declared = +document.getElementById('cashOnHandAmt').value||0;
   const box = document.getElementById('cashVarianceBox');
   if(declared<=0){box.style.display='none';return;}
@@ -2328,7 +2355,11 @@ async function saveCashDeclaration(){
   // Big pop-up FIRST (before any other screen work) so the SHORT / OVER result can never be missed or hidden below the button.
   try{showCashResultModal(declared,expectedCashSales,variance,smRentalToday);}catch(e){console.warn('cash result modal',e);}
 
-  // ALWAYS show result — this is the critical part for the cashier
+  // Managers see the full result (Expected Cash, Declared, SHORT / OVER). Cashiers only get a plain confirmation:
+  // the numbers are not even written into the page for them.
+  if(!isVoidManager()){
+    showCashSubmittedNote();
+  } else {
   const box=document.getElementById('cashVarianceBox');
   box.style.display='block';
   document.getElementById('expectedCashAmt').textContent=fmt(expectedCashSales);
@@ -2360,6 +2391,7 @@ async function saveCashDeclaration(){
   }
 
   try{box.scrollIntoView({behavior:'smooth',block:'center'});}catch(e){}
+  }
 
   // Disable input after submit — recorded na
   document.getElementById('cashOnHandAmt').disabled=true;
