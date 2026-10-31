@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
 <title>Oniisan Kitchen Display</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/store-auth.js"></script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{font-family:'Segoe UI',sans-serif;background:#111;color:#fff;min-height:100vh;overflow-x:hidden}
@@ -208,6 +209,7 @@ body{font-family:'Segoe UI',sans-serif;background:#111;color:#fff;min-height:100
 const SUPA_URL='https://edbneihfxiwkvczjecei.supabase.co';
 const SUPA_KEY='sb_publishable_OuSaDAf2MbGYBPjBIkkkjg_TQGByWrZ';
 const sb=supabase.createClient(SUPA_URL,SUPA_KEY);
+if(typeof OniisanAuthGate==='function')OniisanAuthGate(sb);
 
 let allOrders=[];
 let currentFilter='all';
