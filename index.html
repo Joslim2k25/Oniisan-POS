@@ -523,38 +523,25 @@ button{cursor:pointer;font-family:inherit}
         <button class="cat-exp-btn" data-cat="Miscellaneous" onclick="selectExpCat(this)">📋 Misc</button>
       </div>
 
-      <!-- Description -->
-      <div class="input-group" style="margin-bottom:8px">
-        <div class="input-label">Description</div>
-        <input class="inp" id="cashierExpDesc" placeholder="e.g. Vegetables from supplier"/>
-      </div>
+      <!-- ITEMS: one line per item, VAT is REQUIRED on every item (0 if the item has no VAT) -->
+      <div id="cashierExpItemsLabel" style="font-size:10px;font-weight:800;color:var(--muted);letter-spacing:.5px;margin-bottom:6px">MGA ITEM — isa-isang item bawat linya (halaga ng bawat item, kasama ang VAT kung meron)</div>
+      <div id="cashierExpItems"></div>
+      <button type="button" id="cashierExpAddItemBtn" onclick="addExpItemRow()"
+        style="width:100%;padding:8px;background:#fff;color:var(--green);border:1.5px dashed var(--green);border-radius:10px;font-size:12px;font-weight:800;cursor:pointer;margin-bottom:10px">+ Add Item</button>
 
-      <!-- Amount + VAT (manual — not every expense has VAT) -->
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px">
-        <div class="input-group" style="margin-bottom:0">
-          <div class="input-label">Amount (₱)</div>
-          <input class="inp" id="cashierExpAmount" type="number" placeholder="0.00" min="0" step="0.01"
-            oninput="computeExpVAT()"/>
-        </div>
-        <div class="input-group" style="margin-bottom:0">
-          <div class="input-label">VAT (₱, optional)</div>
-          <input class="inp" id="cashierExpVAT" type="number" placeholder="0.00" min="0" step="0.01" value="0"
-            oninput="computeExpVAT()"/>
-        </div>
-      </div>
-
-      <!-- Total display -->
+      <!-- Totals of the whole receipt + the ONE VAT declaration (required; type 0 if the receipt has no VAT) -->
       <div id="expVATBreakdown" style="background:#f8f8f8;border-radius:10px;padding:10px;margin-bottom:10px;font-size:12px">
-        <div style="display:flex;justify-content:space-between;margin-bottom:4px">
-          <span style="color:var(--muted)">Amount</span>
-          <span style="font-weight:700" id="expGrossDisplay">₱0.00</span>
+        <div style="display:flex;justify-content:space-between;margin-bottom:8px">
+          <span style="color:var(--muted)">Total ng resibo (<span id="expItemCount">0</span> item)</span>
+          <span style="font-weight:800" id="expGrossDisplay">₱0.00</span>
         </div>
-        <div style="display:flex;justify-content:space-between;margin-bottom:4px">
-          <span style="color:var(--muted)">VAT</span>
-          <span style="font-weight:700;color:var(--red)" id="expVATDisplay">₱0.00</span>
+        <div style="margin-bottom:6px">
+          <div class="input-label">VAT ng buong resibo (₱) — ilagay ang 0 kung walang VAT</div>
+          <input class="inp" id="expReceiptVat" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" oninput="expReceiptVatSet(this.value)"/>
+          <div id="expVatHint" style="font-size:10px;margin-top:3px;color:var(--muted)"></div>
         </div>
         <div style="display:flex;justify-content:space-between;border-top:1px dashed var(--border);padding-top:6px">
-          <span style="font-weight:800;color:var(--green)">Total</span>
+          <span style="font-weight:800;color:var(--green)">Net (walang VAT)</span>
           <span style="font-weight:900;color:var(--green);font-size:14px" id="expNetDisplay">₱0.00</span>
         </div>
       </div>
@@ -1172,7 +1159,8 @@ button{cursor:pointer;font-family:inherit}
       </select>
     </div>
     <div class="input-group"><div class="input-label">Description</div><input class="inp" id="expModalDesc" placeholder="e.g. Vegetables from supplier"/></div>
-    <div class="input-group"><div class="input-label">Amount (₱)</div><input class="inp" id="expModalAmt" type="number" placeholder="0" min="0"/></div>
+    <div class="input-group"><div class="input-label">Total binayad (₱, kasama ang VAT)</div><input class="inp" id="expModalAmt" type="number" placeholder="0" min="0" step="0.01"/></div>
+    <div class="input-group"><div class="input-label">VAT (₱) — ilagay ang 0 kung walang VAT</div><input class="inp" id="expModalVat" type="number" placeholder="0.00" min="0" step="0.01"/></div>
     <div style="margin-bottom:10px;background:var(--gold-light);border:1.5px solid #f9e29a;border-radius:10px;padding:10px">
       <div style="font-size:10px;font-weight:800;color:var(--gold);letter-spacing:1px;margin-bottom:8px">OFFICIAL RECEIPT (OR)</div>
       <button type="button" onclick="captureExpenseReceipt('admin')" id="captureExpReceiptBtnAdmin"
@@ -1813,7 +1801,7 @@ async function checkUnifiedPin(){
       loadProducts();
       renderRecentOrders();
       renderStoreSchedule();
-      renderCashierExpList();
+      renderCashierExpList();renderExpItemRows();
       loadExpectedCash();
       refreshCashierSales();
       renderCashierInventoryView();
@@ -1962,7 +1950,7 @@ function goBackFromPOS(){
     refreshEmpStatusFromDB().then(renderEmpList);
     renderRecentOrders();
     renderStoreSchedule();
-    renderCashierExpList();
+    renderCashierExpList();renderExpItemRows();
     loadExpectedCash();
     refreshCashierSales();
     clearCashDeclaration();
@@ -2407,7 +2395,7 @@ function lockTimeButtons(){
     const expCard=expSection.closest('.lcard');
     if(expCard){
       // Keep the expense LIST visible (read-only) but hide the input form
-      const inputs=expCard.querySelectorAll('input,.cat-exp-btn,#expVATBreakdown');
+      const inputs=expCard.querySelectorAll('input,.cat-exp-btn,#expVATBreakdown,#cashierExpItems,#cashierExpItemsLabel,#cashierExpAddItemBtn');
       inputs.forEach(el=>el.style.display='none');
       expSection.style.display='none'; // hide Save Expense button
       const cats=expCard.querySelector('#cashierExpCats');
@@ -2444,56 +2432,141 @@ function selectExpCat(btn){
   selectedExpCat = btn.dataset.cat;
 }
 
+// ── ITEMIZED EXPENSE DECLARATION ──
+// Every item is listed on its own line (name + amount paid). The VAT is declared ONCE for the whole receipt, based on the
+// receipt total, and it is REQUIRED: type 0 if the receipt has no VAT. Each item is saved as its own row in `expenses`
+// (description = item name, amount = what was paid, vat_amount = this item's share of the receipt VAT, net_amount = amount - VAT).
+// The receipt VAT is split across the items in proportion to their amounts (to the centavo), so the rows always add up to exactly
+// the VAT the cashier declared and the Monthly Expenses & VAT report is correct.
+let expItems=[{name:'',amt:''}];
+let expReceiptVat='';
+const blankExpItem=()=>({name:'',amt:''});
+function renderExpItemRows(focusLast){
+  const box=document.getElementById('cashierExpItems');if(!box)return;
+  box.innerHTML=expItems.map((it,i)=>`
+    <div class="exp-item-row" style="border:1px solid var(--border);border-radius:10px;padding:8px;margin-bottom:8px;background:#fff">
+      <div style="display:flex;gap:6px;align-items:center">
+        <div style="font-size:10px;font-weight:900;color:var(--muted);width:16px">${i+1}.</div>
+        <input class="inp" id="expItemName${i}" placeholder="Item (hal. Sibuyas 5kg)" value="${escHtml(it.name)}" oninput="expItemSet(${i},'name',this.value)" style="flex:1;min-width:0"/>
+        <input class="inp" id="expItemAmt${i}" type="number" inputmode="decimal" min="0" step="0.01" placeholder="₱ halaga" value="${escHtml(it.amt)}" oninput="expItemSet(${i},'amt',this.value)" style="width:110px;flex-shrink:0"/>
+        <button type="button" onclick="removeExpItemRow(${i})" title="Alisin ang item" style="width:30px;height:34px;background:var(--red-light);color:var(--red);border:none;border-radius:8px;font-size:16px;font-weight:900;cursor:pointer;flex-shrink:0">×</button>
+      </div>
+    </div>`).join('');
+  computeExpVAT();
+  if(focusLast){const el=document.getElementById('expItemName'+(expItems.length-1));if(el)el.focus();}
+}
+function addExpItemRow(){expItems.push(blankExpItem());renderExpItemRows(true);}
+function removeExpItemRow(i){
+  if(expItems.length<=1){expItems=[blankExpItem()];}else{expItems.splice(i,1);}
+  renderExpItemRows();
+}
+function expItemSet(i,k,v){
+  if(!expItems[i])return;
+  expItems[i][k]=v;
+  const el=document.getElementById('expItem'+({name:'Name',amt:'Amt'}[k])+i);
+  if(el)el.style.borderColor=''; // clear the red highlight once the cashier edits the field
+  computeExpVAT();
+}
+function expReceiptVatSet(v){
+  expReceiptVat=v;
+  const el=document.getElementById('expReceiptVat');if(el)el.style.borderColor='';
+  computeExpVAT();
+}
 function computeExpVAT(){
-  const amt = +document.getElementById('cashierExpAmount').value||0;
-  const vat = +document.getElementById('cashierExpVAT').value||0;
-  const total = amt + vat;
-  document.getElementById('expGrossDisplay').textContent = fmt(amt);
-  document.getElementById('expVATDisplay').textContent = fmt(vat);
-  document.getElementById('expNetDisplay').textContent = fmt(total);
+  let gross=0,count=0;
+  expItems.forEach(it=>{
+    if((it.name||'').trim()||it.amt!=='')count++;
+    gross+=(+it.amt||0);
+  });
+  const vatBlank=(expReceiptVat===''||expReceiptVat==null);
+  const vat=vatBlank?0:(+expReceiptVat||0);
+  const set=(id,t)=>{const e=document.getElementById(id);if(e)e.textContent=t;};
+  set('expItemCount',String(count));
+  set('expGrossDisplay',fmt(gross));
+  set('expNetDisplay',fmt(gross-vat));
+  const h=document.getElementById('expVatHint');
+  if(h){
+    if(gross>0&&vatBlank){h.textContent='⚠️ Ilagay ang VAT ng resibo (0 kung walang VAT).';h.style.color='var(--red)';}
+    else if(vat>gross){h.textContent='⚠️ Mas malaki ang VAT kaysa sa total ng resibo.';h.style.color='var(--red)';}
+    else{h.textContent=(!vatBlank&&gross>0)?('VAT '+fmt(vat)+' mula sa total na '+fmt(gross)):'';h.style.color='var(--muted)';}
+  }
+}
+function expFieldError(id,msg){
+  const el=document.getElementById(id);
+  if(el){el.style.borderColor='var(--red)';try{el.scrollIntoView({block:'center',behavior:'smooth'});}catch(e){}el.focus();}
+  showToast(msg,6000);
+}
+// Split the receipt VAT across the items in proportion to their amounts, in whole centavos (the last item takes the remainder).
+function splitReceiptVat(amounts,vat){
+  const cents=amounts.map(a=>Math.round(a*100)),grossC=cents.reduce((s,c)=>s+c,0),vatC=Math.round(vat*100);
+  let used=0;
+  const out=cents.map((c,i)=>{
+    if(i===cents.length-1)return vatC-used;
+    const sh=grossC>0?Math.floor(vatC*c/grossC):0;used+=sh;return sh;
+  });
+  return out.map(c=>c/100);
 }
 
 async function saveCashierExpense(){
-  const amt = +document.getElementById('cashierExpAmount').value||0;
-  const vat = +document.getElementById('cashierExpVAT').value||0;
-  const desc = document.getElementById('cashierExpDesc').value.trim();
-  if(!amt){showToast('Enter an amount.');return;}
-  // SM Rental must NEVER be logged as an Expense — it has its own dedicated field in Cash
-  // Declaration. Checks description text since this form has no 'Rent' category option, but
-  // staff could still type "rental"/"rent" in the description under any category.
-  if(isRentExpense('',desc)){
-    showToast('⚠️ Hindi dito nilalagay ang SM Rental! Gamitin ang SM Rental field sa Cash Declaration.');
+  // Rows with nothing typed at all are ignored (unless every row is empty)
+  const rows=expItems.map((it,i)=>({...it,i})).filter(it=>(it.name||'').trim()||it.amt!=='');
+  if(!rows.length){showToast('Maglagay ng kahit isang item.');return;}
+  // Validate everything BEFORE saving anything, so a receipt is never saved half-declared
+  for(const it of rows){
+    const label=(it.name||'').trim()||('Item #'+(it.i+1));
+    if(!(it.name||'').trim()){expFieldError('expItemName'+it.i,'Ilagay ang pangalan ng item #'+(it.i+1)+'.');return;}
+    // SM Rental must NEVER be logged as an Expense — it has its own dedicated field in Cash
+    // Declaration. Checks the item name since staff could still type "rental"/"rent" under any category.
+    if(isRentExpense('',it.name)){
+      expFieldError('expItemName'+it.i,'⚠️ Hindi dito nilalagay ang SM Rental! Gamitin ang SM Rental field sa Cash Declaration.');
+      return;
+    }
+    if(!(+it.amt>0)){expFieldError('expItemAmt'+it.i,'Ilagay ang halaga ng "'+label+'".');return;}
+  }
+  const gross=roundCents(rows.reduce((s,it)=>s+(+it.amt),0));
+  if(expReceiptVat===''||expReceiptVat==null){
+    expFieldError('expReceiptVat','⚠️ Kulang ang VAT ng resibo. Ilagay ang VAT na halaga, o 0 kung walang VAT ang resibo.');
     return;
   }
-  const total = amt + vat;
-  const rec={
-    date_key: getTodayKey(),
-    category: selectedExpCat,
-    description: desc,
-    amount: total,
-    vat_amount: vat,
-    net_amount: amt,
-    entered_by: (currentLoginEmp&&currentLoginEmp.name)||'Cashier',
-    receipt_photo: (expenseReceiptPhotoData&&expenseReceiptPhotoData!=='NO_CAMERA')?expenseReceiptPhotoData:null,
-    branch: 'SM Bicutan'
-  };
+  const vat=roundCents(+expReceiptVat);
+  if(!(vat>=0)){expFieldError('expReceiptVat','Hindi puwedeng negatibo ang VAT.');return;}
+  if(vat>gross){expFieldError('expReceiptVat','Mas malaki ang VAT kaysa sa total ng resibo ('+fmt(gross)+'). I-check ang halaga.');return;}
+  const who=(currentLoginEmp&&currentLoginEmp.name)||'Cashier';
+  const photo=(expenseReceiptPhotoData&&expenseReceiptPhotoData!=='NO_CAMERA')?expenseReceiptPhotoData:null;
+  const dk=getTodayKey();
+  const shares=splitReceiptVat(rows.map(it=>+it.amt),vat);
+  // The receipt photo is attached to the FIRST item of the receipt only (the photo is large; one copy per receipt is enough).
+  const recs=rows.map((it,idx)=>{
+    const total=roundCents(+it.amt), v=roundCents(shares[idx]);
+    return {
+      date_key: dk,
+      category: selectedExpCat,
+      description: it.name.trim(),
+      amount: total,
+      vat_amount: v,
+      net_amount: roundCents(total-v),
+      entered_by: who,
+      receipt_photo: idx===0?photo:null,
+      branch: 'SM Bicutan'
+    };
+  });
   setLoading(true);
   try{
-    const{error}=await sb.from('expenses').insert([rec]);
-    if(error) addToQueue('expense',rec);
-  }catch(e){ addToQueue('expense',rec); }
+    const{error}=await sb.from('expenses').insert(recs);
+    if(error) recs.forEach(r=>addToQueue('expense',r));
+  }catch(e){ recs.forEach(r=>addToQueue('expense',r)); }
   // local cache
-  const cache=LS.get('exp_'+getTodayKey(),[]);
-  cache.push({...rec,id:Date.now(),created_at:new Date().toISOString()});
-  LS.set('exp_'+getTodayKey(),cache);
+  const cache=LS.get('exp_'+dk,[]);
+  recs.forEach((r,k)=>cache.push({...r,id:Date.now()+k,created_at:new Date().toISOString()}));
+  LS.set('exp_'+dk,cache);
   setLoading(false);
-  document.getElementById('cashierExpAmount').value='';
-  document.getElementById('cashierExpVAT').value='0';
-  document.getElementById('cashierExpDesc').value='';
-  computeExpVAT();
+  expItems=[blankExpItem()];
+  expReceiptVat='';
+  const vi=document.getElementById('expReceiptVat');if(vi){vi.value='';vi.style.borderColor='';}
+  renderExpItemRows();
   expenseReceiptPhotoData=null;
   resetExpenseReceiptUI('cashier');
-  showToast('Expense saved!');
+  showToast(recs.length+' item'+(recs.length>1?'s':'')+' saved! VAT ng resibo: '+fmt(vat));
   renderCashierExpList();
 }
 
@@ -2506,19 +2579,20 @@ async function renderCashierExpList(){
     return;
   }
   const totalGross=exps.reduce((s,e)=>s+(e.amount||0),0);
-  const totalVAT=exps.reduce((s,e)=>s+(e.vat_amount||e.amount/1.12*0.12),0);
+  const totalVAT=exps.reduce((s,e)=>s+(+e.vat_amount||0),0);
   const totalNet=totalGross-totalVAT;
   el.innerHTML=`
     <div style="font-size:10px;font-weight:800;color:var(--muted);margin-bottom:6px;letter-spacing:.5px">TODAY'S EXPENSES</div>
     ${exps.map(e=>{
-      const vat=e.vat_amount||e.amount/1.12*0.12;
-      const net=e.net_amount||(e.amount-vat);
+      const declared=e.vat_amount!=null;
+      const vat=declared?(+e.vat_amount||0):0;
+      const net=e.net_amount!=null?e.net_amount:(e.amount-vat);
       return `<div class="cashier-exp-item">
         <span style="font-size:9px;font-weight:800;background:var(--red-light);color:var(--red);padding:2px 6px;border-radius:8px;white-space:nowrap">${e.category}</span>
         ${e.receipt_photo?`<img src="${e.receipt_photo}" onclick="zoomImage(this.src)" style="width:24px;height:24px;object-fit:cover;border-radius:4px;border:1px solid var(--border);cursor:pointer;flex-shrink:0" title="Click to view receipt"/>`:''}
         <div style="flex:1;padding:0 6px">
           <div style="font-size:11px;color:var(--text)">${e.description||'—'}</div>
-          <div style="font-size:10px;color:var(--muted)">VAT: ${fmt(vat)} · Net: ${fmt(net)}</div>
+          <div style="font-size:10px;color:${declared?'var(--muted)':'#b45309'}">${declared?`VAT: ${fmt(vat)} · Net: ${fmt(net)}`:'⚠️ Walang VAT declaration'}</div>
         </div>
         <span style="font-weight:800;color:var(--red);font-size:12px">${fmt(e.amount)}</span>
       </div>`;
@@ -3354,11 +3428,14 @@ async function renderExpenses(dateKey){
   window.__adminExps=exps; // used by the edit button
   const total=exps.reduce((s,e)=>s+(e.amount||0),0);
   const byCat={};exps.forEach(e=>{byCat[e.category]=(byCat[e.category]||0)+(e.amount||0);});
+  const totalVat=exps.reduce((s,e)=>s+(+e.vat_amount||0),0);
+  const undeclared=exps.filter(e=>e.vat_amount==null).length;
 
   document.getElementById('adminBody').innerHTML=`
   <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
     <div style="font-size:15px;font-weight:800;display:flex;align-items:center;gap:8px;flex:1"><div class="red-bar"></div>Expenses — ${dateStr(key+'T12:00:00')}</div>
     <input type="date" value="${key}" class="inp" style="width:160px" onchange="renderExpenses(this.value)"/>
+    <button class="btn-green" style="background:#1e3a5f" onclick="renderMonthlyExpenses('${key.slice(0,7)}')">📊 Monthly Expenses &amp; VAT</button>
     <button class="btn-green" onclick="openExpModal('${key}')">+ Add Expense</button>
   </div>
   <div class="card" style="margin-bottom:14px">
@@ -3366,23 +3443,110 @@ async function renderExpenses(dateKey){
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
       ${Object.entries(byCat).map(([cat,amt])=>`<div class="sum-row deduct"><span class="sum-label">${cat}</span><span class="sum-val">${fmt(amt)}</span></div>`).join('')}
       <div class="sum-row gross-row" style="grid-column:span 2"><span class="sum-label">TOTAL EXPENSES</span><span class="sum-val">${fmt(total)}</span></div>
+      <div class="sum-row deduct"><span class="sum-label">Total VAT</span><span class="sum-val">${fmt(totalVat)}</span></div>
+      <div class="sum-row deduct"><span class="sum-label">Net (walang VAT)</span><span class="sum-val">${fmt(total-totalVat)}</span></div>
+      ${undeclared?`<div style="grid-column:span 2;font-size:11px;font-weight:700;color:#b45309;background:#fef9e7;border-radius:8px;padding:6px 10px">⚠️ ${undeclared} expense${undeclared>1?'s':''} na walang VAT declaration. Pindutin ang ✏️ at ilagay ang VAT (0 kung wala).</div>`:''}
     </div>
   </div>
   <div class="card">
     <div class="card-title"><div class="red-bar"></div>Expense Log</div>
     ${exps.length?`<table class="tbl">
-      <thead><tr><th>Time</th><th>Category</th><th>Description</th><th>By</th><th style="text-align:center">Receipt</th><th class="num">Amount</th><th></th></tr></thead>
+      <thead><tr><th>Time</th><th>Category</th><th>Description</th><th>By</th><th style="text-align:center">Receipt</th><th class="num">VAT</th><th class="num">Amount</th><th></th></tr></thead>
       <tbody>${exps.map(e=>`<tr>
         <td style="font-size:11px;color:var(--muted)">${timeStr(e.created_at)}</td>
         <td><span class="exp-cat">${e.category}</span></td>
         <td>${e.description||'—'}</td>
         <td style="font-size:10px;color:var(--muted);line-height:1.4">${expByLabel(e)}</td>
         <td style="text-align:center">${e.receipt_photo?`<img src="${e.receipt_photo}" onclick="zoomImage(this.src)" style="width:32px;height:32px;object-fit:cover;border-radius:6px;border:1px solid var(--border);cursor:pointer" title="Click to view full size"/>`:'<span style="color:#ccc;font-size:10px">No photo</span>'}</td>
+        <td class="num" style="${e.vat_amount==null?'color:#b45309;font-weight:700;font-size:10px':''}">${e.vat_amount==null?'Walang VAT declaration':fmt(e.vat_amount)}</td>
         <td class="num re">${fmt(e.amount)}</td>
         <td style="white-space:nowrap"><span title="I-edit" onclick="openExpModal('${key}','${e.id}')" style="cursor:pointer;margin-right:10px;font-size:14px">✏️</span><span class="exp-del" onclick="deleteExpense('${e.id}','${key}')">×</span></td>
       </tr>`).join('')}</tbody>
     </table>`:'<div style="text-align:center;padding:20px;color:#ccc;font-size:12px">No expenses logged today</div>'}
   </div>`;
+}
+
+// ══════ MONTHLY EXPENSES & VAT REPORT ══════
+// One line per declared item, with VAT and Net, grouped by category, for any month. Downloadable as CSV (opens in Excel).
+async function renderMonthlyExpenses(monthKey){
+  const mk=monthKey||getTodayKey().slice(0,7);
+  const body=document.getElementById('adminBody');
+  body.innerHTML='<div style="text-align:center;padding:40px;color:#ccc">Loading...</div>';
+  const[y,m]=mk.split('-').map(Number);
+  const lastDay=String(new Date(y,m,0).getDate()).padStart(2,'0');
+  let rows=[];
+  try{
+    const{data,error}=await sb.from('expenses').select('id,date_key,created_at,category,description,amount,vat_amount,net_amount,entered_by,edited_by')
+      .eq('branch','SM Bicutan').gte('date_key',mk+'-01').lte('date_key',mk+'-'+lastDay).order('date_key').order('created_at');
+    if(error)throw error;
+    rows=data||[];
+  }catch(e){
+    body.innerHTML='<div style="text-align:center;padding:40px;color:var(--red)">Hindi ma-load ang expenses. I-check ang internet at subukan ulit.</div>';
+    return;
+  }
+  window.__monthlyExpRows=rows;window.__monthlyExpKey=mk;
+  const vatOf=e=>+e.vat_amount||0;
+  const netOf=e=>e.net_amount!=null?+e.net_amount:(+e.amount||0)-vatOf(e);
+  const gross=rows.reduce((s,e)=>s+(+e.amount||0),0);
+  const vat=rows.reduce((s,e)=>s+vatOf(e),0);
+  const net=rows.reduce((s,e)=>s+netOf(e),0);
+  const undeclared=rows.filter(e=>e.vat_amount==null);
+  const withVat=rows.filter(e=>+e.vat_amount>0).length;
+  const byCat={};
+  rows.forEach(e=>{const c=e.category||'—';const o=byCat[c]||(byCat[c]={n:0,gross:0,vat:0,net:0});o.n++;o.gross+=(+e.amount||0);o.vat+=vatOf(e);o.net+=netOf(e);});
+  const monthLabel=new Date(y,m-1,1).toLocaleDateString('en-PH',{month:'long',year:'numeric'});
+  body.innerHTML=`
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap" class="no-print">
+    <div style="font-size:15px;font-weight:800;display:flex;align-items:center;gap:8px;flex:1"><div class="red-bar"></div>Monthly Expenses &amp; VAT — ${monthLabel}</div>
+    <input type="month" value="${mk}" class="inp" style="width:170px" onchange="if(this.value)renderMonthlyExpenses(this.value)"/>
+    <button class="btn-green" onclick="downloadMonthlyExpensesCsv()">⬇️ Excel/CSV</button>
+    <button class="btn-green" style="background:#555" onclick="window.print()">🖨️ Print</button>
+    <button class="btn-green" style="background:#1e3a5f" onclick="renderExpenses()">← Daily Expenses</button>
+  </div>
+  <div class="card" style="margin-bottom:14px">
+    <div class="card-title"><div class="red-bar"></div>Summary</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+      <div class="sum-row"><span class="sum-label">Bilang ng items</span><span class="sum-val">${rows.length}</span></div>
+      <div class="sum-row"><span class="sum-label">Items na may VAT</span><span class="sum-val">${withVat}</span></div>
+      <div class="sum-row deduct"><span class="sum-label">Total Expenses (kasama VAT)</span><span class="sum-val">${fmt(gross)}</span></div>
+      <div class="sum-row deduct"><span class="sum-label">Total VAT</span><span class="sum-val">${fmt(vat)}</span></div>
+      <div class="sum-row gross-row" style="grid-column:span 2"><span class="sum-label">NET (walang VAT)</span><span class="sum-val">${fmt(net)}</span></div>
+      ${undeclared.length?`<div style="grid-column:span 2;font-size:11px;font-weight:700;color:#b45309;background:#fef9e7;border-radius:8px;padding:6px 10px">⚠️ ${undeclared.length} item${undeclared.length>1?'s':''} na walang VAT declaration (kulay dilaw sa listahan). Ang kabuuang VAT sa itaas ay hindi pa kasama ang mga ito. Ayusin sa Daily Expenses → ✏️.</div>`:''}
+    </div>
+  </div>
+  <div class="card" style="margin-bottom:14px">
+    <div class="card-title"><div class="red-bar"></div>Ayon sa Category</div>
+    ${rows.length?`<table class="tbl"><thead><tr><th>Category</th><th class="num">Items</th><th class="num">Total</th><th class="num">VAT</th><th class="num">Net</th></tr></thead>
+      <tbody>${Object.entries(byCat).sort((a,b)=>b[1].gross-a[1].gross).map(([c,o])=>`<tr><td>${escHtml(c)}</td><td class="num">${o.n}</td><td class="num">${fmt(o.gross)}</td><td class="num">${fmt(o.vat)}</td><td class="num">${fmt(o.net)}</td></tr>`).join('')}
+      <tr style="font-weight:900;border-top:2px solid var(--border)"><td>TOTAL</td><td class="num">${rows.length}</td><td class="num">${fmt(gross)}</td><td class="num">${fmt(vat)}</td><td class="num">${fmt(net)}</td></tr></tbody></table>`:'<div style="text-align:center;padding:20px;color:#ccc;font-size:12px">Walang expenses ngayong buwan.</div>'}
+  </div>
+  <div class="card">
+    <div class="card-title"><div class="red-bar"></div>Listahan ng bawat Item</div>
+    <div style="font-size:10px;color:var(--muted);margin:-4px 0 8px">Ang VAT ay idineklara ng cashier isang beses kada resibo. Sa listahang ito, hinati ito sa mga item ayon sa halaga ng bawat isa, kaya tama ang kabuuan.</div>
+    ${rows.length?`<table class="tbl"><thead><tr><th>Petsa</th><th>Category</th><th>Item</th><th>Declared by</th><th class="num">Total</th><th class="num">VAT</th><th class="num">Net</th></tr></thead>
+      <tbody>${rows.map(e=>`<tr style="${e.vat_amount==null?'background:#fef9e7':''}">
+        <td style="white-space:nowrap;font-size:11px">${dateStr(e.date_key+'T12:00:00')}</td>
+        <td><span class="exp-cat">${escHtml(e.category||'—')}</span></td>
+        <td>${escHtml(e.description||'—')}</td>
+        <td style="font-size:10px;color:var(--muted)">${escHtml(e.entered_by||'—')}${e.edited_by?' · ✏️ '+escHtml(e.edited_by):''}</td>
+        <td class="num">${fmt(e.amount||0)}</td>
+        <td class="num" style="${e.vat_amount==null?'color:#b45309;font-weight:700;font-size:10px':''}">${e.vat_amount==null?'Walang VAT declaration':fmt(vatOf(e))}</td>
+        <td class="num">${fmt(netOf(e))}</td></tr>`).join('')}</tbody></table>`:'<div style="text-align:center;padding:20px;color:#ccc;font-size:12px">Walang expenses ngayong buwan.</div>'}
+  </div>`;
+}
+function downloadMonthlyExpensesCsv(){
+  const rows=window.__monthlyExpRows||[],mk=window.__monthlyExpKey||getTodayKey().slice(0,7);
+  if(!rows.length){showToast('Walang expenses na ida-download.');return;}
+  const csvText=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"'; // quoted so item names with commas can't shift columns
+  const vatOf=e=>+e.vat_amount||0, netOf=e=>e.net_amount!=null?+e.net_amount:(+e.amount||0)-vatOf(e);
+  const lines=[['Date','Category','Item','Declared By','Edited By','Total (incl. VAT)','VAT','Net (excl. VAT)','VAT Declared?'].join(',')];
+  rows.forEach(e=>lines.push([e.date_key,csvText(e.category),csvText(e.description),csvText(e.entered_by),csvText(e.edited_by||''),(+e.amount||0).toFixed(2),vatOf(e).toFixed(2),netOf(e).toFixed(2),e.vat_amount==null?'NO':'YES'].join(',')));
+  const g=rows.reduce((s,e)=>s+(+e.amount||0),0),v=rows.reduce((s,e)=>s+vatOf(e),0),n=rows.reduce((s,e)=>s+netOf(e),0);
+  lines.push(['TOTAL','','','','',g.toFixed(2),v.toFixed(2),n.toFixed(2),''].join(','));
+  const blob=new Blob(['﻿'+lines.join('\n')],{type:'text/csv;charset=utf-8'}); // BOM so accents open correctly in Excel
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download='oniisan-expenses-vat-'+mk+'.csv';a.click();URL.revokeObjectURL(url);
+  showToast('Excel/CSV downloaded!');
 }
 
 // Admin: add an expense that was forgotten (any date, even after the cashier closed), or EDIT one that is already in the log.
@@ -3397,6 +3561,8 @@ function openExpModal(dateKey,expId){
   if(exp&&![...cat.options].some(o=>o.value===exp.category)){const o=document.createElement('option');o.value=exp.category;o.textContent=exp.category;cat.appendChild(o);}
   if(exp)cat.value=exp.category;
   document.getElementById('expModalAmt').value=exp?exp.amount:'';
+  document.getElementById('expModalVat').value=exp?(exp.vat_amount!=null?exp.vat_amount:''):''; // blank on old expenses with no VAT declaration: Admin must declare it
+  document.getElementById('expModalVat').style.borderColor='';
   document.getElementById('expModalDesc').value=exp?(exp.description||''):'';
   expenseReceiptPhotoData=null;
   resetExpenseReceiptUI('admin');
@@ -3455,15 +3621,19 @@ async function saveExpense(){
   const desc=document.getElementById('expModalDesc').value.trim();
   const amt=+document.getElementById('expModalAmt').value||0;
   const dateKey=document.getElementById('expModalDate').value;
+  const vatStr=document.getElementById('expModalVat').value;
   if(!amt){showToast('Enter an amount.');return;}
+  if(vatStr===''){const ve=document.getElementById('expModalVat');ve.style.borderColor='var(--red)';ve.focus();showToast('⚠️ Kulang ang VAT. Ilagay ang VAT na halaga, o 0 kung walang VAT.',6000);return;}
+  const vat=roundCents(+vatStr);
+  if(!(vat>=0)||vat>amt){const ve=document.getElementById('expModalVat');ve.style.borderColor='var(--red)';ve.focus();showToast('Mali ang VAT: hindi puwedeng negatibo o mas malaki sa total.',6000);return;}
   if(!dateKey){showToast('Piliin ang petsa.');return;}
   if(isRentExpense(cat,desc)){
     showToast('⚠️ Hindi dito nilalagay ang SM Rental! Gamitin ang SM Rental field (Monthly Report / Cash Declaration).');
     return;
   }
   const who=(currentLoginEmp&&currentLoginEmp.name)||'Admin';
-  if(editingExpenseId){await saveExpenseEdit(editingExpenseId,{cat,desc,amt,dateKey,who});return;}
-  const rec={date_key:dateKey,category:cat,description:desc,amount:amt,entered_by:who+' (admin)',receipt_photo:(expenseReceiptPhotoData&&expenseReceiptPhotoData!=='NO_CAMERA')?expenseReceiptPhotoData:null,branch:'SM Bicutan'};
+  if(editingExpenseId){await saveExpenseEdit(editingExpenseId,{cat,desc,amt,vat,dateKey,who});return;}
+  const rec={date_key:dateKey,category:cat,description:desc,amount:amt,vat_amount:vat,net_amount:roundCents(amt-vat),entered_by:who+' (admin)',receipt_photo:(expenseReceiptPhotoData&&expenseReceiptPhotoData!=='NO_CAMERA')?expenseReceiptPhotoData:null,branch:'SM Bicutan'};
   setLoading(true);
   let newId=null,saved=false;
   try{
@@ -3482,7 +3652,7 @@ async function saveExpense(){
   renderExpenses(dateKey);
 }
 
-async function saveExpenseEdit(id,{cat,desc,amt,dateKey,who}){
+async function saveExpenseEdit(id,{cat,desc,amt,vat,dateKey,who}){
   if(!navigator.onLine){showToast('⚠️ Kailangan ng internet para mag-edit ng expense.');return;}
   const found=(window.__adminExps||[]).find(e=>String(e.id)===String(id));
   if(!found){showToast('Hindi mahanap ang expense. I-refresh ang listahan.');return;}
@@ -3491,8 +3661,8 @@ async function saveExpenseEdit(id,{cat,desc,amt,dateKey,who}){
   const upd={category:cat,description:desc,amount:amt,date_key:dateKey,edited_by:who,edited_at:new Date().toISOString(),
     original_amount:before.original_amount!=null?before.original_amount:before.amount,
     original_description:before.original_description!=null?before.original_description:(before.description||'')};
-  // cashier-declared expenses split the amount into VAT + net; keep that split proportional to the new amount
-  if(+before.vat_amount>0&&+before.amount>0){upd.vat_amount=roundCents(amt*before.vat_amount/before.amount);upd.net_amount=roundCents(amt-upd.vat_amount);}
+  // the Admin declares the VAT on every edit (0 if none), so the Monthly Expenses & VAT report always adds up
+  upd.vat_amount=vat;upd.net_amount=roundCents(amt-vat);
   if(expenseReceiptPhotoData&&expenseReceiptPhotoData!=='NO_CAMERA')upd.receipt_photo=expenseReceiptPhotoData;
   setLoading(true);
   let err=null;
@@ -5714,14 +5884,14 @@ async function downloadMonthlyExcel(mk){
 // ══════ X & Z READING ══════
 // Expected vs actual CASH for today (shown on both X and Z reading): Cash Sales - Expenses - SM Rental = Expected Cash; Actual = what the cashier declared.
 async function sbGetCashInfo(){
-  let exps=[],sm=0,decl=null;
+  let exps=[],sm=0,decl=null,declOk=false;
   try{exps=await sbGetExpenses();}catch(e){}
   try{sm=await sbGetSmRentalTotal(getTodayKey());}catch(e){}
   try{
-    const{data}=await sb.from('cash_declarations').select('declared_amount,expected_amount,variance,declared_by,created_at').eq('date_key',getTodayKey()).eq('branch','SM Bicutan').order('created_at',{ascending:false}).limit(1);
-    decl=(data&&data[0])||null;
+    const{data,error}=await sb.from('cash_declarations').select('declared_amount,expected_amount,variance,declared_by,created_at').eq('date_key',getTodayKey()).eq('branch','SM Bicutan').order('created_at',{ascending:false}).limit(1);
+    if(!error){declOk=true;decl=(data&&data[0])||null;}
   }catch(e){}
-  return{expTotal:(exps||[]).reduce((s,e)=>s+(e.amount||0),0),sm:sm||0,decl};
+  return{expTotal:(exps||[]).reduce((s,e)=>s+(e.amount||0),0),sm:sm||0,decl,declOk};
 }
 
 async function renderXReading(){
@@ -5744,6 +5914,19 @@ async function renderZReading(){
   const txns=await sbGetTransactions();
   const exps=await sbGetExpenses();
   const cashInfo=await sbGetCashInfo();
+  // The Z Reading is only released AFTER the cashier has declared the Cash On Hand for today.
+  if(!cashInfo.decl){
+    document.getElementById('adminBody').innerHTML=`
+    <div class="card" style="max-width:500px;margin:30px auto;text-align:center;padding:28px 20px">
+      <div style="font-size:34px;margin-bottom:8px">🔒</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:8px">Z Reading — hindi pa available</div>
+      <div style="font-size:12px;color:var(--muted);line-height:1.6;margin-bottom:16px">${cashInfo.declOk
+        ?'Hindi pa naglalagay ng <b>Cash On Hand</b> ang kahera para sa araw na ito. Lalabas ang Z Reading kapag naideklara na ito.'
+        :'Hindi ma-check ang Cash On Hand ngayon. I-check ang internet at subukan ulit.'}</div>
+      <button class="btn-green" onclick="renderZReading()" style="padding:8px 18px">🔄 I-check ulit</button>
+    </div>`;
+    return;
+  }
   const now=new Date();
   document.getElementById('adminBody').innerHTML=`
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px" class="no-print">
