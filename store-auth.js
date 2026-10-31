@@ -6,7 +6,7 @@
  */
 (function () {
   var STYLE =
-    '#oa-gate{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;' +
+    '#oa-gate{position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;' +
     'background:#111;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:16px}' +
     '#oa-gate .oa-card{width:100%;max-width:360px;background:#fff;color:#1a1a1a;border-radius:14px;padding:28px 24px;' +
     'box-shadow:0 10px 40px rgba(0,0,0,.35)}' +
