@@ -442,7 +442,7 @@ button{cursor:pointer;font-family:inherit}
     <button class="back-role-btn" onclick="logoutCashier()">← Change Role / Logout</button>
 
     <!-- SALES SUMMARY FOR SM REPORT -->
-    <div class="lcard" style="margin-top:12px;border:2px solid var(--blue);background:var(--blue-light)">
+    <div class="lcard" style="display:none;margin-top:12px;border:2px solid var(--blue);background:var(--blue-light)">
       <div class="lcard-label" style="color:var(--blue)">TODAY'S SALES SUMMARY</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px">
         <div style="text-align:center;background:#fff;border-radius:10px;padding:12px;border:1px solid #a9cce3">
@@ -2605,6 +2605,16 @@ async function renderCashierExpList(){
 }
 
 async function refreshCashierSales(){
+  // TODAY'S SALES SUMMARY is for MANAGERS only (Owner / Admin / Manager / Aimee). Cashiers don't see it at all:
+  // the whole card stays hidden, its numbers are cleared and nothing is even loaded for them.
+  const _salesEl=document.getElementById('cashierTotalSales');
+  const _card=_salesEl?_salesEl.closest('.lcard'):null;
+  if(!isVoidManager()){
+    if(_card)_card.style.display='none';
+    ['cashierTotalSales','cashierTotalTxns','cashierSalesBreakdown'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent='';});
+    return;
+  }
+  if(_card)_card.style.display='';
   const txns=await sbGetTransactions();
   const paid=txns.reduce((s,t)=>s+(t.total||0),0);
   const gross=grossBeforeDiscount(txns); // SAME Gross as the Monthly Report / Dashboard (before discount)
