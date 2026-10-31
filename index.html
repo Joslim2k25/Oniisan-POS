@@ -3374,6 +3374,18 @@ function discountSplit(t){
 const splitTotals=txns=>txns.reduce((a,t)=>{const s=discountSplit(t);a.discount+=s.discount;a.vat+=s.vat;return a;},{discount:0,vat:0});
 const grossBeforeDiscount=txns=>txns.reduce((s,t)=>s+(t.subtotal!=null?t.subtotal:((t.total||0)+(t.discount_amount||0))),0);
 const computeNetSales=({gross=0,discount=0,vat=0,cashless=0,expenses=0,smRental=0,other=0})=>gross-discount-vat-cashless-expenses-smRental-other;
+// VAT breakdown of ONE sale (BIR): Senior/PWD items are VAT-EXEMPT. Their total reduction r = 0.32 x (price/1.12),
+// so the exempt sale actually paid = 0.8 x price/1.12 = 2.5 x r. Everything else in the receipt is VATable (VAT-inclusive).
+function vatBreakdown(t){
+  const total=+t.total||0, r=+t.discount_amount||0;
+  const exempt=(t.discount==='senior'||t.discount==='pwd')?Math.min(total,r*2.5):0;
+  const vatableGross=Math.max(0,total-exempt);
+  const vatable=vatableGross/1.12;
+  return{vatable_sales:roundCents(vatable),vat_amount:roundCents(vatableGross-vatable),vat_exempt:roundCents(exempt)};
+}
+function vatTotals(txns){
+  return txns.reduce((a,t)=>{const v=vatBreakdown(t);a.vatable+=v.vatable_sales;a.vat+=v.vat_amount;a.exempt+=v.vat_exempt;return a;},{vatable:0,vat:0,exempt:0});
+}
 async function sbGetSmRentalTotal(dateKey){
   try{
     const{data}=await sb.from('sm_rental').select('amount').eq('date_key',dateKey).eq('branch','SM Bicutan');
@@ -3406,6 +3418,7 @@ async function sbSaveTxn(txn){
     discount_id_photo:txn.discountIdPhoto||null,
     cashless_proof_photo:txn.cashlessProofPhoto||null,
     total:txn.total,
+    ...vatBreakdown({total:txn.total,discount:txn.discount,discount_amount:txn.discountAmount}),
     payment_method:txn.paymentMethod,
     card_last4:txn.cardLast4||null,
     card_type:txn.cardType||null,
@@ -5928,7 +5941,18 @@ async function sbGetCashInfo(){
     const{data,error}=await sb.from('cash_declarations').select('declared_amount,expected_amount,variance,declared_by,created_at').eq('date_key',getTodayKey()).eq('branch','SM Bicutan').order('created_at',{ascending:false}).limit(1);
     if(!error){declOk=true;decl=(data&&data[0])||null;}
   }catch(e){}
-  return{expTotal:(exps||[]).reduce((s,e)=>s+(e.amount||0),0),sm:sm||0,decl,declOk};
+  // Z-Counter = how many business days have been closed BEFORE today, plus today (does not depend on the receipt count).
+  let zNo=null,voidCount=0,voidAmt=0;
+  try{
+    const{data,error}=await sb.from('cash_declarations').select('date_key').eq('branch','SM Bicutan').lt('date_key',getTodayKey());
+    if(!error)zNo=new Set((data||[]).map(r=>r.date_key)).size+1;
+  }catch(e){}
+  try{
+    const dk=getTodayKey();
+    const{data,error}=await sb.from('transactions').select('total').eq('is_voided',true).gte('ts',dk+'T00:00:00+08:00').lte('ts',dk+'T23:59:59.999+08:00');
+    if(!error){voidCount=(data||[]).length;voidAmt=(data||[]).reduce((s,t)=>s+(+t.total||0),0);}
+  }catch(e){}
+  return{expTotal:(exps||[]).reduce((s,e)=>s+(e.amount||0),0),sm:sm||0,decl,declOk,zNo,voidCount,voidAmt};
 }
 
 async function renderXReading(){
@@ -6021,14 +6045,23 @@ function buildReadingContent(txns,now,type,exps,smRental,cashInfo){
   const seniorDisc=seniorTxns.reduce((s,t)=>s+(t.discount_amount||0),0);
   const staffDisc=staffTxns.reduce((s,t)=>s+(t.discount_amount||0),0);
   const totalDisc=pwdDisc+seniorDisc+staffDisc;
-  const vatableSales=gross/1.12;
-  const vatAmount=gross-vatableSales;
+  // VAT: Senior/PWD sales are VAT-exempt; only the rest is VATable (was: everything / 1.12, which overstated VAT)
+  const vt=vatTotals(txns);
+  const vatableSales=vt.vatable, vatAmount=vt.vat, vatExempt=vt.exempt;
+  // card sales per card brand (was: all card sales printed as "Master" with a count of Mastercard only)
+  const cardTxns=txns.filter(t=>t.payment_method==='card');
+  const cardBy=brands=>{const l=cardTxns.filter(t=>brands.includes(String(t.card_type||'').toLowerCase()));return{n:l.length,amt:l.reduce((s,t)=>s+(t.total||0),0)};};
+  const cAmex=cardBy(['amex','american express']),cDiner=cardBy(['diners','diner','diners club']),cJcb=cardBy(['jcb']),
+        cMaster=cardBy(['mastercard','master']),cVisa=cardBy(['visa']);
+  const cOtherN=cardTxns.length-cAmex.n-cDiner.n-cJcb.n-cMaster.n-cVisa.n;
+  const cOtherAmt=pmBreak.card-cAmex.amt-cDiner.amt-cJcb.amt-cMaster.amt-cVisa.amt;
   const split=splitTotals(txns); // discount only + VAT exempted (their sum = totalDisc)
   const lessVAT=split.vat;
-  const expTotal=exps?exps.reduce((s,e)=>s+(e.amount||0),0):0;
+  // X Reading passes no expense list: use the same totals as the Cash On Hand section so X and Z agree (expenses taken off ONCE)
+  const expTotal=exps?exps.reduce((s,e)=>s+(e.amount||0),0):(cashInfo&&cashInfo.expTotal||0);
   // `gross` (sum of each sale's total) is ALREADY after discount/VAT exemption; GROSS TOTAL on the receipt is the amount BEFORE discount.
   const grossPre=txns.reduce((s,t)=>s+(t.subtotal!=null?t.subtotal:(t.total||0)),0);
-  const smRentalAmt=smRental||0;
+  const smRentalAmt=smRental!=null?smRental:(cashInfo&&cashInfo.sm||0);
   const netSales=computeNetSales({gross:grossPre,discount:split.discount,vat:split.vat,cashless:nonCash,expenses:expTotal,smRental:smRentalAmt});
   // CASH ON HAND: Expected cash = Cash Sales - Expenses - SM Rental. Actual cash = the amount the cashier declared.
   const _ci=cashInfo||{expTotal:expTotal,sm:smRentalAmt,decl:null};
@@ -6049,7 +6082,7 @@ function buildReadingContent(txns,now,type,exps,smRental,cashInfo){
     <div style="font-size:11px">Serial No. FLC0000001</div>
     ${divider()}
     <div style="font-size:13px;font-weight:800">${type} Reading Report</div>
-    <div style="font-size:11px">${type==='X'?'X-Counter':'Z-Counter'} #: ${String(txns.length).padStart(10,'0')}</div>
+    <div style="font-size:11px">${type==='X'?'X-Counter':'Z-Counter'} #: ${cashInfo&&cashInfo.zNo?String(cashInfo.zNo).padStart(10,'0'):'—'}</div>
     <div style="font-size:11px">Date: ${now.toLocaleDateString('en-PH',{month:'2-digit',day:'2-digit',year:'numeric'})} ${now.toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}</div>
   </div>
   ${divider()}
@@ -6057,7 +6090,8 @@ function buildReadingContent(txns,now,type,exps,smRental,cashInfo){
     ${line('Beginning Balance','0.00')}
     ${line('Ending Balance',fmtn(gross))}
     ${line('Total Receipt',String(txns.length).padStart(10,'0'))}
-    ${line('Total Void','0'.padStart(10,'0'))}
+    ${line('Total Void',String(cashInfo&&cashInfo.voidCount||0).padStart(10,'0'))}
+    ${cashInfo&&cashInfo.voidCount?line('Void Amount',fmtn(cashInfo.voidAmt)):''}
     ${line('Total Refund','0'.padStart(10,'0'))}
     ${line('Total Guest',String(txns.length).padStart(10,'0'))}
     ${line('Initial Cash','0.00')}
@@ -6090,8 +6124,7 @@ function buildReadingContent(txns,now,type,exps,smRental,cashInfo){
     ${expTotal>0?line('Less: Expenses',`(-) ${fmtn(expTotal)}`):''}
     ${smRentalAmt>0?line('Less: SM Rental',`(-) ${fmtn(smRentalAmt)}`):''}
     ${divider()}
-    ${line('NET SALES',fmtn(netSales),true)}
-    ${line('VAT Amount',fmtn(vatAmount))}
+    ${line('NET SALES (CASH ON HAND)',fmtn(netSales),true)}
   </div>
   ${divider('Cash On Hand')}
   <div style="font-size:12px;margin-bottom:6px">
@@ -6107,17 +6140,18 @@ function buildReadingContent(txns,now,type,exps,smRental,cashInfo){
   <div style="font-size:11px;margin-bottom:6px">
     ${line('VATTable Sales',fmtn(vatableSales))}
     ${line('VAT Amount',fmtn(vatAmount))}
-    ${line('VAT Exempt Sales','0.00')}
+    ${line('VAT Exempt Sales',fmtn(vatExempt))}
     ${line('Zero Rated Sales','0.00')}
   </div>
   ${divider('Payment Summary')}
   <div style="font-size:11px;margin-bottom:6px">
     ${line(`${txns.filter(t=>t.payment_method==='cash').length} Cash`,fmtn(pmBreak.cash))}
-    ${line('0 EDC AMEX','0.00')}
-    ${line('0 EDC Diner','0.00')}
-    ${line('0 EDC JCB','0.00')}
-    ${line(`${txns.filter(t=>t.payment_method==='card'&&t.card_type==='Mastercard').length} EDC Master`,fmtn(pmBreak.card))}
-    ${line('0 EDC Visa','0.00')}
+    ${line(`${cAmex.n} EDC AMEX`,fmtn(cAmex.amt))}
+    ${line(`${cDiner.n} EDC Diner`,fmtn(cDiner.amt))}
+    ${line(`${cJcb.n} EDC JCB`,fmtn(cJcb.amt))}
+    ${line(`${cMaster.n} EDC Master`,fmtn(cMaster.amt))}
+    ${line(`${cVisa.n} EDC Visa`,fmtn(cVisa.amt))}
+    ${cOtherN>0?line(`${cOtherN} EDC Others (UnionPay/unspecified)`,fmtn(cOtherAmt)):''}
     ${line('0 Gift Certificate','0.00')}
     ${line(`${txns.filter(t=>t.payment_method==='gcash').length} GCash`,fmtn(pmBreak.gcash))}
     ${line(`${txns.filter(t=>t.payment_method==='maya').length} PayMaya`,fmtn(pmBreak.maya))}
@@ -6131,13 +6165,14 @@ function buildReadingContent(txns,now,type,exps,smRental,cashInfo){
   </div>
   ${type==='Z'&&expTotal>0?`${divider('Expenses')}
   <div style="font-size:11px;margin-bottom:6px">
-    ${(exps||[]).map(e=>line(e.category,fmtn(e.amount))).join('')}
+    ${(exps||[]).map(e=>line(`${e.description||e.category}${e.vat_amount>0?` <span style="color:#888">(VAT ${fmtn(+e.vat_amount)})</span>`:''}`,fmtn(e.amount))).join('')}
     ${line('TOTAL EXPENSES',fmtn(expTotal),true)}
+    ${(()=>{const iv=(exps||[]).reduce((s,e)=>s+(+e.vat_amount||0),0);return iv>0?line('  Input VAT',fmtn(iv))+line('  Net of VAT',fmtn(expTotal-iv)):'';})()}
     ${divider()}
-    ${line('NET AFTER EXPENSES',fmtn(netSales-expTotal),true)}
+    ${line('NET AFTER EXPENSES',fmtn(netSales),true)}
   </div>`:''}
   <div style="text-align:center;font-size:11px;margin-top:12px;color:#888">
-    ${now.toLocaleDateString('en-PH',{month:'2-digit',day:'2-digit',year:'numeric'})} ${now.toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit',second:'2-digit'})} PM
+    ${now.toLocaleDateString('en-PH',{month:'2-digit',day:'2-digit',year:'numeric'})} ${now.toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
   </div>`;
 }
 
@@ -7475,11 +7510,18 @@ function resetDenom(){
 // Offline: the tablet uses a few numbers it reserved earlier. If it has none, it refuses rather than risk a duplicate.
 let heldOR=null;
 function orFmt(n){return 'OR-'+String(n).padStart(4,'0');}
+// FIX (OR gaps): this used to run after EVERY online sale. On tablets where the browser does not keep localStorage,
+// the saved block was always empty, so every sale burned 1 + 5 numbers (receipts jumped by 6: OR-7236, 7242, 7248...).
+// Now the offline reserve is only fetched when the device can actually keep it, and only when it is empty.
+function orStorageWorks(){
+  try{const k='or_probe';localStorage.setItem(k,'1');const ok=localStorage.getItem(k)==='1';localStorage.removeItem(k);return ok;}catch(e){return false;}
+}
 async function topUpOrBlock(){
   try{
+    if(!orStorageWorks())return;           // cannot keep a reserve here: do not waste numbers
     const blk=LS.get('or_block',[]);
-    if(blk.length>=5)return;
-    const{data,error}=await sb.rpc('reserve_or_numbers',{p_count:5});
+    if(blk.length>0)return;                // reserve still available: nothing to do
+    const{data,error}=await sb.rpc('reserve_or_numbers',{p_count:3});
     if(!error&&data&&data.first){for(let i=0;i<data.count;i++)blk.push(data.first+i);LS.set('or_block',blk);}
   }catch(e){}
 }
