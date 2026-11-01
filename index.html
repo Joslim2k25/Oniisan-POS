@@ -6293,14 +6293,17 @@ function buildReadingContent(txns,now,type,exps,smRental,cashInfo){
   </div>
   ${divider('Discount Summary')}
   <div style="font-size:11px;margin-bottom:6px">
-    ${line(`${seniorTxns.length} Senior (20%)`,fmtn(seniorDisc))}
-    ${line(`${pwdTxns.length} PWD (20%)`,fmtn(pwdDisc))}
+    ${line(`${seniorTxns.length} Senior - 20% Discount`,fmtn(seniorDisc*0.625))}
+    ${line(`${pwdTxns.length} PWD - 20% Discount`,fmtn(pwdDisc*0.625))}
     ${line(`${staffTxns.length} Staff Meal (15%)`,fmtn(staffDisc))}
     ${divider()}
-    ${line('TOTAL',fmtn(totalDisc),true)}
-    ${line('Less VAT:','')}
-    ${line('  Senior:',`-${fmtn(seniorDisc*0.375)}`)}
-    ${line('  PWD:',`-${fmtn(pwdDisc*0.375)}`)}
+    ${line('TOTAL DISCOUNT',fmtn(split.discount),true)}
+    ${divider()}
+    ${line('Less: VAT Exemption','')}
+    ${line('  Senior:',fmtn(seniorDisc*0.375))}
+    ${line('  PWD:',fmtn(pwdDisc*0.375))}
+    ${divider()}
+    ${line('TOTAL VAT EXEMPTION',fmtn(split.vat),true)}
   </div>
   ${divider()}
   <div style="font-size:12px;margin-bottom:6px">
