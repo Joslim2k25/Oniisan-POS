@@ -5933,38 +5933,48 @@ async function downloadMonthlyExcel(mk){
 
 // ══════ X & Z READING ══════
 // Expected vs actual CASH for today (shown on both X and Z reading): Cash Sales - Expenses - SM Rental = Expected Cash; Actual = what the cashier declared.
-async function sbGetCashInfo(){
+async function sbGetCashInfo(dateKey){
+  const dk=dateKey||getTodayKey();
   let exps=[],sm=0,decl=null,declOk=false;
-  try{exps=await sbGetExpenses();}catch(e){}
-  try{sm=await sbGetSmRentalTotal(getTodayKey());}catch(e){}
+  try{exps=await sbGetExpenses(dk);}catch(e){}
+  try{sm=await sbGetSmRentalTotal(dk);}catch(e){}
   try{
-    const{data,error}=await sb.from('cash_declarations').select('declared_amount,expected_amount,variance,declared_by,created_at').eq('date_key',getTodayKey()).eq('branch','SM Bicutan').order('created_at',{ascending:false}).limit(1);
+    const{data,error}=await sb.from('cash_declarations').select('declared_amount,expected_amount,variance,declared_by,created_at').eq('date_key',dk).eq('branch','SM Bicutan').order('created_at',{ascending:false}).limit(1);
     if(!error){declOk=true;decl=(data&&data[0])||null;}
   }catch(e){}
   // Z-Counter = how many business days have been closed BEFORE today, plus today (does not depend on the receipt count).
   let zNo=null,voidCount=0,voidAmt=0;
   try{
-    const{data,error}=await sb.from('cash_declarations').select('date_key').eq('branch','SM Bicutan').lt('date_key',getTodayKey());
+    const{data,error}=await sb.from('cash_declarations').select('date_key').eq('branch','SM Bicutan').lt('date_key',dk);
     if(!error)zNo=new Set((data||[]).map(r=>r.date_key)).size+1;
   }catch(e){}
   try{
-    const dk=getTodayKey();
     const{data,error}=await sb.from('transactions').select('total').eq('is_voided',true).gte('ts',dk+'T00:00:00+08:00').lte('ts',dk+'T23:59:59.999+08:00');
     if(!error){voidCount=(data||[]).length;voidAmt=(data||[]).reduce((s,t)=>s+(+t.total||0),0);}
   }catch(e){}
-  return{expTotal:(exps||[]).reduce((s,e)=>s+(e.amount||0),0),sm:sm||0,decl,declOk,zNo,voidCount,voidAmt};
+  return{expTotal:(exps||[]).reduce((s,e)=>s+(e.amount||0),0),sm:sm||0,decl,declOk,zNo,voidCount,voidAmt,dateKey:dk};
 }
 
-async function renderXReading(){
+function readingDatePicker(kind,dk){
+  const today=getTodayKey();
+  return `<div class="no-print" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;max-width:500px;margin-left:auto;margin-right:auto">
+    <label style="font-size:12px;font-weight:800">📅 Petsa:</label>
+    <input type="date" value="${dk}" max="${today}" onchange="if(this.value)render${kind}Reading(this.value)" style="padding:6px 8px;border:1px solid var(--border);border-radius:8px;font-size:13px">
+    ${dk!==today?`<button class="btn-green" onclick="render${kind}Reading()" style="padding:6px 12px;font-size:12px">Ngayon</button><span style="font-size:11px;color:var(--red);font-weight:700">Lumang petsa: ${dk}</span>`:''}
+  </div>`;
+}
+async function renderXReading(dateKey){
+  const dk=dateKey||getTodayKey();
   document.getElementById('adminBody').innerHTML='<div style="text-align:center;padding:40px;color:#ccc">Loading...</div>';
-  const txns=await sbGetTransactions();
-  const cashInfo=await sbGetCashInfo();
+  const txns=await sbGetTransactions(dk);
+  const cashInfo=await sbGetCashInfo(dk);
   const now=new Date();
   document.getElementById('adminBody').innerHTML=`
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px" class="no-print">
     <div style="font-size:15px;font-weight:800;display:flex;align-items:center;gap:8px"><div class="red-bar"></div>X Reading <span style="font-size:11px;color:var(--muted);font-weight:400">(Interim — does not close day)</span></div>
     <button class="btn-green no-print" onclick="window.print()" style="padding:8px 16px">🖨️ Print X Reading</button>
   </div>
+  ${readingDatePicker('X',dk)}
   <div class="card" style="max-width:500px;margin:0 auto;font-family:monospace">
     ${buildReadingContent(txns,now,'X',undefined,undefined,cashInfo)}
   </div>`;
@@ -5997,21 +6007,22 @@ function printCashierZ(){
   w.document.close();
 }
 
-async function renderZReading(){
+async function renderZReading(dateKey){
+  const dk=dateKey||getTodayKey();
   document.getElementById('adminBody').innerHTML='<div style="text-align:center;padding:40px;color:#ccc">Loading...</div>';
-  const txns=await sbGetTransactions();
-  const exps=await sbGetExpenses();
-  const cashInfo=await sbGetCashInfo();
+  const txns=await sbGetTransactions(dk);
+  const exps=await sbGetExpenses(dk);
+  const cashInfo=await sbGetCashInfo(dk);
   // The Z Reading is only released AFTER the cashier has declared the Cash On Hand for today.
   if(!cashInfo.decl){
-    document.getElementById('adminBody').innerHTML=`
+    document.getElementById('adminBody').innerHTML=readingDatePicker('Z',dk)+`
     <div class="card" style="max-width:500px;margin:30px auto;text-align:center;padding:28px 20px">
       <div style="font-size:34px;margin-bottom:8px">🔒</div>
       <div style="font-size:15px;font-weight:900;margin-bottom:8px">Z Reading — hindi pa available</div>
       <div style="font-size:12px;color:var(--muted);line-height:1.6;margin-bottom:16px">${cashInfo.declOk
         ?'Hindi pa naglalagay ng <b>Cash On Hand</b> ang kahera para sa araw na ito. Lalabas ang Z Reading kapag naideklara na ito.'
         :'Hindi ma-check ang Cash On Hand ngayon. I-check ang internet at subukan ulit.'}</div>
-      <button class="btn-green" onclick="renderZReading()" style="padding:8px 18px">🔄 I-check ulit</button>
+      <button class="btn-green" onclick="renderZReading('${dk}')" style="padding:8px 18px">🔄 I-check ulit</button>
     </div>`;
     return;
   }
@@ -6021,8 +6032,9 @@ async function renderZReading(){
     <div style="font-size:15px;font-weight:800;display:flex;align-items:center;gap:8px"><div class="red-bar"></div>Z Reading <span style="font-size:11px;color:var(--red);font-weight:700">(End of Day Report)</span></div>
     <button class="btn-green no-print" onclick="window.print()" style="padding:8px 16px">🖨️ Print Z Reading</button>
   </div>
+  ${readingDatePicker('Z',dk)}
   <div class="card" style="max-width:500px;margin:0 auto;font-family:monospace">
-    ${buildReadingContent(txns,now,'Z',exps,await sbGetSmRentalTotal(getTodayKey()),cashInfo)}
+    ${buildReadingContent(txns,now,'Z',exps,await sbGetSmRentalTotal(dk),cashInfo)}
   </div>`;
 }
 
@@ -6084,6 +6096,7 @@ function buildReadingContent(txns,now,type,exps,smRental,cashInfo){
     <div style="font-size:13px;font-weight:800">${type} Reading Report</div>
     <div style="font-size:11px">${type==='X'?'X-Counter':'Z-Counter'} #: ${cashInfo&&cashInfo.zNo?String(cashInfo.zNo).padStart(10,'0'):'—'}</div>
     <div style="font-size:11px">Date: ${now.toLocaleDateString('en-PH',{month:'2-digit',day:'2-digit',year:'numeric'})} ${now.toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}</div>
+    ${cashInfo&&cashInfo.dateKey?`<div style="font-size:12px;font-weight:900">Business Date: ${cashInfo.dateKey}</div>`:''}
   </div>
   ${divider()}
   <div style="font-size:11px;margin-bottom:6px">
