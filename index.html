@@ -6310,7 +6310,7 @@ function buildReadingContent(txns,now,type,exps,smRental,cashInfo){
   <div style="font-size:12px;margin-bottom:6px">
     ${line('GROSS TOTAL',fmtn(grossPre),true)}
     ${line('Less: Discount',`(-) ${fmtn(split.discount)}`)}
-    ${line('Less: VAT',`(-) ${fmtn(split.vat)}`)}
+    ${line('Less: VAT Exemption',`(-) ${fmtn(split.vat)}`)}
     ${line('SERVICE CHARGES','0.00')}
     ${line('Less: Cashless',`(-) ${fmtn(nonCash)}`)}
     ${expTotal>0?line('Less: Expenses',`(-) ${fmtn(expTotal)}`):''}
