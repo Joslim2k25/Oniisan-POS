@@ -8701,7 +8701,14 @@ const OO_ACTIVE=['new','accepted','ready','out_for_delivery'];
 let ooLastNew=-1,ooTimer=null;
 function ooEsc(x){return String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function ooWho(){try{const e=(employees||[]).find(x=>String(x.id)===String(selectedLoginEmp));return (e&&e.name)||(document.getElementById('currentRolePill')||{}).textContent||'POS';}catch(e){return 'POS';}}
-function ooBeep(){try{const c=new (window.AudioContext||window.webkitAudioContext)();[0,.2,.4,.6].forEach(t=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=t%.4?660:990;g.gain.value=.25;o.connect(g);g.connect(c.destination);o.start(c.currentTime+t);o.stop(c.currentTime+t+.14);});}catch(e){}}
+let ooCtx=null;
+function ooBeep(){try{ooCtx=ooCtx||new (window.AudioContext||window.webkitAudioContext)();const c=ooCtx;if(c.state==='suspended')c.resume();[0,.2,.4,.6].forEach(t=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=t%.4?660:990;g.gain.value=.35;o.connect(g);g.connect(c.destination);o.start(c.currentTime+t);o.stop(c.currentTime+t+.14);});}catch(e){}}
+// ALARM: tuloy-tuloy na tunog nang 20 segundo kapag may bagong online order. Humihinto agad kapag wala nang 'new'
+// (in-accept o ni-reject). Kung hindi pa rin naaasikaso, uulit ang 20-segundong tunog kada 1 minuto.
+const OO_ALARM_MS=20000,OO_REMIND_MS=60000;
+let ooAlarmTimer=null,ooAlarmUntil=0,ooLastRing=0;
+function ooAlarmStart(){ooAlarmUntil=Date.now()+OO_ALARM_MS;ooLastRing=Date.now();if(ooAlarmTimer)return;ooBeep();ooAlarmTimer=setInterval(()=>{if(Date.now()>=ooAlarmUntil){ooAlarmStop();return;}ooBeep();},1500);}
+function ooAlarmStop(){if(ooAlarmTimer)clearInterval(ooAlarmTimer);ooAlarmTimer=null;ooAlarmUntil=0;}
 function ooFabVisible(){const a=document.querySelector('.screen.active');return !!a&&['posScreen','adminScreen','loginScreen'].includes(a.id);}
 async function ooPoll(){
   const fab=document.getElementById('onlineFab');if(!fab)return;
@@ -8712,7 +8719,9 @@ async function ooPoll(){
     document.getElementById('onlineBadge').textContent=n;
     fab.style.display=ooFabVisible()?'block':'none';
     fab.style.animation=n?'ooPulse 1.2s infinite':'';
-    if(ooLastNew>=0&&n>ooLastNew){ooBeep();showToast('🛵 May bagong online order!',5000);}
+    if(n===0)ooAlarmStop();
+    else if(ooLastNew>=0&&n>ooLastNew){ooAlarmStart();showToast('🛵 May bagong online order!',5000);}
+    else if(!ooAlarmTimer&&Date.now()-ooLastRing>=OO_REMIND_MS){ooAlarmStart();showToast('🛵 May online order na hindi pa na-accept!',5000);}
     ooLastNew=n;
     if(document.getElementById('onlineModal').classList.contains('open'))loadOnlineOrders();
   }catch(e){fab.style.display='none';}
