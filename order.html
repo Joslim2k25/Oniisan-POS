@@ -141,10 +141,13 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 let products=[],cats=[],cart={},curCat='all',orderType='delivery',payMethod='gcash',proofData=null,placing=false,trackCode=null,trackTimer=null;
 
 function manilaNow(){const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date());return p;}
-function isOpen(){const n=manilaNow();return n>=CFG.open&&n<CFG.lastOrder;}
-function payReady(m){const c=CFG[m];return !!(c&&c.number&&c.name);}
+// TEST MODE: /order?test=1 — para masubukan ng may-ari ang buong order anumang oras. May [TEST] na tatak ang order sa POS.
+const TEST=new URLSearchParams(location.search).get('test')==='1';
+function isOpen(){if(TEST)return true;const n=manilaNow();return n>=CFG.open&&n<CFG.lastOrder;}
+function payReady(m){if(TEST)return true;const c=CFG[m];return !!(c&&c.number&&c.name);}
 function banners(){
   let h='';
+  if(TEST)h+='<div class="banner warn">🧪 TEST MODE — hindi totoong order. Mag-upload ng kahit anong larawan bilang screenshot. I-reject sa POS pagkatapos.</div>';
   if(!isOpen())h+=`<div class="banner err">Sarado muna ang online order. Bukas ${CFG.open} hanggang ${CFG.lastOrder} (huling order).</div>`;
   if(!payReady('gcash')&&!payReady('maya'))h+='<div class="banner warn">Hindi pa handa ang online na bayad. Subukan mamaya.</div>';
   document.getElementById('banner').innerHTML=h;
@@ -235,6 +238,7 @@ function setPM(m){
   payMethod=m;document.getElementById('pmGcash').classList.toggle('on',m==='gcash');document.getElementById('pmMaya').classList.toggle('on',m==='maya');
   document.getElementById('pmGcash').style.display=payReady('gcash')?'':'none';document.getElementById('pmMaya').style.display=payReady('maya')?'':'none';
   const c=CFG[m];
+  if(TEST&&!(c&&c.number)){document.getElementById('payBox').innerHTML='<div style="font-size:12px;font-weight:800">🧪 TEST — dito lalabas ang '+(m==='gcash'?'GCash':'Maya')+' number, pangalan at QR ng Oniisan. Walang totoong bayad. Ilagay ang kahit anong reference no. (hal. 1234) at kahit anong larawan.</div>';return;}
   document.getElementById('payBox').innerHTML=`<div style="font-size:12px;font-weight:800">I-send sa ${m==='gcash'?'GCash':'Maya'}</div>${c.qr?`<img src="${esc(c.qr)}" alt="QR"/>`:''}<div class="num">${esc(c.number)}</div><div style="font-weight:800">${esc(c.name)}</div><div style="font-size:12px;margin-top:4px">Eksaktong halaga: <b>${peso(sub()+fee())}</b></div>`;
 }
 function onProof(inp){
@@ -261,13 +265,13 @@ async function placeOrder(){
   if(!isOpen()){e.textContent='Sarado na ang online order.';return;}
   placing=true;const b=document.getElementById('placeBtn');b.disabled=true;b.textContent='Ipinapadala…';
   const row={
-    customer_name:document.getElementById('fName').value.trim(),
+    customer_name:(TEST?'[TEST] ':'')+document.getElementById('fName').value.trim(),
     customer_phone:normPhone(document.getElementById('fPhone').value),
     order_type:orderType,
     delivery_address:orderType==='delivery'?document.getElementById('fAddr').value.trim():null,
     delivery_landmark:orderType==='delivery'?(document.getElementById('fLandmark').value.trim()||null):null,
     delivery_fee:fee(),
-    notes:document.getElementById('fNotes').value.trim()||null,
+    notes:(TEST?'[TEST ORDER — huwag lutuin] ':'')+(document.getElementById('fNotes').value.trim())||null,
     items:Object.values(cart).map(i=>({id:i.id,name:i.name,cat:i.cat,price:i.price,qty:i.qty})),
     subtotal:sub(),total:sub()+fee(),
     payment_method:payMethod,payment_ref:ref,payment_proof:proofData,status:'new'
