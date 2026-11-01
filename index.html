@@ -6103,6 +6103,29 @@ function buildReadingContent(txns,now,type,exps,smRental,cashInfo){
     ${Object.entries(catMap).map(([cat,v])=>line(`${v.qty} ${cat.toUpperCase()}`,fmtn(v.amt))).join('')}
     ${line('TOTAL',fmtn(grossPre),true)}
   </div>
+  ${divider('Drinks Breakdown (qty sold)')}
+  <div style="font-size:11px;margin-bottom:6px">
+    ${(()=>{
+      // Fixed list always shown (even 0), plus any other item whose category is "drinks".
+      const base=['Bottled Water','Red Iced Tea','Royal','Sprite','Coke','Coke Zero'];
+      const norm=n=>String(n||'').replace(/\s+/g,' ').trim().toLowerCase();
+      const dm={},label={};
+      base.forEach(b=>{dm[norm(b)]=0;label[norm(b)]=b;});
+      let comboTea=0;
+      txns.forEach(t=>(t.items||[]).forEach(i=>{
+        const k=norm(i.name),q=Number(i.qty)||0;
+        if(String(i.cat||'').toLowerCase()==='drinks'||(k in dm)){
+          if(!(k in dm)){dm[k]=0;label[k]=String(i.name||'').replace(/\s+/g,' ').trim();}
+          dm[k]+=q;
+        }else if(/iced\s*tea/i.test(k)){comboTea+=q;}
+      }));
+      const keys=Object.keys(dm);
+      const total=keys.reduce((a,k)=>a+dm[k],0);
+      return keys.map(k=>line(label[k],String(dm[k]))).join('')
+        +line('TOTAL DRINKS',String(total),true)
+        +(comboTea>0?line('(+ Red Iced Tea sa add-on combo)',String(comboTea)):'');
+    })()}
+  </div>
   ${divider('Discount Summary')}
   <div style="font-size:11px;margin-bottom:6px">
     ${line(`${seniorTxns.length} Senior (20%)`,fmtn(seniorDisc))}
