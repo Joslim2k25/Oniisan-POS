@@ -8295,7 +8295,7 @@ function showPrintReceipt(txn){
   </div>
   ${divider()}
   <div style="font-size:10px;margin-bottom:4px">
-    ${txn.discount&&txn.discount!=='none'?`${line('Subtotal:','₱'+txn.subtotal.toFixed(2))}${line(`Discount (${txn.discount.toUpperCase()}):`,'-₱'+(txn.discountAmount||0).toFixed(2))}${txn.discountName?line('Name:',txn.discountName):''}${txn.discountIdNum?line('ID #:',txn.discountIdNum):''}`:'' }
+    ${txn.discount&&txn.discount!=='none'?`${line('Subtotal:','₱'+txn.subtotal.toFixed(2))}${(txn.discount==='senior'||txn.discount==='pwd')?`${line('Less: 20% Discount (1 pc):','-₱'+discountSplit({discount:txn.discount,discount_amount:txn.discountAmount||0}).discount.toFixed(2))}${line('Less: VAT Exemption:','-₱'+discountSplit({discount:txn.discount,discount_amount:txn.discountAmount||0}).vat.toFixed(2))}`:line(`Discount (${txn.discount.toUpperCase()}):`,'-₱'+(txn.discountAmount||0).toFixed(2))}${txn.discountName?line('Name:',txn.discountName):''}${txn.discountIdNum?line('ID #:',txn.discountIdNum):''}`:'' }
     ${line('TOTAL:','₱'+txn.total.toFixed(2),true)}
     ${line('Payment:',txn.paymentMethod.toUpperCase())}
     ${txn.paymentMethod==='cash'?`${line('Cash:','₱'+(txn.cashTendered||0).toFixed(2))}${line('Change:','₱'+(txn.change||0).toFixed(2))}`:'' }
@@ -8303,9 +8303,9 @@ function showPrintReceipt(txn){
   </div>
   ${divider()}
   <div style="font-size:10px;margin-bottom:4px">
-    <div style="display:flex;justify-content:space-between"><span>VATable Sales:</span><span>₱${(txn.total/1.12).toFixed(2)}</span></div>
-    <div style="display:flex;justify-content:space-between"><span>VAT (12%):</span><span>₱${(txn.total-(txn.total/1.12)).toFixed(2)}</span></div>
-    <div style="display:flex;justify-content:space-between"><span>VAT Exempt:</span><span>₱0.00</span></div>
+    ${(()=>{const _v=vatBreakdown({total:txn.total,discount:txn.discount,discount_amount:txn.discountAmount||0});return `<div style="display:flex;justify-content:space-between"><span>VATable Sales:</span><span>₱${_v.vatable_sales.toFixed(2)}</span></div>
+    <div style="display:flex;justify-content:space-between"><span>VAT (12%):</span><span>₱${_v.vat_amount.toFixed(2)}</span></div>
+    <div style="display:flex;justify-content:space-between"><span>VAT Exempt:</span><span>₱${_v.vat_exempt.toFixed(2)}</span></div>`;})()}
   </div>
   ${divider()}
   <div style="text-align:center;margin:10px 0">
