@@ -6165,7 +6165,8 @@ async function renderZReading(dateKey){
   const exps=await sbGetExpenses(dk);
   const cashInfo=await sbGetCashInfo(dk);
   // The Z Reading is only released AFTER the cashier has declared the Cash On Hand for today.
-  if(!cashInfo.decl){
+  // Owner/admin are not required to declare Cash On Hand (that is a cashier duty) - they can always open the Z Reading.
+  if(!cashInfo.decl && !isAdminRole(currentRole)){
     document.getElementById('adminBody').innerHTML=readingDatePicker('Z',dk)+`
     <div class="card" style="max-width:500px;margin:30px auto;text-align:center;padding:28px 20px">
       <div style="font-size:34px;margin-bottom:8px">🔒</div>
