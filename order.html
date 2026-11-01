@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="fil">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<title>Oniisan Tempura — Order Online</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--red:#c0392b;--red-dark:#a93226;--gold:#c8900a;--bg:#fafaf8;--card:#fff;--border:#ececec;--muted:#7a7a7a;--text:#1a1a1a;--green:#1e8449}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding-bottom:90px;-webkit-text-size-adjust:100%}
+.hero{background:linear-gradient(160deg,#1a0a08 0%,#c0392b 70%,#e8593a 100%);padding:22px 16px 18px;text-align:center;color:#fff}
+.hero h1{font-size:30px;letter-spacing:4px;font-weight:900}
+.hero p{font-size:12px;opacity:.85;margin-top:4px;letter-spacing:.5px}
+.banner{padding:10px 14px;text-align:center;font-size:12px;font-weight:800}
+.banner.warn{background:#fff3cd;color:#7a5b00;border-bottom:1px solid #f1d98a}
+.banner.err{background:#fdecea;color:#a93226;border-bottom:1px solid #f5b7b1}
+.nav{background:#fff;border-bottom:2px solid var(--border);position:sticky;top:0;z-index:50;display:flex;overflow-x:auto;padding:0 8px;-webkit-overflow-scrolling:touch}
+.nav::-webkit-scrollbar{display:none}
+.pill{flex-shrink:0;padding:11px 14px;font-size:12px;font-weight:800;color:var(--muted);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+.pill.on{color:var(--red);border-bottom-color:var(--red)}
+.wrap{max-width:680px;margin:0 auto;padding:12px 14px}
+.sec{font-size:13px;font-weight:900;letter-spacing:1px;text-transform:uppercase;color:var(--red);margin:18px 0 8px}
+.item{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:11px 12px;margin-bottom:8px}
+.item .nm{flex:1;min-width:0}
+.item .nm b{display:block;font-size:14px}
+.item .nm span{font-size:11px;color:var(--muted);display:block;margin-top:2px}
+.price{font-weight:900;font-size:14px;white-space:nowrap}
+.qty{display:flex;align-items:center;gap:8px}
+.qty button{width:32px;height:32px;border-radius:50%;border:1px solid var(--red);background:#fff;color:var(--red);font-size:18px;font-weight:900;cursor:pointer;line-height:1}
+.qty button.add{background:var(--red);color:#fff}
+.qty .n{min-width:18px;text-align:center;font-weight:900}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--border);padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));z-index:60}
+.bar button{width:100%;max-width:680px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;background:var(--red);color:#fff;border:0;border-radius:12px;padding:14px 16px;font-size:15px;font-weight:900;cursor:pointer}
+.bar button:disabled{background:#bbb}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;display:none;align-items:flex-end;justify-content:center}
+.sheet.open{display:flex}
+.panel{background:#fff;width:100%;max-width:680px;max-height:94vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom,0px))}
+.panel h2{font-size:17px;font-weight:900;margin-bottom:10px}
+label{display:block;font-size:12px;font-weight:800;margin:10px 0 4px}
+input,textarea,select{width:100%;padding:11px 12px;border:1px solid #d9d9d9;border-radius:10px;font-size:15px;font-family:inherit;background:#fff}
+input:focus,textarea:focus{outline:2px solid #e8593a;border-color:#e8593a}
+.row{display:flex;justify-content:space-between;font-size:13px;padding:4px 0}
+.row.tot{font-weight:900;font-size:16px;border-top:1px dashed #bbb;margin-top:6px;padding-top:8px}
+.seg{display:flex;gap:8px}
+.seg button{flex:1;padding:11px;border:2px solid var(--border);background:#fff;border-radius:10px;font-weight:900;font-size:13px;cursor:pointer}
+.seg button.on{border-color:var(--red);color:var(--red);background:#fdf2f2}
+.btn{width:100%;margin-top:14px;background:var(--red);color:#fff;border:0;border-radius:12px;padding:14px;font-size:15px;font-weight:900;cursor:pointer}
+.btn.sec2{background:#fff;color:var(--text);border:1px solid #ccc;margin-top:8px}
+.btn:disabled{background:#bbb}
+.pay{border:2px dashed var(--red);border-radius:12px;padding:12px;text-align:center;margin:8px 0;background:#fffaf9}
+.pay img{max-width:210px;width:70%;border-radius:8px;margin:6px auto;display:block}
+.pay .num{font-size:20px;font-weight:900;letter-spacing:1px;user-select:all}
+.err{color:#a93226;font-size:12px;font-weight:800;margin-top:8px;min-height:16px}
+.proof{max-width:100%;max-height:200px;border-radius:8px;margin-top:8px;display:none}
+.steps{display:flex;gap:4px;margin:6px 0 12px}
+.steps i{flex:1;height:4px;border-radius:2px;background:#e3e3e3}
+.steps i.on{background:var(--red)}
+.status{border-radius:14px;padding:16px;text-align:center;margin:12px 0}
+.status .big{font-size:42px}
+.status b{display:block;font-size:17px;margin-top:6px}
+.code{font-size:26px;font-weight:900;letter-spacing:3px;background:#fff5e0;border:2px dashed var(--gold);border-radius:12px;padding:10px;text-align:center;margin:10px 0}
+.hint{font-size:11px;color:var(--muted);line-height:1.5}
+</style>
+</head>
+<body>
+<div class="hero"><h1>ONIISAN</h1><p>Tempura &amp; Japanese Food · SM City Bicutan · Order Online</p></div>
+<div id="banner"></div>
+<div class="nav" id="nav"></div>
+<div class="wrap" id="menu"><div style="text-align:center;padding:50px;color:#aaa">Loading menu…</div></div>
+
+<div class="bar"><button id="cartBtn" disabled onclick="openCheckout()"><span id="cartCount">Walang laman ang cart</span><span id="cartTotal"></span></button></div>
+
+<!-- CHECKOUT -->
+<div class="sheet" id="sheetCheckout"><div class="panel">
+  <div class="steps"><i class="on"></i><i id="st2"></i></div>
+  <div id="step1">
+    <h2>Ang order mo</h2>
+    <div id="cartList"></div>
+    <div class="seg" style="margin-top:12px">
+      <button id="typeDelivery" class="on" onclick="setType('delivery')">🛵 Delivery</button>
+      <button id="typePickup" onclick="setType('pickup')">🏪 Pickup</button>
+    </div>
+    <label>Pangalan</label><input id="fName" autocomplete="name" placeholder="Juan Dela Cruz"/>
+    <label>Mobile number</label><input id="fPhone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="09XXXXXXXXX" maxlength="13"/>
+    <div id="addrBox">
+      <label>Address ng delivery</label><textarea id="fAddr" rows="2" placeholder="Bahay/Unit, Street, Barangay, Lungsod"></textarea>
+      <label>Landmark (opsyonal)</label><input id="fLandmark" placeholder="Malapit sa…"/>
+    </div>
+    <label>Tala sa order (opsyonal)</label><input id="fNotes" placeholder="Halimbawa: walang sili"/>
+    <div style="margin-top:12px">
+      <div class="row"><span>Subtotal</span><span id="sSub"></span></div>
+      <div class="row" id="rowFee"><span>Delivery fee</span><span id="sFee"></span></div>
+      <div class="row tot"><span>Total</span><span id="sTot"></span></div>
+    </div>
+    <div class="err" id="err1"></div>
+    <button class="btn" onclick="toPayment()">Magpatuloy sa bayad →</button>
+    <button class="btn sec2" onclick="closeSheet()">Balik sa menu</button>
+  </div>
+  <div id="step2" style="display:none">
+    <h2>Bayad</h2>
+    <div class="row tot" style="border:0;margin:0"><span>Halagang babayaran</span><span id="payAmt"></span></div>
+    <div class="seg" style="margin-top:8px"><button id="pmGcash" class="on" onclick="setPM('gcash')">GCash</button><button id="pmMaya" onclick="setPM('maya')">Maya</button></div>
+    <div class="pay" id="payBox"></div>
+    <label>Reference number ng bayad</label><input id="fRef" placeholder="Reference no. mula sa GCash/Maya" autocomplete="off"/>
+    <label>Screenshot ng bayad</label><input id="fProof" type="file" accept="image/*" onchange="onProof(this)"/>
+    <img class="proof" id="proofImg" alt="screenshot"/>
+    <div class="hint" style="margin-top:8px">I-send muna ang eksaktong halaga, kunan ng screenshot, at i-upload dito. Titingnan ng aming cashier bago i-confirm ang order.</div>
+    <div class="err" id="err2"></div>
+    <button class="btn" id="placeBtn" onclick="placeOrder()">Ipadala ang order</button>
+    <button class="btn sec2" onclick="backToStep1()">← Bumalik</button>
+  </div>
+</div></div>
+
+<!-- TRACK -->
+<div class="sheet" id="sheetTrack"><div class="panel">
+  <h2>Status ng order</h2>
+  <div class="code" id="tCode"></div>
+  <div class="status" id="tStatus"></div>
+  <div id="tDetail" class="hint"></div>
+  <button class="btn" onclick="refreshTrack()">🔄 I-refresh</button>
+  <button class="btn sec2" onclick="closeTrack()">Isara</button>
+</div></div>
+
+<script>
+// ═══ SETTINGS NG SHOP — palitan dito (kailangan i-deploy ulit pagkatapos) ═══
+const CFG={
+  open:'10:00', lastOrder:'20:00',          // oras ng order (Philippines)
+  deliveryFee:0,                              // flat delivery fee (₱). Itakda ng may-ari.
+  minOrder:0,                                 // minimum order (₱)
+  gcash:{number:'', name:'', qr:''},          // GCash number, pangalan ng account, QR image (data URL / link)
+  maya:{number:'',  name:'', qr:''},          // Maya
+  skipCats:['packaging','take_out']
+};
+const SUPA_URL='https://edbneihfxiwkvczjecei.supabase.co';
+const SUPA_KEY='sb_publishable_OuSaDAf2MbGYBPjBIkkkjg_TQGByWrZ';
+const sb=supabase.createClient(SUPA_URL,SUPA_KEY);
+const CAT_EMOJI={bento:'🍱',donburi:'🍚',ramen:'🍜',tempura:'🍤',svm:'⭐',alacarte:'🍽️',drinks:'🥤',add_ons:'➕',customize_foods:'🎨',family_set_meals:'👨‍👩‍👧‍👦',teishoku_set_meals:'🍣'};
+const peso=n=>'₱'+Number(n).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let products=[],cats=[],cart={},curCat='all',orderType='delivery',payMethod='gcash',proofData=null,placing=false,trackCode=null,trackTimer=null;
+
+function manilaNow(){const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date());return p;}
+function isOpen(){const n=manilaNow();return n>=CFG.open&&n<CFG.lastOrder;}
+function payReady(m){const c=CFG[m];return !!(c&&c.number&&c.name);}
+function banners(){
+  let h='';
+  if(!isOpen())h+=`<div class="banner err">Sarado muna ang online order. Bukas ${CFG.open} hanggang ${CFG.lastOrder} (huling order).</div>`;
+  if(!payReady('gcash')&&!payReady('maya'))h+='<div class="banner warn">Hindi pa handa ang online na bayad. Subukan mamaya.</div>';
+  document.getElementById('banner').innerHTML=h;
+}
+
+async function init(){
+  banners();
+  try{
+    const [c,p]=await Promise.all([
+      sb.from('categories').select('*').eq('is_active',true).order('sort_order').order('name'),
+      sb.from('products').select('*').eq('is_active',true).order('category').order('name')]);
+    if(c.error||p.error)throw (c.error||p.error);
+    cats=(c.data||[]).filter(x=>!CFG.skipCats.includes(x.slug));
+    const seen=new Set();cats=cats.filter(x=>{if(seen.has(x.slug))return false;seen.add(x.slug);return true;});
+    products=(p.data||[]).filter(x=>!CFG.skipCats.includes(x.category));
+  }catch(e){document.getElementById('menu').innerHTML='<div style="text-align:center;padding:40px;color:#a93226;font-weight:800">Hindi ma-load ang menu. I-refresh ang pahina.</div>';return;}
+  try{const t=localStorage.getItem('oniisan_track');if(t){trackCode=t;}}catch(e){}
+  renderNav();renderMenu();updateBar();
+  if(trackCode){showTrackLink();}
+}
+function renderNav(){
+  const all=[{slug:'all',name:'Lahat'},...cats.filter(c=>products.some(p=>p.category===c.slug))];
+  document.getElementById('nav').innerHTML=all.map(c=>`<div class="pill${c.slug===curCat?' on':''}" onclick="setCat('${esc(c.slug)}')">${CAT_EMOJI[c.slug]||'🍽️'} ${esc(c.name)}</div>`).join('');
+}
+function setCat(s){curCat=s;renderNav();renderMenu();window.scrollTo({top:0});}
+function renderMenu(){
+  const list=curCat==='all'?products:products.filter(p=>p.category===curCat);
+  const order=cats.map(c=>c.slug);
+  const groups={};list.forEach(p=>(groups[p.category]=groups[p.category]||[]).push(p));
+  let h='';
+  Object.keys(groups).sort((a,b)=>order.indexOf(a)-order.indexOf(b)).forEach(slug=>{
+    const cn=(cats.find(c=>c.slug===slug)||{}).name||slug;
+    h+=`<div class="sec">${CAT_EMOJI[slug]||''} ${esc(cn)}</div>`;
+    groups[slug].forEach(p=>{
+      const q=cart[p.id]?cart[p.id].qty:0;
+      h+=`<div class="item"><div class="nm"><b>${esc(p.name)}</b>${p.description?`<span>${esc(p.description)}</span>`:''}</div><div class="price">${peso(p.price)}</div><div class="qty" id="q-${p.id}">${qtyHtml(p.id,q)}</div></div>`;
+    });
+  });
+  document.getElementById('menu').innerHTML=h||'<div style="text-align:center;padding:40px;color:#aaa">Walang item.</div>';
+}
+function qtyHtml(id,q){return q>0?`<button onclick="chg('${id}',-1)">−</button><span class="n">${q}</span><button class="add" onclick="chg('${id}',1)">+</button>`:`<button class="add" onclick="chg('${id}',1)">+</button>`;}
+function chg(id,d){
+  const p=products.find(x=>x.id===id);if(!p)return;
+  const q=Math.max(0,Math.min(50,(cart[id]?cart[id].qty:0)+d));
+  if(q===0)delete cart[id];else cart[id]={id:p.id,name:p.name,cat:p.category,price:Number(p.price),qty:q};
+  const el=document.getElementById('q-'+id);if(el)el.innerHTML=qtyHtml(id,q);
+  updateBar();
+}
+function sub(){return Object.values(cart).reduce((s,i)=>s+i.price*i.qty,0);}
+function fee(){return orderType==='delivery'?CFG.deliveryFee:0;}
+function updateBar(){
+  const n=Object.values(cart).reduce((s,i)=>s+i.qty,0);
+  document.getElementById('cartCount').textContent=n?`🛒 ${n} item${n>1?'s':''}`:'Walang laman ang cart';
+  document.getElementById('cartTotal').textContent=n?peso(sub()):'';
+  document.getElementById('cartBtn').disabled=!n;
+}
+function openCheckout(){
+  if(!isOpen()){alert('Sarado muna ang online order ngayon.');return;}
+  renderCart();document.getElementById('sheetCheckout').classList.add('open');backToStep1();
+}
+function closeSheet(){document.getElementById('sheetCheckout').classList.remove('open');}
+function renderCart(){
+  document.getElementById('cartList').innerHTML=Object.values(cart).map(i=>`<div class="row"><span>${i.qty} × ${esc(i.name)}</span><span>${peso(i.price*i.qty)}</span></div>`).join('');
+  document.getElementById('sSub').textContent=peso(sub());
+  document.getElementById('rowFee').style.display=orderType==='delivery'?'flex':'none';
+  document.getElementById('sFee').textContent=peso(fee());
+  document.getElementById('sTot').textContent=peso(sub()+fee());
+}
+function setType(t){orderType=t;document.getElementById('typeDelivery').classList.toggle('on',t==='delivery');document.getElementById('typePickup').classList.toggle('on',t==='pickup');document.getElementById('addrBox').style.display=t==='delivery'?'block':'none';renderCart();}
+function backToStep1(){document.getElementById('step1').style.display='block';document.getElementById('step2').style.display='none';document.getElementById('st2').classList.remove('on');}
+function normPhone(v){return String(v||'').replace(/[\s-]/g,'');}
+function toPayment(){
+  const e=document.getElementById('err1');e.textContent='';
+  const name=document.getElementById('fName').value.trim(),ph=normPhone(document.getElementById('fPhone').value),ad=document.getElementById('fAddr').value.trim();
+  if(!Object.keys(cart).length){e.textContent='Walang laman ang cart.';return;}
+  if(name.length<2){e.textContent='Ilagay ang pangalan.';return;}
+  if(!/^(09|\+639)\d{9}$/.test(ph)){e.textContent='Maling mobile number. Halimbawa: 09171234567';return;}
+  if(orderType==='delivery'&&ad.length<8){e.textContent='Ilagay ang kumpletong address ng delivery.';return;}
+  if(sub()<CFG.minOrder){e.textContent='Minimum order ay '+peso(CFG.minOrder)+'.';return;}
+  if(!payReady('gcash')&&!payReady('maya')){e.textContent='Hindi pa handa ang online na bayad.';return;}
+  if(!payReady(payMethod))payMethod=payReady('gcash')?'gcash':'maya';
+  document.getElementById('step1').style.display='none';document.getElementById('step2').style.display='block';document.getElementById('st2').classList.add('on');
+  document.getElementById('payAmt').textContent=peso(sub()+fee());
+  setPM(payMethod);
+}
+function setPM(m){
+  if(!payReady(m))return;
+  payMethod=m;document.getElementById('pmGcash').classList.toggle('on',m==='gcash');document.getElementById('pmMaya').classList.toggle('on',m==='maya');
+  document.getElementById('pmGcash').style.display=payReady('gcash')?'':'none';document.getElementById('pmMaya').style.display=payReady('maya')?'':'none';
+  const c=CFG[m];
+  document.getElementById('payBox').innerHTML=`<div style="font-size:12px;font-weight:800">I-send sa ${m==='gcash'?'GCash':'Maya'}</div>${c.qr?`<img src="${esc(c.qr)}" alt="QR"/>`:''}<div class="num">${esc(c.number)}</div><div style="font-weight:800">${esc(c.name)}</div><div style="font-size:12px;margin-top:4px">Eksaktong halaga: <b>${peso(sub()+fee())}</b></div>`;
+}
+function onProof(inp){
+  const e=document.getElementById('err2');e.textContent='';
+  const f=inp.files&&inp.files[0];if(!f)return;
+  if(!/^image\//.test(f.type)){e.textContent='Larawan lang ang tinatanggap.';inp.value='';return;}
+  const img=new Image(),url=URL.createObjectURL(f);
+  img.onload=()=>{
+    const max=1100,s=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');
+    c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    proofData=c.toDataURL('image/jpeg',.72);URL.revokeObjectURL(url);
+    const p=document.getElementById('proofImg');p.src=proofData;p.style.display='block';
+  };
+  img.onerror=()=>{e.textContent='Hindi mabasa ang larawan.';};
+  img.src=url;
+}
+async function placeOrder(){
+  if(placing)return;
+  const e=document.getElementById('err2');e.textContent='';
+  const ref=document.getElementById('fRef').value.trim();
+  if(ref.length<4){e.textContent='Ilagay ang reference number ng bayad.';return;}
+  if(!proofData){e.textContent='I-upload ang screenshot ng bayad.';return;}
+  if(!isOpen()){e.textContent='Sarado na ang online order.';return;}
+  placing=true;const b=document.getElementById('placeBtn');b.disabled=true;b.textContent='Ipinapadala…';
+  const row={
+    customer_name:document.getElementById('fName').value.trim(),
+    customer_phone:normPhone(document.getElementById('fPhone').value),
+    order_type:orderType,
+    delivery_address:orderType==='delivery'?document.getElementById('fAddr').value.trim():null,
+    delivery_landmark:orderType==='delivery'?(document.getElementById('fLandmark').value.trim()||null):null,
+    delivery_fee:fee(),
+    notes:document.getElementById('fNotes').value.trim()||null,
+    items:Object.values(cart).map(i=>({id:i.id,name:i.name,cat:i.cat,price:i.price,qty:i.qty})),
+    subtotal:sub(),total:sub()+fee(),
+    payment_method:payMethod,payment_ref:ref,payment_proof:proofData,status:'new'
+  };
+  try{
+    const{data,error}=await sb.from('online_orders').insert([row]).select('order_code').single();
+    if(error)throw error;
+    trackCode=data.order_code;try{localStorage.setItem('oniisan_track',trackCode);}catch(x){}
+    cart={};proofData=null;renderMenu();updateBar();closeSheet();
+    ['fRef','fProof'].forEach(id=>document.getElementById(id).value='');document.getElementById('proofImg').style.display='none';
+    showTrackLink();openTrack();
+  }catch(err){
+    const m=String(err.message||err);
+    e.textContent=/price changed|not available/i.test(m)?'May nagbago sa menu o presyo. I-refresh ang pahina at ulitin ang order.':'Hindi naipadala ang order. I-check ang internet at subukan ulit.';
+  }
+  placing=false;b.disabled=false;b.textContent='Ipadala ang order';
+}
+const ST={
+  new:['🕒','Natanggap ang order mo','Tinitingnan ng cashier ang bayad mo.','#fff8e1'],
+  accepted:['👨‍🍳','Inihahanda na ang order mo','Na-confirm na ang bayad. Niluluto na.','#eaf4ff'],
+  ready:['✅','Handa na ang order mo','Hinihintay na ang rider/pickup.','#eafaf1'],
+  out_for_delivery:['🛵','Papunta na ang order mo','Nasa rider na ang order. Maghanda na po.','#eafaf1'],
+  completed:['🎉','Natanggap na ang order','Salamat sa pag-order sa Oniisan!','#eafaf1'],
+  rejected:['❌','Hindi natuloy ang order','','#fdecea'],
+  cancelled:['❌','Na-cancel ang order','','#fdecea']
+};
+function showTrackLink(){
+  if(document.getElementById('trackLink'))return;
+  const d=document.createElement('div');d.id='trackLink';d.style.cssText='position:fixed;right:12px;top:12px;z-index:40';
+  d.innerHTML='<button onclick="openTrack()" style="background:#fff;border:1px solid #ddd;border-radius:20px;padding:7px 12px;font-weight:800;font-size:12px;cursor:pointer">📦 Order ko</button>';
+  document.body.appendChild(d);
+}
+function openTrack(){document.getElementById('sheetTrack').classList.add('open');refreshTrack();clearInterval(trackTimer);trackTimer=setInterval(refreshTrack,15000);}
+function closeTrack(){document.getElementById('sheetTrack').classList.remove('open');clearInterval(trackTimer);}
+async function refreshTrack(){
+  if(!trackCode)return;
+  document.getElementById('tCode').textContent=trackCode;
+  try{
+    const{data,error}=await sb.from('online_orders').select('status,reject_reason,total,order_type,rider_note,delivery_address,items').eq('order_code',trackCode).single();
+    if(error)throw error;
+    const s=ST[data.status]||ST.new;
+    document.getElementById('tStatus').style.background=s[3];
+    document.getElementById('tStatus').innerHTML=`<div class="big">${s[0]}</div><b>${s[1]}</b><div class="hint" style="margin-top:4px">${esc(data.status==='rejected'&&data.reject_reason?data.reject_reason:s[2])}</div>${data.rider_note&&data.status==='out_for_delivery'?`<div class="hint" style="margin-top:6px"><b>Rider:</b> ${esc(data.rider_note)}</div>`:''}`;
+    document.getElementById('tDetail').innerHTML=`${data.order_type==='delivery'?'Delivery':'Pickup'} · ${peso(data.total)}<br>${(data.items||[]).map(i=>`${i.qty} × ${esc(i.name)}`).join('<br>')}${data.order_type==='delivery'?`<br><br>📍 ${esc(data.delivery_address)}`:''}<br><br>Itago ang order code para sa tanong.`;
+  }catch(e){document.getElementById('tStatus').innerHTML='<b>Hindi ma-load ang status</b><div class="hint">I-check ang internet.</div>';}
+}
+init();
+</script>
+</body>
+</html>

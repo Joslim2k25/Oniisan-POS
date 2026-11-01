@@ -747,6 +747,15 @@ button{cursor:pointer;font-family:inherit}
 </div>
 
 <!-- CASHIER Z READING MODAL -->
+<button id="onlineFab" onclick="openOnlineInbox()" style="display:none;position:fixed;right:14px;bottom:84px;z-index:900;background:#c0392b;color:#fff;border:0;border-radius:28px;padding:12px 16px;font-weight:900;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer">🛵 Online Orders <span id="onlineBadge" style="background:#fff;color:#c0392b;border-radius:10px;padding:1px 8px;margin-left:4px">0</span></button>
+<div class="modal-overlay" id="onlineModal">
+  <div class="modal" style="width:560px;max-width:98vw;padding:0;max-height:94vh;display:flex;flex-direction:column">
+    <div style="padding:14px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">🛵 Online Orders (Facebook)</b><button class="mbtn secondary" style="padding:6px 12px" onclick="loadOnlineOrders()">🔄</button></div>
+    <div id="onlineList" style="padding:12px;overflow:auto;flex:1"></div>
+    <div style="padding:10px;border-top:1px solid var(--border)"><button class="mbtn secondary" style="width:100%" onclick="document.getElementById('onlineModal').classList.remove('open')">Close</button></div>
+  </div>
+</div>
+<div class="modal-overlay" id="onlineProofModal" onclick="this.classList.remove('open')"><div class="modal" style="padding:10px;max-width:96vw;text-align:center"><img id="onlineProofImg" style="max-width:100%;max-height:85vh;border-radius:8px"/></div></div>
 <div class="modal-overlay" id="cashierZModal">
   <div class="modal" style="width:440px;max-width:98vw;padding:0;max-height:94vh;display:flex;flex-direction:column">
     <div id="cashierZContent" style="padding:16px;overflow:auto;font-family:monospace"></div>
@@ -6004,7 +6013,7 @@ async function sbGetCashInfo(dateKey){
 
 // ══════ BEST SELLERS (top 8 per category, per week / per month) ══════
 const BS_CATS=[['ramen','Ramen & Udon'],['donburi','Donburi'],['svm','Super Value Meal'],['bento','Bento Sets'],['teishoku_set_meals','Teishoku Set Meals'],['family_set_meals','Family Set Meals'],['alacarte','Ala Carte'],['tempura','Tempura'],['customize_foods','Customize Foods'],['drinks','Drinks']];
-const BS_SKIP=['packaging','take_out','add_ons']; // not menu items
+const BS_SKIP=['packaging','take_out','add_ons','delivery']; // not menu items
 const BS_FIX={'califoria maki':'California Maki','spam musibi':'Spam Musubi'};
 let bsMode='week', bsAnchor=null;
 function bsRange(mode,anchor){
@@ -7558,7 +7567,7 @@ function selectDiscItem(id){
 function addItem(id){const item=MENU.find(i=>String(i.id)===String(id));if(!item)return;if(!order[id])order[id]={...item,qty:0};order[id].qty++;renderOrderPanel();}
 function removeItemQty(id){if(order[id]){order[id].qty--;if(order[id].qty<=0){delete order[id];if(String(discItemKey)===String(id))discItemKey=null;}}renderOrderPanel();}
 function deleteItem(id){delete order[id];if(String(discItemKey)===String(id))discItemKey=null;renderOrderPanel();}
-function clearOrder(){order={};discItemKey=null;approvedDiscountThisTxn=false;approvedByName=null;const ds=document.getElementById('discountSelect');if(ds)ds.value='none';renderOrderPanel();}
+function clearOrder(){window._onlineOrder=null;order={};discItemKey=null;approvedDiscountThisTxn=false;approvedByName=null;const ds=document.getElementById('discountSelect');if(ds)ds.value='none';renderOrderPanel();}
 
 function renderOrderPanel(){
   const items=Object.values(order);
@@ -7749,6 +7758,7 @@ async function openCharge(){
   discountIdPhotoData=null;
   cashlessProofPhotoData=null;
   resetCashlessProofUI();
+  if(window._onlineOrder&&window._onlineOrder.payment_proof){cashlessProofPhotoData=window._onlineOrder.payment_proof;const _pv=document.getElementById('cashlessProofPreview'),_ps=document.getElementById('cashlessProofStatus');if(_pv){_pv.src=cashlessProofPhotoData;_pv.style.display='block';}if(_ps){_ps.textContent='✅ Proof galing sa online order';_ps.style.color='var(--green)';}}
   signatureData=null;
   const idPreview=document.getElementById('discountIdPhotoPreview');
   if(idPreview){idPreview.style.display='none';idPreview.src='';}
@@ -8224,6 +8234,7 @@ async function confirmCharge(){
   order={};approvedDiscountThisTxn=false;approvedByName=null;const dsEl=document.getElementById('discountSelect');if(dsEl)dsEl.value='none';renderOrderPanel();closeReceipt();
   heldOR=null; // this OR number is now used
   await sbSaveTxn(txn);
+  if(window._onlineOrder){try{await onlineOrderCharged(txn);}catch(e){console.warn(e);}}
   if(loyaltyPhone){
     document.getElementById('loyaltyPhoneInput').value='';
     document.getElementById('loyaltyLinkStatus').textContent='';
@@ -8687,6 +8698,110 @@ window.addEventListener('DOMContentLoaded',function(){
   setInterval(check,180000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});
 })();
+
+// ══════ ONLINE ORDERS INBOX (Facebook order page → POS) ══════
+const OO_ACTIVE=['new','accepted','ready','out_for_delivery'];
+let ooLastNew=-1,ooTimer=null;
+function ooEsc(x){return String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function ooWho(){try{const e=(employees||[]).find(x=>String(x.id)===String(selectedLoginEmp));return (e&&e.name)||(document.getElementById('currentRolePill')||{}).textContent||'POS';}catch(e){return 'POS';}}
+function ooBeep(){try{const c=new (window.AudioContext||window.webkitAudioContext)();[0,.2,.4,.6].forEach(t=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=t%.4?660:990;g.gain.value=.25;o.connect(g);g.connect(c.destination);o.start(c.currentTime+t);o.stop(c.currentTime+t+.14);});}catch(e){}}
+function ooFabVisible(){const a=document.querySelector('.screen.active');return !!a&&['posScreen','adminScreen','loginScreen'].includes(a.id);}
+async function ooPoll(){
+  const fab=document.getElementById('onlineFab');if(!fab)return;
+  try{
+    const{data,error}=await sb.from('online_orders').select('id,status').in('status',OO_ACTIVE);
+    if(error)throw error;
+    const n=(data||[]).filter(r=>r.status==='new').length;
+    document.getElementById('onlineBadge').textContent=n;
+    fab.style.display=ooFabVisible()?'block':'none';
+    fab.style.animation=n?'ooPulse 1.2s infinite':'';
+    if(ooLastNew>=0&&n>ooLastNew){ooBeep();showToast('🛵 May bagong online order!',5000);}
+    ooLastNew=n;
+    if(document.getElementById('onlineModal').classList.contains('open'))loadOnlineOrders();
+  }catch(e){fab.style.display='none';}
+}
+(function(){const st=document.createElement('style');st.textContent='@keyframes ooPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}';document.head.appendChild(st);ooTimer=setInterval(ooPoll,15000);setTimeout(ooPoll,3000);})();
+function openOnlineInbox(){document.getElementById('onlineModal').classList.add('open');loadOnlineOrders();}
+const OO_LBL={new:['🆕 BAGO','#c0392b'],accepted:['👨‍🍳 Niluluto','#2471a3'],ready:['✅ Ready','#1e8449'],out_for_delivery:['🛵 Nasa rider','#7d3c98']};
+async function loadOnlineOrders(){
+  const el=document.getElementById('onlineList');
+  const{data,error}=await sb.from('online_orders').select('id,created_at,order_code,customer_name,customer_phone,order_type,delivery_address,delivery_landmark,delivery_fee,notes,items,total,payment_method,payment_ref,status,txn_or_num,rider_note').in('status',OO_ACTIVE).order('created_at',{ascending:true});
+  if(error){el.innerHTML='<div style="padding:20px;color:#c0392b">Hindi ma-load: '+ooEsc(error.message)+'</div>';return;}
+  if(!data.length){el.innerHTML='<div style="text-align:center;padding:30px;color:#aaa">Walang aktibong online order.</div>';return;}
+  el.innerHTML=data.map(o=>{
+    const l=OO_LBL[o.status]||['',''],t=new Date(o.created_at).toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit'});
+    const items=(o.items||[]).map(i=>`${i.qty} × ${ooEsc(i.name)}`).join('<br>');
+    let btns='';
+    const B=(txt,fn,bg)=>`<button class="mbtn primary" style="flex:1;padding:10px;${bg?'background:'+bg:''}" onclick="${fn}">${txt}</button>`;
+    if(o.status==='new')btns=B('✅ Accept → POS',`ooAccept('${o.id}')`,'var(--green)')+B('❌ Reject',`ooReject('${o.id}')`,'#c0392b');
+    else if(o.status==='accepted')btns=(o.txn_or_num?'':B('💳 Load sa POS',`ooAccept('${o.id}',true)`,'var(--green)'))+B('✅ Ready na',`ooSet('${o.id}','ready')`);
+    else if(o.status==='ready')btns=o.order_type==='delivery'?B('🛵 Out for delivery',`ooRider('${o.id}')`):B('🎉 Nakuha na (Complete)',`ooSet('${o.id}','completed')`);
+    else if(o.status==='out_for_delivery')btns=B('🎉 Delivered (Complete)',`ooSet('${o.id}','completed')`);
+    return `<div style="border:2px solid ${l[1]};border-radius:12px;padding:12px;margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;font-weight:900"><span>${ooEsc(o.order_code)} · ${t}</span><span style="color:${l[1]}">${l[0]}</span></div>
+      <div style="font-size:13px;margin-top:4px"><b>${ooEsc(o.customer_name)}</b> · <a href="tel:${ooEsc(o.customer_phone)}">${ooEsc(o.customer_phone)}</a></div>
+      <div style="font-size:12px;margin-top:2px">${o.order_type==='delivery'?'🛵 DELIVERY — '+ooEsc(o.delivery_address)+(o.delivery_landmark?' ('+ooEsc(o.delivery_landmark)+')':''):'🏪 PICKUP'}</div>
+      <div style="font-size:13px;margin:8px 0;padding:8px;background:#f7f7f7;border-radius:8px">${items}${o.notes?'<br><i>📝 '+ooEsc(o.notes)+'</i>':''}</div>
+      <div style="display:flex;justify-content:space-between;font-size:13px"><b>Total ${fmt(o.total)}</b><span>${ooEsc((o.payment_method||'').toUpperCase())} · Ref: <b>${ooEsc(o.payment_ref)}</b></span></div>
+      ${o.rider_note?'<div style="font-size:12px">Rider: '+ooEsc(o.rider_note)+'</div>':''}
+      <div style="display:flex;gap:8px;margin-top:10px"><button class="mbtn secondary" style="padding:10px" onclick="ooProof('${o.id}')">🧾 Proof</button>${btns}</div></div>`;
+  }).join('');
+}
+async function ooProof(id){
+  const{data}=await sb.from('online_orders').select('payment_proof').eq('id',id).single();
+  if(!data||!data.payment_proof){showToast('Walang proof');return;}
+  document.getElementById('onlineProofImg').src=data.payment_proof;document.getElementById('onlineProofModal').classList.add('open');
+}
+async function ooAccept(id,reload){
+  if(Object.keys(order).length&&!confirm('May laman pa ang cart. Buburahin ito at papalitan ng online order. Tuloy?'))return;
+  const{data:o,error}=await sb.from('online_orders').select('*').eq('id',id).single();
+  if(error||!o){showToast('Hindi ma-load ang order');return;}
+  if(o.status!=='new'&&!reload){showToast('Naproseso na ang order na ito');loadOnlineOrders();return;}
+  order={};discItemKey=null;
+  let missing=[];
+  (o.items||[]).forEach(it=>{
+    const m=MENU.find(x=>String(x.id)===String(it.id));
+    if(!m){missing.push(it.name);return;}
+    order[m.id]={...m,qty:it.qty};
+  });
+  if(missing.length){showToast('Wala sa POS menu: '+missing.join(', '),6000);}
+  if(Number(o.delivery_fee)>0)order['online-fee']={id:'online-fee',name:'Delivery Fee',cat:'delivery',category:'delivery',price:Number(o.delivery_fee),qty:1};
+  window._onlineOrder=o;
+  const pm=o.payment_method==='maya'?'maya':'gcash';
+  selectedPM=pm;currentPayMethod=pm;
+  document.querySelectorAll('.pmethod').forEach(p=>p.classList.toggle('active',p.dataset.pm===pm));
+  if(o.status==='new'){
+    await sb.from('online_orders').update({status:'accepted',handled_by:ooWho(),handled_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',id);
+  }
+  document.getElementById('onlineModal').classList.remove('open');
+  renderOrderPanel();
+  const a=document.querySelector('.screen.active');
+  if(a&&a.id==='posScreen'){showToast('✅ Nasa cart na ang online order. Pindutin ang CHARGE.',5000);}
+  else if(a&&a.id==='adminScreen'){goScreen('posScreen');renderMenu();renderOrderPanel();showToast('✅ Nasa cart na ang online order. Pindutin ang CHARGE.',5000);}
+  else{openPosOrAdmin();showToast('✅ Order loaded. Buksan ang POS at i-CHARGE.',5000);}
+  ooPoll();
+}
+async function ooSet(id,status,extra){
+  const{error}=await sb.from('online_orders').update({status,handled_by:ooWho(),updated_at:new Date().toISOString(),...(extra||{})}).eq('id',id);
+  if(error){showToast('Error: '+error.message);return;}
+  loadOnlineOrders();ooPoll();
+}
+async function ooReject(id){
+  const r=prompt('Dahilan ng pag-reject (makikita ng customer):','Pasensya na, hindi namin ma-fulfill ang order. I-refund ang bayad.');
+  if(r===null)return;
+  await ooSet(id,'rejected',{reject_reason:r.trim()||'Hindi natuloy ang order.'});
+  showToast('❌ Na-reject. I-refund ang GCash/Maya ng customer.',6000);
+}
+async function ooRider(id){
+  const r=prompt('Pangalan/number ng rider (opsyonal):','');
+  if(r===null)return;
+  await ooSet(id,'out_for_delivery',{rider_note:r.trim()||null});
+}
+async function onlineOrderCharged(txn){
+  const o=window._onlineOrder;window._onlineOrder=null;if(!o)return;
+  await sb.from('online_orders').update({txn_or_num:txn.orNum,status:o.status==='new'?'accepted':undefined,handled_by:ooWho(),updated_at:new Date().toISOString()}).eq('id',o.id);
+  ooPoll();
+}
 </script>
 
 </body>
