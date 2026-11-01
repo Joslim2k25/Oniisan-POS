@@ -608,6 +608,7 @@ button{cursor:pointer;font-family:inherit}
       <div class="tab" data-tab="expenses">Expenses</div>
       <div class="tab" data-tab="monthly">Monthly</div>
       <div class="tab" data-tab="itemsreport">Items Report</div>
+      <div class="tab" data-tab="bestsellers">🏆 Best Sellers</div>
       <div class="tab" data-tab="shortages">Cashier Shortages</div>
       <div class="tab" data-tab="xread">X Reading</div>
       <div class="tab" data-tab="zread">Z Reading</div>
@@ -3261,6 +3262,7 @@ function renderTabContent(tab){
   else if(tab==='expenses')renderExpenses();
   else if(tab==='monthly')renderMonthly();
   else if(tab==='itemsreport')renderItemsReport();
+  else if(tab==='bestsellers')renderBestSellers();
   else if(tab==='shortages')renderShortagesReport();
   else if(tab==='proofaudit')renderProofAudit();
   else if(tab==='xread')renderXReading();
@@ -5997,6 +5999,102 @@ async function sbGetCashInfo(dateKey){
     if(!error){voidCount=(data||[]).length;voidAmt=(data||[]).reduce((s,t)=>s+(+t.total||0),0);}
   }catch(e){}
   return{expTotal:(exps||[]).reduce((s,e)=>s+(e.amount||0),0),sm:sm||0,decl,declOk,zNo,voidCount,voidAmt,dateKey:dk};
+}
+
+
+// ══════ BEST SELLERS (top 8 per category, per week / per month) ══════
+const BS_CATS=[['ramen','Ramen & Udon'],['donburi','Donburi'],['svm','Super Value Meal'],['bento','Bento Sets'],['teishoku_set_meals','Teishoku Set Meals'],['family_set_meals','Family Set Meals'],['alacarte','Ala Carte'],['tempura','Tempura'],['customize_foods','Customize Foods'],['drinks','Drinks']];
+const BS_SKIP=['packaging','take_out','add_ons']; // not menu items
+const BS_FIX={'califoria maki':'California Maki','spam musibi':'Spam Musubi'};
+let bsMode='week', bsAnchor=null;
+function bsRange(mode,anchor){
+  const a=new Date(anchor+'T12:00:00+08:00');
+  let s,e;
+  if(mode==='week'){ const dow=(a.getDay()+6)%7; s=new Date(a);s.setDate(a.getDate()-dow); e=new Date(s);e.setDate(s.getDate()+6); }
+  else { s=new Date(a.getFullYear(),a.getMonth(),1,12); e=new Date(a.getFullYear(),a.getMonth()+1,0,12); }
+  const k=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  return {from:k(s),to:k(e)};
+}
+function bsShift(dir){
+  const r=bsRange(bsMode,bsAnchor);
+  const d=new Date((dir<0?r.from:r.to)+'T12:00:00+08:00');
+  d.setDate(d.getDate()+(dir<0?-1:1));
+  const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  if(k>getTodayKey()&&dir>0)return;
+  renderBestSellers(bsMode,k);
+}
+async function bsFetch(from,to){
+  const all=[];
+  for(let off=0;off<20000;off+=1000){
+    const{data,error}=await sb.from('transactions').select('ts,items,is_voided')
+      .eq('is_voided',false).gte('ts',from+'T00:00:00+08:00').lte('ts',to+'T23:59:59.999+08:00').order('ts').range(off,off+999);
+    if(error)throw error;
+    all.push(...(data||[]));
+    if(!data||data.length<1000)break;
+  }
+  return all;
+}
+async function renderBestSellers(mode,anchor){
+  bsMode=mode||bsMode||'week';
+  bsAnchor=anchor||bsAnchor||getTodayKey();
+  const r=bsRange(bsMode,bsAnchor);
+  const body=document.getElementById('adminBody');
+  body.innerHTML='<div style="text-align:center;padding:40px;color:#ccc">Loading...</div>';
+  let txns=[];
+  try{ txns=await bsFetch(r.from,r.to); }
+  catch(e){ body.innerHTML='<div class="card" style="text-align:center;color:var(--red);font-weight:700">Hindi ma-load ang benta. I-check ang internet at subukan ulit.</div>'; return; }
+  const norm=n=>String(n||'').replace(/\s+/g,' ').trim();
+  const byCat={}, overall={};
+  let totalQty=0,totalAmt=0;
+  txns.forEach(t=>(t.items||[]).forEach(i=>{
+    const cat=String(i.cat||'');
+    if(BS_SKIP.includes(cat))return;
+    let nm=norm(i.name); const key=nm.toLowerCase();
+    if(BS_FIX[key])nm=BS_FIX[key];
+    const k2=nm.toLowerCase(), q=Number(i.qty)||0, a=q*(Number(i.price)||0);
+    (byCat[cat]=byCat[cat]||{})[k2]=byCat[cat][k2]||{name:nm,qty:0,amt:0};
+    byCat[cat][k2].qty+=q; byCat[cat][k2].amt+=a;
+    overall[k2]=overall[k2]||{name:nm,qty:0,amt:0,cat}; overall[k2].qty+=q; overall[k2].amt+=a;
+    totalQty+=q; totalAmt+=a;
+  }));
+  const top=(map,n=8)=>Object.values(map||{}).sort((a,b)=>b.qty-a.qty||b.amt-a.amt).slice(0,n);
+  const catLabel=Object.fromEntries(BS_CATS);
+  const list=(rows)=>{
+    if(!rows.length)return '<div style="color:var(--muted);font-size:12px;padding:8px 0">Walang benta sa panahong ito.</div>';
+    const max=rows[0].qty||1;
+    return rows.map((x,i)=>`<div style="display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:center;padding:5px 0;border-bottom:1px dotted #eee">
+      <div style="font-weight:900;color:${i<3?'var(--red)':'var(--muted)'};font-size:13px">${i+1}</div>
+      <div style="min-width:0"><div style="font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${x.name}${x.cat?` <span style="font-weight:400;color:var(--muted);font-size:10px">${catLabel[x.cat]||x.cat}</span>`:''}</div>
+        <div style="height:5px;border-radius:3px;background:#f1f1f1;margin-top:3px"><div style="height:5px;border-radius:3px;background:var(--red);width:${Math.max(3,Math.round(x.qty/max*100))}%"></div></div></div>
+      <div style="text-align:right;font-variant-numeric:tabular-nums"><div style="font-weight:900;font-size:13px">${x.qty}</div><div style="font-size:10px;color:var(--muted)">${fmt(x.amt)}</div></div>
+    </div>`).join('');
+  };
+  const card=(title,rows,sub)=>`<div class="card" style="margin-bottom:0;min-width:0"><div style="font-size:13px;font-weight:900;margin-bottom:2px">${title}</div><div style="font-size:10px;color:var(--muted);margin-bottom:6px">${sub||''}</div>${list(rows)}</div>`;
+  const label=bsMode==='week'?`Linggo ng ${dateStr(r.from+'T12:00:00')} – ${dateStr(r.to+'T12:00:00')}`:new Date(r.from+'T12:00:00').toLocaleDateString('en-PH',{month:'long',year:'numeric'});
+  const isNow=r.to>=getTodayKey();
+  const btn=(m,t)=>`<button onclick="renderBestSellers('${m}','${bsAnchor}')" style="padding:7px 14px;border:1px solid var(--border);border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;background:${bsMode===m?'var(--red)':'#fff'};color:${bsMode===m?'#fff':'var(--text)'}">${t}</button>`;
+  const cats=BS_CATS.map(([slug,name])=>{
+    const rows=top(byCat[slug]); const q=Object.values(byCat[slug]||{}).reduce((a,x)=>a+x.qty,0);
+    return card(name,rows,`${q} piraso ang nabenta`);
+  }).join('');
+  const other=Object.keys(byCat).filter(c=>!catLabel[c]);
+  const otherCards=other.map(c=>card(c,top(byCat[c]),'')).join('');
+  body.innerHTML=`
+  <div class="no-print" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+    <div style="font-size:15px;font-weight:800;display:flex;align-items:center;gap:8px;flex:1;min-width:180px"><div class="red-bar"></div>Best Sellers <span style="font-size:11px;color:var(--muted);font-weight:400">(Top 8 bawat category)</span></div>
+    ${btn('week','Kada Linggo')}${btn('month','Kada Buwan')}
+  </div>
+  <div class="no-print" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+    <button onclick="bsShift(-1)" style="padding:7px 12px;border:1px solid var(--border);border-radius:8px;background:#fff;cursor:pointer;font-weight:900">◀</button>
+    <div style="font-weight:800;font-size:13px;min-width:200px;text-align:center">${label}${isNow?' <span style="color:var(--red);font-size:11px">(kasalukuyan)</span>':''}</div>
+    <button onclick="bsShift(1)" ${isNow?'disabled':''} style="padding:7px 12px;border:1px solid var(--border);border-radius:8px;background:#fff;cursor:${isNow?'default':'pointer'};font-weight:900;opacity:${isNow?.35:1}">▶</button>
+    <input type="date" value="${bsAnchor}" max="${getTodayKey()}" onchange="if(this.value)renderBestSellers(bsMode,this.value)" style="padding:6px 8px;border:1px solid var(--border);border-radius:8px;font-size:13px">
+    <div style="font-size:11px;color:var(--muted)">${txns.length} resibo · ${totalQty} piraso · ${fmt(totalAmt)}</div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px">
+    ${card('🏆 Lahat ng items',top(overall),'Overall — walang packaging / take-out / add-ons')}
+    ${cats}${otherCards}
+  </div>`;
 }
 
 function readingDatePicker(kind,dk){
