@@ -6298,10 +6298,11 @@ function buildReadingContent(txns,now,type,exps,smRental,cashInfo){
     ${line(`${staffTxns.length} Staff Meal (15%)`,fmtn(staffDisc))}
     ${divider()}
     ${line('TOTAL DISCOUNT',fmtn(split.discount),true)}
-    ${divider()}
-    ${line('Less: VAT Exemption','')}
-    ${line('  Senior:',fmtn(seniorDisc*0.375))}
-    ${line('  PWD:',fmtn(pwdDisc*0.375))}
+  </div>
+  ${divider('VAT Exemption (Senior/PWD)')}
+  <div style="font-size:11px;margin-bottom:6px">
+    ${line(`${seniorTxns.length} Senior - VAT Exempted`,fmtn(seniorDisc*0.375))}
+    ${line(`${pwdTxns.length} PWD - VAT Exempted`,fmtn(pwdDisc*0.375))}
     ${divider()}
     ${line('TOTAL VAT EXEMPTION',fmtn(split.vat),true)}
   </div>
