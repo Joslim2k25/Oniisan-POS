@@ -4015,6 +4015,49 @@ async function renderDashboard(){
 }
 
 // ══════ SALES LOG ══════
+// Per-receipt CSV of one business day (for checking the computation by hand / in Excel).
+async function downloadSalesLogCsv(key){
+  key=key||getTodayKey();
+  let rows=[];
+  try{
+    const{data,error}=await sb.from('transactions').select('*').gte('ts',key+'T00:00:00.000Z').lte('ts',key+'T23:59:59.999Z').order('ts');
+    if(error)throw error; rows=data||[];
+  }catch(e){ rows=LS.get('txn_'+key,[]); }
+  const q=v=>{v=(v==null?'':String(v));return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
+  const n2=v=>(v==null||v==='')?'':(Math.round((+v)*100)/100).toFixed(2);
+  const head=['Date','Time','OR #','Table','Cashier','Items','Qty','Subtotal (before discount)','Discount type','Discount amount','VAT exempted (Senior/PWD)','Vatable sales','VAT amount','TOTAL PAID','Payment method','Cash tendered','Change','Voided?','Void reason'];
+  const out=[['ONIISAN TEMPURA - SM BICUTAN - SALES LOG (per receipt)','Business date: '+key].map(q).join(','),head.map(q).join(',')];
+  const live=rows.filter(t=>!t.is_voided);
+  rows.forEach(t=>{
+    const items=(t.items||[]);
+    const tm=t.ts?new Date(t.ts).toLocaleTimeString('en-PH',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'';
+    const sd=discountSplit(t);
+    out.push([key,tm,t.or_num,t.table_name,t.cashier_name,
+      items.map(i=>i.qty+'x '+i.name+' @'+n2(i.price)).join('; '),
+      items.reduce((a,i)=>a+(+i.qty||0),0),
+      n2(t.subtotal!=null?t.subtotal:((+t.total||0)+(+t.discount_amount||0))),
+      t.discount&&t.discount!=='none'?t.discount:'',n2(t.discount_amount||0),n2(sd.vat),
+      n2(t.vatable_sales),n2(t.vat_amount),n2(t.total),t.payment_method,n2(t.cash_tendered),n2(t.change_given),
+      t.is_voided?'VOID':'',t.void_reason||''].map(q).join(','));
+  });
+  const sum=(arr,f)=>arr.reduce((a,t)=>a+(+f(t)||0),0);
+  const gross=sum(live,t=>t.subtotal!=null?t.subtotal:((+t.total||0)+(+t.discount_amount||0)));
+  const paid=sum(live,t=>t.total), disc=sum(live,t=>discountSplit(t).discount), vat=sum(live,t=>discountSplit(t).vat);
+  out.push('');
+  out.push(['TOTALS (without voided receipts)'].map(q).join(','));
+  out.push(['Receipts',live.length].map(q).join(','));
+  out.push(['Gross sales (before discount)',n2(gross)].map(q).join(','));
+  out.push(['Less: Discount',n2(disc)].map(q).join(','));
+  out.push(['Less: VAT exempted',n2(vat)].map(q).join(','));
+  out.push(['TOTAL PAID (sum of receipts)',n2(paid)].map(q).join(','));
+  const pm={};live.forEach(t=>{pm[t.payment_method]=(pm[t.payment_method]||0)+(+t.total||0);});
+  Object.keys(pm).sort().forEach(k=>out.push(['  '+k,n2(pm[k])].map(q).join(',')));
+  out.push(['Voided receipts (not counted)',rows.length-live.length].map(q).join(','));
+  const blob=new Blob(['\ufeff'+out.join('\r\n')],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='oniisan-sales-log-'+key+'.csv';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+}
+
 async function renderSalesLog(dateKey,silent){
   const key=dateKey||getTodayKey();
   salesLogCurrentDate=key;
@@ -4067,6 +4110,7 @@ async function renderSalesLog(dateKey,silent){
     <div style="font-size:15px;font-weight:800;display:flex;align-items:center;gap:8px;flex:1"><div class="red-bar"></div>Daily Sales Report — ${dateStr(key+'T12:00:00')}</div>
     <input type="date" value="${key}" class="inp" style="width:160px" onchange="renderSalesLog(this.value)"/>
     <button class="btn-green" onclick="renderSalesLog('${key}')" style="padding:8px 14px;background:#2563eb" title="I-refresh ngayon">🔄</button>
+    <button class="btn-green" onclick="downloadSalesLogCsv('${key}')" style="padding:8px 14px;background:#0f766e" title="I-download ang bawat resibo ng araw na ito para ma-check ang computation">📥 CSV</button>
     <button class="btn-green" onclick="window.print()" style="padding:8px 14px">Print / Save PDF</button>
   </div>
 
