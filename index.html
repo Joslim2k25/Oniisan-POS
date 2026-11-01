@@ -6293,16 +6293,10 @@ function buildReadingContent(txns,now,type,exps,smRental,cashInfo){
   </div>
   ${divider('Discount Summary')}
   <div style="font-size:11px;margin-bottom:6px">
-    ${line(`${seniorTxns.length} Senior (20% + VAT)`,fmtn(seniorDisc))}
-    ${line(`${pwdTxns.length} PWD (20% + VAT)`,fmtn(pwdDisc))}
-    ${line(`${staffTxns.length} Staff Meal (15%)`,fmtn(staffDisc))}
+    ${line('Kabuuang bawas (discount + VAT exemption)',fmtn(split.discount+split.vat))}
+    ${line('Less: VAT Exemption',fmtn(split.vat))}
     ${divider()}
-    ${line('KABUUANG BAWAS (Discount + VAT Exemption)',fmtn(split.discount+split.vat),true)}
-    ${line('Less: VAT Exemption',`(-) ${fmtn(split.vat)}`)}
-    ${line('  Senior:',fmtn(seniorDisc*0.375))}
-    ${line('  PWD:',fmtn(pwdDisc*0.375))}
-    ${divider()}
-    ${line('DISCOUNT LANG (20%/15%)',fmtn(split.discount),true)}
+    ${line('DISCOUNT LANG',fmtn(split.discount),true)}
   </div>
   ${divider()}
   <div style="font-size:12px;margin-bottom:6px">
