@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#1b1311"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet"/>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"Restaurant","name":"Oniisan Tempura","servesCuisine":"Japanese","address":{"@type":"PostalAddress","streetAddress":"SM Food Court, SM City Bicutan, Doña Soledad Ave","addressLocality":"Parañaque","addressCountry":"PH"},"sameAs":["https://www.facebook.com/oniisan.ph"]}
 </script>
@@ -22,10 +22,14 @@ html{scroll-behavior:smooth}
 body{font-family:'Zen Kaku Gothic New',system-ui,sans-serif;background:var(--paper);color:var(--text);line-height:1.6;-webkit-text-size-adjust:100%}
 a{color:inherit}img{display:block;max-width:100%}
 :focus-visible{outline:3px solid var(--gold);outline-offset:3px}
-.serif,h1,h2,h3{font-family:'Shippori Mincho B1',serif}
+.serif{font-family:'Shippori Mincho B1',serif}
+h1,h2,h3{font-family:'Dela Gothic One','Shippori Mincho B1',sans-serif;font-weight:400;letter-spacing:.01em}
+h2{position:relative;padding-bottom:16px}
+h2::after{content:'';position:absolute;left:0;bottom:0;width:86px;height:8px;background:var(--noren);border-radius:4px;transform:skewX(-24deg)}
+.pick h2::after,.family h2::after,.how h2::after{background:var(--gold)}
 .wrap{max-width:1120px;margin:0 auto;padding:0 20px}
 section{padding:72px 0}
-h2{font-weight:800;font-size:clamp(30px,4.6vw,46px);line-height:1.1;margin-bottom:10px}
+h2{font-size:clamp(28px,4.4vw,44px);line-height:1.15;margin-bottom:14px}
 .sub{color:var(--muted);max-width:56ch;margin-bottom:30px;font-size:17px}
 .btn{display:inline-block;background:var(--gold);color:var(--ink);font:inherit;font-weight:700;text-decoration:none;padding:13px 24px;border-radius:999px;font-size:16px;border:0;cursor:pointer;transition:transform .15s,background .15s}
 .btn:hover{background:#f7c960;transform:translateY(-2px)}
@@ -52,7 +56,7 @@ h2{font-weight:800;font-size:clamp(30px,4.6vw,46px);line-height:1.1;margin-botto
 .hero .bg img.on{opacity:1}
 .hero::before{content:"";position:absolute;inset:0;z-index:1;background:radial-gradient(circle at 80% 40%,transparent 0,rgba(20,13,11,.55) 70%),linear-gradient(180deg,rgba(20,13,11,.5),rgba(20,13,11,.2) 40%,rgba(20,13,11,.75));}
 .hero .wrap{position:relative;z-index:2;width:100%;padding-top:110px;padding-bottom:80px;display:grid;grid-template-columns:1.05fr 1fr;gap:44px;align-items:center}
-.hero h1{font-weight:800;font-size:clamp(44px,7vw,92px);line-height:1;max-width:10ch;text-shadow:0 3px 24px rgba(0,0,0,.45)}
+.hero h1{font-size:clamp(40px,6.4vw,84px);line-height:1.05;max-width:11ch;text-shadow:0 3px 24px rgba(0,0,0,.45)}
 .hero .jpline{font-family:'Shippori Mincho B1',serif;font-weight:800;font-size:clamp(20px,2.4vw,28px);color:var(--gold);letter-spacing:.2em;margin-bottom:14px}
 .hero .lead{font-size:clamp(17px,2vw,20px);max-width:42ch;margin:18px 0 26px;text-shadow:0 1px 12px rgba(0,0,0,.6)}
 .hero .cta{display:flex;gap:12px;flex-wrap:wrap}
@@ -69,6 +73,48 @@ h2{font-weight:800;font-size:clamp(30px,4.6vw,46px);line-height:1.1;margin-botto
 .dots i{width:26px;height:4px;border-radius:2px;background:rgba(255,255,255,.4)}.dots i.on{background:var(--gold)}
 @media(max-width:860px){.hero .wrap{grid-template-columns:1fr;gap:30px;padding-top:96px;padding-bottom:84px}.frame{order:-1;width:min(78vw,380px)}.hero h1{max-width:12ch}.stamp{right:-2%;bottom:0}}
 
+.family,.how,.belt,footer{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='30'%3E%3Cg fill='none' stroke='%23f0b83f' stroke-opacity='.22' stroke-width='1.4'%3E%3Ccircle cx='30' cy='30' r='28'/%3E%3Ccircle cx='30' cy='30' r='20'/%3E%3Ccircle cx='30' cy='30' r='12'/%3E%3Ccircle cx='0' cy='0' r='28'/%3E%3Ccircle cx='0' cy='0' r='20'/%3E%3Ccircle cx='0' cy='0' r='12'/%3E%3Ccircle cx='60' cy='0' r='28'/%3E%3Ccircle cx='60' cy='0' r='20'/%3E%3Ccircle cx='60' cy='0' r='12'/%3E%3C/g%3E%3C/svg%3E");background-size:60px 30px}
+.pick{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='30'%3E%3Cg fill='none' stroke='%23f0b83f' stroke-opacity='.22' stroke-width='1.4'%3E%3Ccircle cx='30' cy='30' r='28'/%3E%3Ccircle cx='30' cy='30' r='20'/%3E%3Ccircle cx='30' cy='30' r='12'/%3E%3Ccircle cx='0' cy='0' r='28'/%3E%3Ccircle cx='0' cy='0' r='20'/%3E%3Ccircle cx='0' cy='0' r='12'/%3E%3Ccircle cx='60' cy='0' r='28'/%3E%3Ccircle cx='60' cy='0' r='20'/%3E%3Ccircle cx='60' cy='0' r='12'/%3E%3C/g%3E%3C/svg%3E");background-size:60px 30px}
+.about,.visit{background-image:radial-gradient(rgba(192,57,43,.07) 1.5px,transparent 1.5px);background-size:22px 22px}
+/* sakura */
+.petals{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+.petals i{position:absolute;top:-30px;width:14px;height:11px;background:#ffc9d6;border-radius:70% 0 70% 0;opacity:.85;animation:fall linear infinite}
+@keyframes fall{to{transform:translate(90px,110vh) rotate(540deg)}}
+@media(prefers-reduced-motion:reduce){.petals{display:none}}
+/* gallery */
+.mosaic{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:190px;gap:10px}
+.mosaic img{width:100%;height:100%;object-fit:cover;border-radius:12px;transition:transform .5s,filter .3s}
+.mosaic figure{overflow:hidden;border-radius:12px;position:relative}
+.mosaic figure:hover img{transform:scale(1.08)}
+.mosaic .b{grid-column:span 2;grid-row:span 2}
+@media(max-width:800px){.mosaic{grid-template-columns:repeat(2,1fr);grid-auto-rows:140px}}
+/* menu cards */
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
+.mc{background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 4px 14px rgba(60,30,10,.12);display:flex;flex-direction:column}
+.mc .ph{aspect-ratio:4/3;background:var(--noren-deep) center/cover;display:grid;place-items:center;color:#fff;font-family:'Shippori Mincho B1',serif;font-size:50px}
+.mc .tx{padding:10px 14px 14px;display:flex;flex-direction:column;gap:2px;flex:1}
+.mc b{line-height:1.25}.mc small{color:var(--muted);font-size:13px;line-height:1.35}.mc .pr{margin-top:auto;padding-top:6px;font-weight:700;color:var(--noren);font-size:17px}
+@media(max-width:560px){.mgrid{grid-template-columns:repeat(2,1fr);gap:10px}}
+/* steps with photos */
+.steps li{padding:0;overflow:hidden}.steps li .sp{aspect-ratio:16/9;background:center/cover}.steps li .st{padding:18px 20px 22px}
+.steps li::before{position:absolute;margin:12px 0 0 12px;z-index:2;box-shadow:0 0 0 3px var(--ink2)}.steps li{position:relative}
+/* sukiya-style sliding banners */
+.banners{background:var(--ink);padding:26px 0 34px;position:relative}
+.bn-track{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:0 7vw}
+.bn-track::-webkit-scrollbar{display:none}
+.bn{flex:0 0 86vw;max-width:1100px;scroll-snap-align:center;border-radius:16px;overflow:hidden;position:relative;background:#000;aspect-ratio:16/9;display:block;text-decoration:none;color:#fff}
+.bn img{width:100%;height:100%;object-fit:cover;display:block}
+.bn.strip{aspect-ratio:auto;align-self:center;background:var(--ink2)}
+.bn.strip img{height:auto;object-fit:contain}
+.bn.promo{background:var(--noren) url(/img/dish/feast3.jpg) right center/45% auto no-repeat;display:flex;flex-direction:column;justify-content:center;gap:6px;padding:4% 48% 4% 5%}
+.bn.promo .big{font-family:'Dela Gothic One',sans-serif;font-size:clamp(64px,12vw,150px);line-height:.95;color:#fff}
+.bn.promo h3{font-size:clamp(22px,3.4vw,42px);line-height:1.15;margin-bottom:8px}.bn.promo p{font-size:clamp(14px,1.6vw,19px);margin-bottom:14px}
+.bn.promo{box-shadow:inset 0 0 0 8px rgba(255,255,255,.12)}
+.bn-arrow{position:absolute;top:50%;z-index:5;width:46px;height:46px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:var(--ink);font-size:22px;cursor:pointer;transform:translateY(-50%);box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.bn-arrow.prev{left:12px}.bn-arrow.next{right:12px}
+.bn-dots{display:flex;justify-content:center;gap:8px;margin-top:16px}
+.bn-dots button{width:28px;height:5px;border:0;border-radius:3px;background:rgba(255,255,255,.35);cursor:pointer;padding:0}.bn-dots button[aria-current="true"]{background:var(--gold)}
+@media(max-width:700px){.bn{flex-basis:90vw}.bn-arrow{display:none}.bn.promo{aspect-ratio:auto;padding:22px;background-image:none}}
 /* marquee of photos */
 .belt{background:var(--ink);padding:18px 0;overflow:hidden}
 .belt .tr{display:flex;gap:14px;width:max-content;animation:belt 46s linear infinite}
@@ -203,7 +249,7 @@ footer .mark{color:#fff;font-size:18px}
 <body>
 <header class="bar" id="bar">
   <div class="wrap">
-    <a class="mark" href="#top"><i>兄</i>Oniisan Tempura</a>
+    <a class="mark" href="#top"><img src="/img/logo.jpg" alt="" width="42" height="42" style="border-radius:50%;box-shadow:0 0 0 2px var(--gold)">Oniisan Tempura</a>
     <nav aria-label="Main">
       <a class="link" href="#favorites">Favorites</a>
       <a class="link" href="#menu">Menu</a>
@@ -219,7 +265,7 @@ footer .mark{color:#fff;font-size:18px}
     <div class="bg" id="bg" aria-hidden="true"><img class=on src="/img/dish/ebi-set.jpg" alt="" fetchpriority=high><img src="/img/dish/pork-tonkatsu.jpg" alt="" loading=lazy><img src="/img/dish/karaage-yakisoba.jpg" alt="" loading=lazy><img src="/img/dish/takoyaki.jpg" alt="" loading=lazy><img src="/img/dish/feast2.jpg" alt="" loading=lazy></div>
     <div class="wrap">
       <div>
-        <div class="jpline" aria-hidden="true">揚げたて天ぷら</div>
+        <img src="/img/logo.jpg" alt="Oniisan Tempura logo" width="120" height="120" style="border-radius:50%;box-shadow:0 0 0 3px var(--gold),0 10px 26px rgba(0,0,0,.5);margin-bottom:16px">
         <h1>Fried when you order.</h1>
         <p class="lead">Tempura, tonkatsu, ramen and more from SM City Bicutan. Order direct for delivery or pickup.</p>
         <div class="cta"><a class="btn" href="/order">Order online</a><a class="btn ghost" href="#favorites">See the food</a></div>
@@ -229,7 +275,20 @@ footer .mark{color:#fff;font-size:18px}
         <a class="stamp" href="/order" aria-label="30 percent off your first online order"><div><b>30%</b><span>OFF YOUR<br>FIRST ORDER</span></div></a>
       </div>
     </div>
+    <div class="petals" id="petals" aria-hidden="true"></div>
     <div class="dots" id="heroDots" aria-hidden="true"></div>
+  </section>
+
+  <section class="banners" aria-label="Offers and menu" id="banners">
+    <button class="bn-arrow prev" type="button" aria-label="Previous">‹</button>
+    <button class="bn-arrow next" type="button" aria-label="Next">›</button>
+    <div class="bn-track" id="bn">
+      <a class="bn promo" href="/order"><div><div class="big">30%</div></div><div><h3>Off your first online order</h3><p>Applied automatically at checkout. Food only, once per mobile number.</p><span class="btn">Order now</span></div></a>
+      <a class="bn" href="/order"><img src="/img/menu-value-meals.jpg" alt="Super Value Meals" loading="lazy"></a>
+      <a class="bn" href="/order"><img src="/img/menu-customize.jpg" alt="Customize your food" loading="lazy"></a>
+      <a class="bn strip" href="/order"><img src="/img/menu-family-feast.jpg" alt="Family Feast meals" loading="lazy"></a>
+    </div>
+    <div class="bn-dots" id="bnDots"></div>
   </section>
 
   <div class="belt" aria-hidden="true"><div class="tr" id="belt"></div></div>
@@ -282,6 +341,24 @@ footer .mark{color:#fff;font-size:18px}
     </div>
   </section>
 
+  <section id="gallery" aria-labelledby="galH" style="padding-bottom:40px">
+    <div class="wrap">
+      <h2 id="galH">From our kitchen</h2>
+      <p class="sub">Golden, crispy and made to order.</p>
+      <div class="mosaic" aria-hidden="true">
+        <figure class="b"><img loading="lazy" src="/img/dish/feast3.jpg" alt=""></figure>
+        <figure><img loading="lazy" src="/img/dish/ebi.jpg" alt=""></figure>
+        <figure><img loading="lazy" src="/img/dish/crabstick.jpg" alt=""></figure>
+        <figure><img loading="lazy" src="/img/dish/chicken-tonkatsu.jpg" alt=""></figure>
+        <figure><img loading="lazy" src="/img/dish/karaage-set.jpg" alt=""></figure>
+        <figure><img loading="lazy" src="/img/dish/leg-set.jpg" alt=""></figure>
+        <figure><img loading="lazy" src="/img/dish/kani.jpg" alt=""></figure>
+        <figure><img loading="lazy" src="/img/dish/chahan.jpg" alt=""></figure>
+        <figure><img loading="lazy" src="/img/dish/kakiage.jpg" alt=""></figure>
+      </div>
+    </div>
+  </section>
+
   <section class="about" id="about" aria-labelledby="aboutH">
     <div class="wrap">
       <div>
@@ -293,7 +370,7 @@ footer .mark{color:#fff;font-size:18px}
       </div>
       <div class="collage" aria-hidden="true">
         <img class="a" src="/img/dish/takoyaki.jpg" alt="" loading="lazy">
-        <img class="b" src="/img/dish/onigiri.jpg" alt="" loading="lazy">
+        <img class="b" src="/img/dish/karaage-set.jpg" alt="" loading="lazy">
         <div class="seal">兄</div>
       </div>
     </div>
@@ -326,9 +403,9 @@ footer .mark{color:#fff;font-size:18px}
     <div class="wrap">
       <h2 id="howH">How to order</h2>
       <ol class="steps">
-        <li><b>Choose your food</b><span>Pick from the menu, then choose delivery (pin your address on the map) or pickup at the food court.</span></li>
-        <li><b>Pay by GCash or Maya</b><span>Send the exact amount, then upload the screenshot and reference number.</span></li>
-        <li><b>We cook and send it</b><span>Once we confirm your payment we start cooking. Use your order code to check the status.</span></li>
+        <li><div class="sp" style="background-image:url(/img/dish/pork-tonkatsu.jpg)"></div><div class="st"><b>Choose your food</b><span>Pick from the menu, then choose delivery (pin your address on the map) or pickup at the food court.</span></li>
+        <li><div class="sp" style="background-image:url(/img/dish/maki.jpg)"></div><div class="st"><b>Pay by GCash or Maya</b><span>Send the exact amount, then upload the screenshot and reference number.</span></li>
+        <li><div class="sp" style="background-image:url(/img/dish/ebi-set.jpg)"></div><div class="st"><b>We cook and send it</b><span>Once we confirm your payment we start cooking. Use your order code to check the status.</span></li>
       </ol>
       <p><a class="btn" href="/order">Start an order</a></p>
       <div class="check">
@@ -397,6 +474,23 @@ const photo=n=>{for(const[r,f]of PH)if(r.test(n))return '/img/dish/'+f+'.jpg';re
 const JP={ramen:'麺',donburi:'丼',bento:'弁',svm:'定',drinks:'茶'};
 const find=re=>items.find(p=>re.test(p.name));
 
+
+// sliding banners: swipe, arrows, autoplay
+(function(){
+  const t=document.getElementById('bn'),dots=document.getElementById('bnDots'),sl=[...t.children];let c=0,hold=false;
+  sl.forEach((_,i)=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-label','Banner '+(i+1));b.onclick=()=>go(i);dots.appendChild(b);});
+  const mark=()=>[...dots.children].forEach((d,i)=>d.setAttribute('aria-current',i===c));
+  const rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function go(i){c=(i+sl.length)%sl.length;const s=sl[c];t.scrollTo({left:s.offsetLeft-(t.clientWidth-s.clientWidth)/2,behavior:rm?'auto':'smooth'});mark();}
+  document.querySelector('.bn-arrow.prev').onclick=()=>go(c-1);document.querySelector('.bn-arrow.next').onclick=()=>go(c+1);
+  let tm;t.addEventListener('scroll',()=>{clearTimeout(tm);tm=setTimeout(()=>{const m=t.scrollLeft+t.clientWidth/2;let b=0,bd=1e9;sl.forEach((s,i)=>{const d=Math.abs(s.offsetLeft+s.clientWidth/2-m);if(d<bd){bd=d;b=i;}});c=b;mark();},90);},{passive:true});
+  const box=t.parentElement;['mouseenter','focusin','touchstart'].forEach(e=>box.addEventListener(e,()=>hold=true,{passive:true}));['mouseleave','focusout','touchend'].forEach(e=>box.addEventListener(e,()=>hold=false,{passive:true}));
+  mark();if(!rm)setInterval(()=>{if(!hold&&!document.hidden)go(c+1);},4500);
+})();
+// sakura petals
+(function(){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const el=document.getElementById('petals');
+  for(let i=0;i<14;i++){const p=document.createElement('i');p.style.left=(Math.random()*100)+'%';p.style.animationDuration=(9+Math.random()*9)+'s';p.style.animationDelay=(-Math.random()*14)+'s';p.style.transform='scale('+(.6+Math.random()*.8)+')';el.appendChild(p);}})();
+
 // hero slideshow, belt
 (function(){
   const s=[...document.querySelectorAll('#slides img')],g=[...document.querySelectorAll('#bg img')],d=document.getElementById('heroDots');let i=0;
@@ -424,7 +518,7 @@ function renderFeast(){
 function renderTabs(){document.getElementById('tabs').innerHTML=cats.map(c=>`<button class="tab" type="button" aria-pressed="${c.slug===cur}" data-s="${esc(c.slug)}">${esc(c.name)}</button>`).join('');}
 function renderList(){
   const rows=items.filter(p=>p.category===cur),el=document.getElementById('list');el.className='';
-  el.innerHTML='<div class="list">'+rows.map(p=>`<div class="row"><div class="top"><span class="nm">${esc(p.name)}</span><span class="dots" aria-hidden="true"></span><span class="pr">${peso(p.price)}</span></div>${p.description?`<div class="ds">${esc(p.description)}</div>`:''}</div>`).join('')+'</div>';
+  el.innerHTML='<div class="mgrid">'+rows.map(p=>{const im=photo(p.name);return `<div class="mc"><div class="ph" style="${im?`background-image:url(${im})`:''}">${im?'':(JP[p.category]||'食')}</div><div class="tx"><b>${esc(p.name)}</b>${p.description?`<small>${esc(p.description)}</small>`:''}<div class="pr">${peso(p.price)}</div></div></div>`;}).join('')+'</div>';
 }
 document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(!b)return;cur=b.dataset.s;renderTabs();renderList();});
 
