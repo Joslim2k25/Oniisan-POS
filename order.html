@@ -141,7 +141,7 @@ input:focus,textarea:focus{outline:2px solid #e8593a;border-color:#e8593a}
 <script>
 // ═══ SETTINGS NG SHOP — palitan dito (kailangan i-deploy ulit pagkatapos) ═══
 const CFG={
-  open:'10:00', lastOrder:'20:00',          // oras ng order (Philippines)
+  open:'10:00', lastOrder:'21:00',          // oras ng order (Philippines)
   // Delivery fee ayon sa layo mula sa tindahan (SM City Bicutan). DAPAT kapareho ng oniisan_delivery_quote() sa database.
   store:{lat:14.4870683,lng:121.0440722},
   maxKm:8,                                    // pinakamalayong delivery (road km)
@@ -161,7 +161,7 @@ let products=[],cats=[],cart={},curCat='all',orderType='delivery',payMethod='gca
 function manilaNow(){const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date());return p;}
 // TEST MODE: /order?test=1 — para masubukan ng may-ari ang buong order anumang oras. May [TEST] na tatak ang order sa POS.
 const TEST=new URLSearchParams(location.search).get('test')==='1';
-function isOpen(){if(TEST)return true;const n=manilaNow();return n>=CFG.open&&n<CFG.lastOrder;}
+function isOpen(){if(TEST)return true;const n=manilaNow();return n>=CFG.open&&n<=CFG.lastOrder;}
 function payReady(m){if(TEST)return true;const c=CFG[m];return !!(c&&c.number&&c.name);}
 function banners(){
   let h='';
