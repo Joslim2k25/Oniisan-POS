@@ -89,7 +89,7 @@ input:focus,textarea:focus{outline:2px solid #e8593a;border-color:#e8593a}
       <button id="typePickup" onclick="setType('pickup')">🏪 Pickup</button>
     </div>
     <label>Pangalan</label><input id="fName" autocomplete="name" placeholder="Juan Dela Cruz"/>
-    <label>Mobile number</label><input id="fPhone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="09XXXXXXXXX" maxlength="13"/>
+    <label>Mobile number</label><input id="fPhone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="09XXXXXXXXX" maxlength="13" onchange="checkPromo()" oninput="if(this.value.replace(/[\s-]/g,'').length>=11)checkPromo()"/>
     <div id="pickupBox" class="store" style="display:none">🏪 <b>Kunin sa:</b> Oniisan — 2nd Level Food Court, Building B, SM City Bicutan, Doña Soledad Ave., Parañaque City</div>
     <div id="addrBox">
       <label>📍 I-pin ang lokasyon mo</label>
@@ -103,9 +103,11 @@ input:focus,textarea:focus{outline:2px solid #e8593a;border-color:#e8593a}
     <label>Tala sa order (opsyonal)</label><input id="fNotes" placeholder="Halimbawa: walang sili"/>
     <div style="margin-top:12px">
       <div class="row"><span>Subtotal</span><span id="sSub"></span></div>
+      <div class="row" id="rowPromo" style="display:none;color:var(--green);font-weight:800"><span>🎉 30% OFF — unang order</span><span id="sPromo"></span></div>
       <div class="row" id="rowFee"><span>Delivery fee</span><span id="sFee"></span></div>
       <div class="row tot"><span>Total</span><span id="sTot"></span></div>
     </div>
+    <div class="hint" id="promoHint" style="margin-top:8px"></div>
     <div class="err" id="err1"></div>
     <button class="btn" onclick="toPayment()">Magpatuloy sa bayad →</button>
     <button class="btn sec2" onclick="closeSheet()">Balik sa menu</button>
@@ -163,6 +165,7 @@ function payReady(m){if(TEST)return true;const c=CFG[m];return !!(c&&c.number&&c
 function banners(){
   let h='';
   if(TEST)h+='<div class="banner warn">🧪 TEST MODE — hindi totoong order. Mag-upload ng kahit anong larawan bilang screenshot. I-reject sa POS pagkatapos.</div>';
+  h+='<div class="banner" style="background:#e8f8ee;color:#1e8449;border-bottom:1px solid #b7e4c7">🎉 30% OFF sa pagkain para sa UNANG direct order mo!</div>';
   if(!isOpen())h+=`<div class="banner err">Sarado muna ang online order. Bukas ${CFG.open} hanggang ${CFG.lastOrder} (huling order).</div>`;
   if(!payReady('gcash')&&!payReady('maya'))h+='<div class="banner warn">Hindi pa handa ang online na bayad. Subukan mamaya.</div>';
   document.getElementById('banner').innerHTML=h;
@@ -212,6 +215,23 @@ function chg(id,d){
   updateBar();
 }
 function sub(){return Object.values(cart).reduce((s,i)=>s+i.price*i.qty,0);}
+// 30% OFF sa PAGKAIN (hindi kasama ang delivery fee) para sa unang direct order ng isang mobile number. Sa database din tinitingnan.
+const PROMO_PCT=0.30;
+let promo={ok:false,phone:null};
+function promoDisc(){return promo.ok?Math.round(sub()*PROMO_PCT*100)/100:0;}
+function totalDue(){return Math.round((sub()-promoDisc()+fee())*100)/100;}
+async function checkPromo(){
+  const ph=normPhone((document.getElementById('fPhone')||{}).value);
+  const hint=document.getElementById('promoHint');
+  if(!/^(09|\+639)\d{9}$/.test(ph)){promo={ok:false,phone:null};if(hint)hint.textContent='';renderCart();return false;}
+  if(promo.phone===ph){renderCart();return promo.ok;}
+  try{
+    const{data,error}=await sb.rpc('online_promo_eligible',{p_phone:ph});
+    promo={ok:!error&&data===true,phone:ph};
+  }catch(e){promo={ok:false,phone:ph};}
+  if(hint)hint.innerHTML=promo.ok?'🎉 <b>30% OFF</b> sa pagkain para sa unang order mo!':'';
+  renderCart();return promo.ok;
+}
 // Tantiyang road km = tuwid na layo × 1.3. Fee = ₱50 + ₱6.50/km + ₱10, i-round up sa ₱5 (rate ng Lalamove na may palugit).
 let pin=null,map=null,marker=null;
 function quote(lat,lng){
@@ -262,12 +282,14 @@ function renderCart(){
   document.getElementById('sSub').textContent=peso(sub());
   document.getElementById('rowFee').style.display=orderType==='delivery'?'flex':'none';
   document.getElementById('sFee').textContent=peso(fee());
-  document.getElementById('sTot').textContent=peso(sub()+fee());
+  document.getElementById('rowPromo').style.display=promo.ok?'flex':'none';
+  document.getElementById('sPromo').textContent='-'+peso(promoDisc());
+  document.getElementById('sTot').textContent=peso(totalDue());
 }
 function setType(t){orderType=t;document.getElementById('typeDelivery').classList.toggle('on',t==='delivery');document.getElementById('typePickup').classList.toggle('on',t==='pickup');document.getElementById('addrBox').style.display=t==='delivery'?'block':'none';document.getElementById('pickupBox').style.display=t==='pickup'?'block':'none';renderCart();showMap();}
 function backToStep1(){document.getElementById('step1').style.display='block';document.getElementById('step2').style.display='none';document.getElementById('st2').classList.remove('on');}
 function normPhone(v){return String(v||'').replace(/[\s-]/g,'');}
-function toPayment(){
+async function toPayment(){
   const e=document.getElementById('err1');e.textContent='';
   const name=document.getElementById('fName').value.trim(),ph=normPhone(document.getElementById('fPhone').value),ad=document.getElementById('fAddr').value.trim();
   if(!Object.keys(cart).length){e.textContent='Walang laman ang cart.';return;}
@@ -278,9 +300,10 @@ function toPayment(){
   if(orderType==='delivery'&&!quote(pin.lat,pin.lng).ok){e.textContent='Lampas sa delivery area. Pumili ng Pickup.';return;}
   if(sub()<CFG.minOrder){e.textContent='Minimum order ay '+peso(CFG.minOrder)+'.';return;}
   if(!payReady('gcash')&&!payReady('maya')){e.textContent='Hindi pa handa ang online na bayad.';return;}
+  await checkPromo();
   if(!payReady(payMethod))payMethod=payReady('gcash')?'gcash':'maya';
   document.getElementById('step1').style.display='none';document.getElementById('step2').style.display='block';document.getElementById('st2').classList.add('on');
-  document.getElementById('payAmt').textContent=peso(sub()+fee());
+  document.getElementById('payAmt').textContent=peso(totalDue());
   setPM(payMethod);
 }
 function setPM(m){
@@ -325,7 +348,7 @@ async function placeOrder(){
     delivery_lng:orderType==='delivery'&&pin?pin.lng:null,
     notes:(TEST?'[TEST ORDER — huwag lutuin] ':'')+(document.getElementById('fNotes').value.trim())||null,
     items:Object.values(cart).map(i=>({id:i.id,name:i.name,cat:i.cat,price:i.price,qty:i.qty})),
-    subtotal:sub(),total:sub()+fee(),
+    subtotal:sub(),total:totalDue(),promo_code:promo.ok?'FIRST30':null,promo_discount:promoDisc(),
     payment_method:payMethod,payment_ref:ref,payment_proof:proofData,status:'new'
   };
   try{
@@ -337,6 +360,7 @@ async function placeOrder(){
     showTrackLink();openTrack();
   }catch(err){
     const m=String(err.message||err);
+    if(/promo already used|invalid promo/i.test(m)){promo={ok:false,phone:null};renderCart();document.getElementById('payAmt').textContent=peso(totalDue());e.textContent='Nagamit na ang 30% OFF para sa numerong ito. Bumalik at tingnan ang bagong total.';placing=false;b.disabled=false;b.textContent='Ipadala ang order';return;}
     e.textContent=/outside delivery/i.test(m)?'Lampas sa delivery area. Pumili ng Pickup.':/delivery fee changed|pin required/i.test(m)?'I-pin ulit ang lokasyon mo at subukan ulit.':/price changed|not available/i.test(m)?'May nagbago sa menu o presyo. I-refresh ang pahina at ulitin ang order.':'Hindi naipadala ang order. I-check ang internet at subukan ulit.';
   }
   placing=false;b.disabled=false;b.textContent='Ipadala ang order';
