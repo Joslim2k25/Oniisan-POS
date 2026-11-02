@@ -1,24 +1,73 @@
 {
   "version": 2,
   "builds": [
-    { "src": "*.html", "use": "@vercel/static" }
+    {
+      "src": "*.html",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "img/*",
+      "use": "@vercel/static"
+    }
   ],
   "routes": [
-    { "src": "/menu", "dest": "/menu.html" },
-    { "src": "/order", "dest": "/order.html" },
-    { "src": "/site", "dest": "/site.html" },
-    { "src": "/loyalty", "dest": "/loyalty.html" },
-    { "src": "/", "has": [{ "type": "host", "value": "oniisan.com.ph" }], "dest": "/site.html" },
-    { "src": "/", "has": [{ "type": "host", "value": "www.oniisan.com.ph" }], "dest": "/site.html" },
-    { "src": "/", "dest": "/index.html" }
+    {
+      "src": "/menu",
+      "dest": "/menu.html"
+    },
+    {
+      "src": "/order",
+      "dest": "/order.html"
+    },
+    {
+      "src": "/site",
+      "dest": "/site.html"
+    },
+    {
+      "src": "/loyalty",
+      "dest": "/loyalty.html"
+    },
+    {
+      "src": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "oniisan.com.ph"
+        }
+      ],
+      "dest": "/site.html"
+    },
+    {
+      "src": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.oniisan.com.ph"
+        }
+      ],
+      "dest": "/site.html"
+    },
+    {
+      "src": "/",
+      "dest": "/index.html"
+    }
   ],
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
-        { "key": "Pragma", "value": "no-cache" },
-        { "key": "Expires", "value": "0" }
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        },
+        {
+          "key": "Pragma",
+          "value": "no-cache"
+        },
+        {
+          "key": "Expires",
+          "value": "0"
+        }
       ]
     }
   ]
