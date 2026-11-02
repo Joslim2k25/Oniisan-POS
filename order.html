@@ -95,7 +95,7 @@ input:focus,textarea:focus{outline:2px solid #e8593a;border-color:#e8593a}
       <label>📍 I-pin ang lokasyon mo</label>
       <button type="button" class="gps" onclick="useGPS()">📍 Gamitin ang lokasyon ko ngayon</button>
       <div id="map"></div>
-      <div class="hint">O pindutin ang mapa / i-drag ang pin sa eksaktong lugar mo.</div>
+      <div class="hint">O pindutin ang mapa sa eksaktong lugar mo (lalabas ang pulang tuldok).</div>
       <div class="dist" id="distBox">I-pin ang lokasyon para makita ang delivery fee.</div>
       <label>Address ng delivery</label><textarea id="fAddr" rows="2" placeholder="Bahay/Unit, Street, Barangay, Lungsod"></textarea>
       <label>Landmark (opsyonal)</label><input id="fLandmark" placeholder="Malapit sa…"/>
@@ -225,7 +225,7 @@ function ensureMap(){
   if(map||typeof L==='undefined')return;
   map=L.map('map',{zoomControl:true}).setView([CFG.store.lat,CFG.store.lng],14);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
-  L.marker([CFG.store.lat,CFG.store.lng],{title:'Oniisan'}).addTo(map).bindTooltip('🍤 Oniisan',{permanent:true,direction:'top'});
+  L.marker([CFG.store.lat,CFG.store.lng],{title:'Oniisan',icon:L.divIcon({className:'',html:'<div style="font-size:26px;line-height:26px">🍤</div>',iconSize:[26,26],iconAnchor:[13,13]})}).addTo(map).bindTooltip('Oniisan',{permanent:true,direction:'top',offset:[0,-12]});
   map.on('click',e=>setPin(e.latlng.lat,e.latlng.lng));
 }
 function showMap(){if(orderType!=='delivery')return;ensureMap();if(map)setTimeout(()=>map.invalidateSize(),250);}
