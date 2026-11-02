@@ -16,227 +16,198 @@
 {"@context":"https://schema.org","@type":"Restaurant","name":"Oniisan Tempura","servesCuisine":"Japanese","address":{"@type":"PostalAddress","streetAddress":"SM Food Court, SM City Bicutan, Doña Soledad Ave","addressLocality":"Parañaque","addressCountry":"PH"},"sameAs":["https://www.facebook.com/oniisan.ph"]}
 </script>
 <style>
-:root{
-  --ink:#1b1311;        /* soy-dark, hero and footer */
-  --noren:#c0392b;      /* the shop curtain red */
-  --noren-deep:#9c2c20;
-  --batter:#e9b44c;     /* fried-tempura gold, used for the one call to action on dark */
-  --rice:#f4f5f2;       /* cool white page */
-  --line:#cfd0ca;
-  --muted:#625a55;
-  --text:#1b1311;
-}
+:root{--ink:#140d0b;--ink2:#221512;--noren:#c0392b;--noren-deep:#8f2a1f;--gold:#f0b83f;--paper:#fbf3e4;--paper2:#f3e6cc;--line:#e2d3b3;--muted:#6b5d54;--text:#1b1311}
 *{margin:0;padding:0;box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{font-family:'Zen Kaku Gothic New',system-ui,sans-serif;background:var(--rice);color:var(--text);line-height:1.6;-webkit-text-size-adjust:100%}
-a{color:inherit}
-:focus-visible{outline:3px solid var(--batter);outline-offset:3px}
-.serif{font-family:'Shippori Mincho B1',serif}
-.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+body{font-family:'Zen Kaku Gothic New',system-ui,sans-serif;background:var(--paper);color:var(--text);line-height:1.6;-webkit-text-size-adjust:100%}
+a{color:inherit}img{display:block;max-width:100%}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.serif,h1,h2,h3{font-family:'Shippori Mincho B1',serif}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+section{padding:72px 0}
+h2{font-weight:800;font-size:clamp(30px,4.6vw,46px);line-height:1.1;margin-bottom:10px}
+.sub{color:var(--muted);max-width:56ch;margin-bottom:30px;font-size:17px}
+.btn{display:inline-block;background:var(--gold);color:var(--ink);font:inherit;font-weight:700;text-decoration:none;padding:13px 24px;border-radius:999px;font-size:16px;border:0;cursor:pointer;transition:transform .15s,background .15s}
+.btn:hover{background:#f7c960;transform:translateY(-2px)}
+.btn.red{background:var(--noren);color:#fff}.btn.red:hover{background:#d4463a}
+.btn.ghost{background:transparent;color:#fff;border:2px solid rgba(255,255,255,.7)}
+.btn.ghost:hover{background:rgba(255,255,255,.15)}
+.btn.line{background:transparent;color:var(--ink);border:2px solid var(--ink)}
 
-/* top bar */
-.bar{background:var(--ink);color:#fff;position:sticky;top:0;z-index:30}
-.bar .wrap{display:flex;align-items:center;justify-content:space-between;height:56px}
-.mark{font-family:'Shippori Mincho B1',serif;font-weight:800;font-size:19px;letter-spacing:.04em;text-decoration:none}
-.bar nav{display:flex;align-items:center;gap:22px;font-size:14px}
-.bar nav a.link{text-decoration:none;opacity:.85}
-.bar nav a.link:hover{opacity:1;text-decoration:underline}
-.btn{display:inline-block;background:var(--batter);color:var(--ink);font-weight:700;text-decoration:none;padding:11px 20px;border-radius:6px;font-size:15px;border:0;cursor:pointer}
-.btn:hover{background:#f2c566}
-.btn.ghost{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.55)}
-.btn.ghost:hover{background:rgba(255,255,255,.1)}
-.bar .btn{padding:8px 14px;font-size:14px}
-@media(max-width:560px){.bar nav a.link{display:none}}
+/* nav */
+.bar{position:fixed;top:0;left:0;right:0;z-index:50;transition:background .25s,box-shadow .25s}
+.bar.solid{background:rgba(20,13,11,.94);box-shadow:0 2px 14px rgba(0,0,0,.35);backdrop-filter:blur(6px)}
+.bar .wrap{display:flex;align-items:center;justify-content:space-between;height:64px;color:#fff}
+.mark{font-family:'Shippori Mincho B1',serif;font-weight:800;font-size:21px;letter-spacing:.04em;text-decoration:none;display:flex;align-items:center;gap:10px}
+.mark i{font-style:normal;background:var(--noren);width:30px;height:30px;border-radius:4px;display:grid;place-items:center;font-size:18px}
+.bar nav{display:flex;align-items:center;gap:24px;font-size:15px}
+.bar nav a.link{text-decoration:none;opacity:.9}.bar nav a.link:hover{opacity:1;text-decoration:underline}
+.bar .btn{padding:9px 18px;font-size:14px}
+@media(max-width:640px){.bar nav a.link{display:none}}
 
-/* hero: the noren (shop curtain) */
-.hero{background:var(--ink);color:#fff;padding:34px 0 44px;overflow:hidden}
-.noren{max-width:760px;margin:0 auto 38px;padding:0 20px}
-.rod{height:12px;border-radius:6px;background:linear-gradient(#6b4a2e,#4b321e);position:relative;z-index:2}
-.panels{display:flex;gap:10px;margin-top:-2px;padding:0 6px}
-.panel{flex:1;height:clamp(230px,44vw,360px);background:var(--noren);position:relative;transform-origin:50% 0;display:flex;align-items:center;justify-content:center;color:#fff;
-  background-image:linear-gradient(90deg,rgba(0,0,0,.12),transparent 14%,transparent 86%,rgba(0,0,0,.12));
-  border-bottom:12px solid var(--noren-deep);animation:sway 2.8s ease-out 1 both}
-.panel::after{content:"";position:absolute;left:8px;right:8px;bottom:-7px;border-top:2px dashed rgba(255,255,255,.35)}
-.panel:nth-child(2){animation-delay:.18s}
-.panel:nth-child(3){animation-delay:.36s}
-.panel span{display:block;font-family:'Shippori Mincho B1','Noto Serif JP',serif;font-weight:800;font-size:clamp(84px,20vw,170px);line-height:1;text-align:center}
-.panel:nth-child(3) span{font-size:clamp(60px,13vw,120px)}
-@keyframes sway{0%{transform:rotate(0)}18%{transform:rotate(-2.6deg)}42%{transform:rotate(1.9deg)}66%{transform:rotate(-.9deg)}84%{transform:rotate(.4deg)}100%{transform:rotate(0)}}
-@media(prefers-reduced-motion:reduce){.panel{animation:none}html{scroll-behavior:auto}}
+/* hero: moving photos in a frame, blurred copy as backdrop (photos are small, so never stretch them full width) */
+.hero{position:relative;min-height:100svh;min-height:100vh;color:#fff;background:var(--ink);overflow:hidden;display:flex;align-items:center;padding:0}
+.hero .bg{position:absolute;inset:-40px;z-index:0}
+.hero .bg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;filter:blur(38px) saturate(1.3) brightness(.62);transition:opacity 1.4s ease}
+.hero .bg img.on{opacity:1}
+.hero::before{content:"";position:absolute;inset:0;z-index:1;background:radial-gradient(circle at 80% 40%,transparent 0,rgba(20,13,11,.55) 70%),linear-gradient(180deg,rgba(20,13,11,.5),rgba(20,13,11,.2) 40%,rgba(20,13,11,.75));}
+.hero .wrap{position:relative;z-index:2;width:100%;padding-top:110px;padding-bottom:80px;display:grid;grid-template-columns:1.05fr 1fr;gap:44px;align-items:center}
+.hero h1{font-weight:800;font-size:clamp(44px,7vw,92px);line-height:1;max-width:10ch;text-shadow:0 3px 24px rgba(0,0,0,.45)}
+.hero .jpline{font-family:'Shippori Mincho B1',serif;font-weight:800;font-size:clamp(20px,2.4vw,28px);color:var(--gold);letter-spacing:.2em;margin-bottom:14px}
+.hero .lead{font-size:clamp(17px,2vw,20px);max-width:42ch;margin:18px 0 26px;text-shadow:0 1px 12px rgba(0,0,0,.6)}
+.hero .cta{display:flex;gap:12px;flex-wrap:wrap}
+.frame{position:relative;justify-self:center;width:min(100%,520px);aspect-ratio:1/1}
+.frame .pics{position:absolute;inset:0;border-radius:50% 50% 46% 54%/52% 48% 52% 48%;overflow:hidden;box-shadow:0 0 0 6px rgba(255,255,255,.9),0 0 0 14px rgba(192,57,43,.9),0 30px 60px rgba(0,0,0,.55)}
+.frame .pics img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1.2s ease}
+.frame .pics img.on{opacity:1;animation:kb 9s ease-out forwards}
+@keyframes kb{from{transform:scale(1)}to{transform:scale(1.08)}}
+.stamp{position:absolute;z-index:3;right:-4%;bottom:2%;width:clamp(110px,15vw,150px);aspect-ratio:1;border-radius:50%;background:var(--noren);color:#fff;display:grid;place-items:center;text-align:center;text-decoration:none;transform:rotate(-9deg);box-shadow:0 0 0 4px var(--noren),0 0 0 7px #fff,0 12px 30px rgba(0,0,0,.5);animation:thump 3.4s ease-in-out infinite;line-height:1.05}
+.stamp b{font-family:'Shippori Mincho B1',serif;font-size:clamp(32px,4.4vw,50px);display:block}
+.stamp span{font-size:clamp(10px,1.2vw,13px);font-weight:700;letter-spacing:.04em}
+@keyframes thump{0%,86%,100%{transform:rotate(-9deg) scale(1)}92%{transform:rotate(-9deg) scale(1.08)}}
+.dots{position:absolute;z-index:3;left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:8px}
+.dots i{width:26px;height:4px;border-radius:2px;background:rgba(255,255,255,.4)}.dots i.on{background:var(--gold)}
+@media(max-width:860px){.hero .wrap{grid-template-columns:1fr;gap:30px;padding-top:96px;padding-bottom:84px}.frame{order:-1;width:min(78vw,380px)}.hero h1{max-width:12ch}.stamp{right:-2%;bottom:0}}
 
-.intro{max-width:700px;margin:0 auto;padding:0 20px;text-align:center}
-.intro h1{font-family:'Shippori Mincho B1',serif;font-weight:800;font-size:clamp(30px,6.4vw,48px);line-height:1.2;margin-bottom:14px}
-.intro p.lead{font-size:17px;opacity:.88;max-width:560px;margin:0 auto 24px}
-.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
-.promo{margin-top:20px;color:var(--batter);font-weight:700;font-size:15px}
+/* marquee of photos */
+.belt{background:var(--ink);padding:18px 0;overflow:hidden}
+.belt .tr{display:flex;gap:14px;width:max-content;animation:belt 46s linear infinite}
+.belt:hover .tr{animation-play-state:paused}
+.belt img{height:150px;width:210px;object-fit:cover;border-radius:10px;border:2px solid rgba(255,255,255,.12)}
+@keyframes belt{to{transform:translateX(calc(-50% - 7px))}}
+@media(prefers-reduced-motion:reduce){.belt{overflow-x:auto}.belt .tr{animation:none}.frame .pics img.on{animation:none}.stamp{animation:none}}
 
-/* sliding offers */
-.deals{position:relative;margin-top:44px}
-.track{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:6px calc((100% - min(86%,780px))/2) 6px;scroll-behavior:smooth}
-.track::-webkit-scrollbar{display:none}
-.slide{flex:0 0 min(86%,780px);scroll-snap-align:center;display:flex;align-items:center;gap:26px;min-height:clamp(190px,30vw,290px);padding:26px clamp(20px,4vw,48px);border-radius:10px;text-decoration:none;color:#fff;position:relative;overflow:hidden;background-size:cover;background-position:center}
-.slide .big{font-family:'Shippori Mincho B1','Noto Serif JP',serif;font-weight:800;line-height:1;font-size:clamp(54px,10vw,108px);white-space:nowrap}
-.slide h3{font-family:'Shippori Mincho B1',serif;font-weight:800;font-size:clamp(20px,3.2vw,30px);line-height:1.25;margin-bottom:6px}
-.slide p{font-size:15px;opacity:.92;max-width:34ch}
-.slide .go{display:inline-block;margin-top:14px;font-weight:700;font-size:14px;border-bottom:2px solid currentColor;padding-bottom:1px}
-.slide>div:last-child{flex:1;min-width:0}
-.s-gold .big,.s-rice .big{font-size:clamp(44px,7.4vw,84px)}
-.s-red{background:var(--noren)}
-.s-gold{background:var(--batter);color:var(--ink)}
-.s-rice{background:var(--rice);color:var(--noren)}
-.s-rice p{color:var(--text)}
-.s-deep{background:var(--noren-deep)}
-.s-deep .big{color:var(--batter)}
-.slide.photo::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(27,19,17,.78),rgba(27,19,17,.15))}
-.slide.photo>*{position:relative}
-.arrow{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:50%;border:2px solid #fff;background:var(--noren);color:#fff;font-size:22px;line-height:1;cursor:pointer;z-index:3;display:flex;align-items:center;justify-content:center}
-.arrow:hover{background:var(--noren-deep)}
-.arrow.prev{left:max(8px,calc((100% - 1040px)/2 - 6px))}
-.arrow.next{right:max(8px,calc((100% - 1040px)/2 - 6px))}
-.dots{display:flex;justify-content:center;gap:8px;margin-top:16px}
-.dots button{width:10px;height:10px;border-radius:50%;border:0;background:rgba(255,255,255,.35);cursor:pointer;padding:0}
-.dots button[aria-current="true"]{background:var(--batter);width:26px;border-radius:5px}
-@media(max-width:600px){.slide{flex-direction:column;align-items:flex-start;gap:10px}.arrow{display:none}.track{padding-inline:7%}.slide{flex-basis:86%}}
+/* facts */
+.facts{background:var(--noren);color:#fff;padding:0}
+.facts .wrap{display:grid;grid-template-columns:repeat(3,1fr)}
+.fact{padding:22px 18px;border-left:1px solid rgba(255,255,255,.25)}.fact:first-child{border-left:0}
+.fact b{display:flex;align-items:center;gap:8px;font-size:17px}.fact span{font-size:14px;opacity:.9}
+.live i{width:10px;height:10px;border-radius:50%;background:#7CFFB0;animation:ping 2.2s infinite}
+.live.off i{background:#ffb3a8;animation:none}
+@keyframes ping{70%{box-shadow:0 0 0 9px rgba(124,255,176,0)}0%{box-shadow:0 0 0 0 rgba(124,255,176,.7)}}
+@media(max-width:700px){.facts .wrap{grid-template-columns:1fr;padding:0}.fact{border-left:0;border-top:1px solid rgba(255,255,255,.25);padding:14px 20px}.fact:first-child{border-top:0}}
 
-/* facts strip */
-.facts{background:#fff;border-bottom:1px solid var(--line)}
-.facts .wrap{display:grid;grid-template-columns:repeat(3,1fr);gap:0}
-.fact{padding:18px 18px;border-left:1px solid var(--line)}
-.fact:first-child{border-left:0;padding-left:0}
-.fact b{display:block;font-size:15px}
-.fact span{font-size:14px;color:var(--muted)}
-@media(max-width:700px){.facts .wrap{grid-template-columns:1fr}.fact{border-left:0;border-top:1px solid var(--line);padding:14px 0}.fact:first-child{border-top:0}}
+/* favorites */
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr);gap:12px}}
+.card{position:relative;display:block;text-decoration:none;border-radius:14px;overflow:hidden;background:var(--ink);color:#fff;aspect-ratio:1/1;box-shadow:0 6px 20px rgba(60,30,10,.25)}
+.card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 65%;transition:transform .6s ease}
+.card:hover img{transform:scale(1.08)}
+.card::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(20,13,11,.92))}
+.card .t{position:absolute;z-index:2;left:14px;right:14px;bottom:12px}
+.card .t small{display:block;color:var(--gold);font-size:13px;font-weight:700}
+.card .t b{display:block;font-family:'Shippori Mincho B1',serif;font-size:19px;line-height:1.2}
+.card .t em{font-style:normal;font-weight:700;font-size:15px}
+.card.wide{grid-column:span 2;aspect-ratio:auto}
 
-section{padding:56px 0}
-h2{font-family:'Shippori Mincho B1',serif;font-weight:800;font-size:clamp(26px,5vw,34px);margin-bottom:6px}
-.sub{color:var(--muted);margin-bottom:24px;max-width:60ch}
+/* family */
+.family{background:var(--ink);color:#fff}
+.family .sub{color:#d9c9b8}
+.fgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+@media(max-width:860px){.fgrid{grid-template-columns:1fr}}
+.fcard{background:var(--ink2);border-radius:14px;overflow:hidden;border:1px solid rgba(255,255,255,.1)}
+.fcard img{width:100%;aspect-ratio:16/10;object-fit:cover}
+.fcard div{padding:16px 18px 20px}
+.fcard h3{font-size:24px;line-height:1.1}.fcard p{color:#d9c9b8;font-size:14.5px;margin:4px 0 12px}
+.fcard .pr{display:flex;align-items:center;justify-content:space-between}
+.fcard .pr b{font-family:'Shippori Mincho B1',serif;font-size:30px;color:var(--gold)}
 
-/* menu */
-.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:2px solid var(--line);margin-bottom:22px;-webkit-overflow-scrolling:touch}
-.tabs::-webkit-scrollbar{display:none}
-.tab{flex-shrink:0;background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;padding:11px 14px;font:inherit;font-weight:700;color:var(--muted);cursor:pointer;white-space:nowrap}
-.tab[aria-pressed="true"]{color:var(--noren);border-bottom-color:var(--noren)}
-.list{columns:2 360px;column-gap:48px}
-.row{break-inside:avoid;padding:10px 0}
-.row .top{display:flex;align-items:baseline;gap:8px}
-.row .nm{font-weight:700}
-.row .dots{flex:1;border-bottom:2px dotted #b8b9b2;transform:translateY(-4px);min-width:16px}
-.row .pr{font-weight:700;font-variant-numeric:tabular-nums}
-.row .ds{font-size:13.5px;color:var(--muted);max-width:44ch}
-.note{margin-top:22px;font-size:13.5px;color:var(--muted)}
-.state{padding:40px 0;color:var(--muted)}
+/* picker */
+.pick{background:var(--noren);color:#fff}
+.pick .wrap{display:grid;grid-template-columns:1fr 1fr;gap:36px;align-items:center}
+@media(max-width:800px){.pick .wrap{grid-template-columns:1fr}}
+.pick .sub{color:rgba(255,255,255,.9)}
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+.chip{font:inherit;font-weight:700;color:#fff;background:transparent;border:2px solid rgba(255,255,255,.8);border-radius:999px;padding:10px 18px;cursor:pointer}
+.chip:hover{background:rgba(255,255,255,.15)}.chip[aria-pressed="true"]{background:#fff;color:var(--noren)}
+.result{background:#fff;color:var(--text);border-radius:16px;overflow:hidden;min-height:260px;box-shadow:0 14px 34px rgba(0,0,0,.3)}
+.result .ph{aspect-ratio:16/9;background:var(--ink) center/cover;display:grid;place-items:center;color:#fff;font-family:'Shippori Mincho B1',serif;font-size:60px}
+.result .in{padding:16px 20px 20px;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:center}
+.result .rn{font-family:'Shippori Mincho B1',serif;font-weight:800;font-size:24px;line-height:1.2}.result .rp{color:var(--muted);font-size:15px}
+.result .acts{display:flex;gap:8px;flex-wrap:wrap}.result .btn{padding:10px 18px;font-size:15px}
+.result.empty{display:grid;place-items:center;text-align:center;padding:30px;color:var(--muted);font-size:18px}
+.result.on{animation:pop .35s ease-out}@keyframes pop{from{transform:translateY(8px);opacity:.3}to{transform:none;opacity:1}}
 
-/* how to order: a real sequence */
-.how{background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.steps{list-style:none;counter-reset:s;display:grid;grid-template-columns:repeat(3,1fr);gap:32px;margin-top:10px}
-.steps li{counter-increment:s;position:relative;padding-top:54px}
-.steps li::before{content:counter(s);position:absolute;top:0;left:0;width:40px;height:40px;border-radius:50%;background:var(--noren);color:#fff;font-family:'Shippori Mincho B1',serif;font-weight:800;font-size:20px;display:flex;align-items:center;justify-content:center}
-.steps b{display:block;font-size:17px;margin-bottom:4px}
-.steps span{color:var(--muted);font-size:15px}
-@media(max-width:760px){.steps{grid-template-columns:1fr;gap:24px}}
-
-/* visit */
-.visit .wrap{display:grid;grid-template-columns:1.1fr 1fr;gap:40px;align-items:start}
-.visit dl{display:grid;grid-template-columns:auto 1fr;gap:10px 20px;margin-top:14px}
-.visit dt{font-weight:700}
-.visit dd{color:var(--text)}
-.visit .side{border-left:3px solid var(--noren);padding-left:22px}
-.visit .side p{margin-bottom:12px}
-.visit .side a.btn{background:var(--ink);color:#fff}
-.visit .side a.btn:hover{background:#3a2d29}
-@media(max-width:760px){.visit .wrap{grid-template-columns:1fr}}
-
-/* open-now badge */
-.live{display:inline-flex;align-items:center;gap:8px}
-.live i{width:10px;height:10px;border-radius:50%;background:#2e9e5b;box-shadow:0 0 0 0 rgba(46,158,91,.6);animation:ping 2.2s infinite}
-.live.off i{background:#b3463a;animation:none}
-@keyframes ping{70%{box-shadow:0 0 0 9px rgba(46,158,91,0)}100%{box-shadow:0 0 0 0 rgba(46,158,91,0)}}
-@media(prefers-reduced-motion:reduce){.live i{animation:none}}
-
-/* what should I eat: a red band that works like the noren */
-.pick{background:var(--noren);color:#fff;padding:44px 0}
-.pick h2{color:#fff}
-.chips{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
-.chip{font:inherit;font-weight:700;color:#fff;background:transparent;border:2px solid rgba(255,255,255,.75);border-radius:999px;padding:10px 18px;cursor:pointer}
-.chip:hover{background:rgba(255,255,255,.14)}
-.chip[aria-pressed="true"]{background:#fff;color:var(--noren);border-color:#fff}
-.result{background:#fff;color:var(--text);border-radius:10px;padding:20px 22px;display:none;max-width:640px;align-items:center;gap:20px;flex-wrap:wrap;justify-content:space-between}
-.result.on{display:flex;animation:pop .35s ease-out}
-@keyframes pop{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
-@media(prefers-reduced-motion:reduce){.result.on{animation:none}}
-.result .rn{font-family:'Shippori Mincho B1',serif;font-weight:800;font-size:24px;line-height:1.2}
-.result .rp{color:var(--muted);font-size:15px;margin-top:2px}
-.result .acts{display:flex;gap:10px;flex-wrap:wrap}
-.result .btn{background:var(--noren);color:#fff}
-.result .btn.alt{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
-
-/* most ordered: a real ranking, so numbered */
-.rank{list-style:none;columns:2 380px;column-gap:48px;counter-reset:r}
-.rank li{counter-increment:r;break-inside:avoid;display:flex;align-items:center;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}
-.rank li::before{content:counter(r);font-family:'Shippori Mincho B1',serif;font-weight:800;font-size:34px;line-height:1;color:var(--noren);min-width:34px;text-align:center}
-.rank .rt{flex:1;min-width:0}
-.rank .rt b{display:block}
-.rank .rt span{font-size:13.5px;color:var(--muted)}
-.rank .rp{font-weight:700;font-variant-numeric:tabular-nums}
-
-/* menu boards */
-.boards{display:grid;gap:18px}
-.boards button{padding:0;border:0;background:none;cursor:zoom-in;display:block;width:100%;border-radius:8px;overflow:hidden;box-shadow:0 2px 10px rgba(27,19,17,.18)}
-.boards img{display:block;width:100%;height:auto}
-.boards .two{display:grid;gap:18px;grid-template-columns:1fr 1fr}
-@media(max-width:700px){.boards .two{grid-template-columns:1fr}}
-.lb{position:fixed;inset:0;z-index:100;background:rgba(15,10,9,.92);display:none;align-items:center;justify-content:center;padding:16px;overflow:auto}
-.lb.on{display:flex}
-.lb img{max-width:100%;max-height:100%;border-radius:6px}
-.lb button{position:fixed;top:12px;right:14px;font:inherit;font-weight:700;color:#fff;background:var(--noren);border:0;border-radius:999px;padding:10px 18px;cursor:pointer}
+/* best sellers */
+.rank{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;list-style:none}
+@media(max-width:900px){.rank{grid-template-columns:repeat(2,1fr);gap:12px}}
+.rank li{background:#fff;border-radius:14px;overflow:hidden;position:relative;box-shadow:0 4px 14px rgba(60,30,10,.12)}
+.rank .n{position:absolute;left:10px;top:10px;z-index:2;background:var(--noren);color:#fff;font-family:'Shippori Mincho B1',serif;font-weight:800;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:20px;box-shadow:0 0 0 3px #fff}
+.rank .ph{aspect-ratio:4/3;background:var(--noren-deep) center/cover;display:grid;place-items:center;color:#fff;font-family:'Shippori Mincho B1',serif;font-size:54px}
+.rank .tx{padding:10px 14px 14px}.rank b{display:block;line-height:1.25}.rank span{color:var(--noren);font-weight:700}
 
 /* about */
-.about .wrap{display:grid;grid-template-columns:1.4fr 1fr;gap:48px;align-items:center}
-.about p{margin-bottom:14px;max-width:58ch}
-.seal{justify-self:center;width:min(220px,60vw);aspect-ratio:1;background:var(--noren);color:#fff;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(-4deg);box-shadow:inset 0 0 0 6px var(--noren),inset 0 0 0 9px rgba(255,255,255,.85)}
-.seal b{font-family:'Shippori Mincho B1','Noto Serif JP',serif;font-weight:800;font-size:clamp(84px,18vw,120px);line-height:1}
-.seal span{font-family:'Shippori Mincho B1',serif;font-weight:600;font-size:15px;letter-spacing:.12em}
-@media(max-width:760px){.about .wrap{grid-template-columns:1fr;gap:28px}}
+.about{background:var(--paper2)}
+.about .wrap{display:grid;grid-template-columns:1fr 1fr;gap:54px;align-items:center}
+@media(max-width:800px){.about .wrap{grid-template-columns:1fr;gap:30px}}
+.about p{margin-bottom:14px;max-width:54ch;font-size:17px}
+.collage{position:relative;aspect-ratio:1/1;max-width:480px;justify-self:center;width:100%}
+.collage img{position:absolute;object-fit:cover;border-radius:12px;box-shadow:0 10px 28px rgba(60,30,10,.35);border:5px solid #fff}
+.collage .a{left:0;top:0;width:68%;height:62%;transform:rotate(-3deg)}
+.collage .b{right:0;bottom:0;width:62%;height:58%;transform:rotate(3deg)}
+.collage .seal{position:absolute;right:6%;top:4%;width:96px;height:96px;background:var(--noren);color:#fff;border-radius:8px;display:grid;place-items:center;font-family:'Shippori Mincho B1',serif;font-weight:800;font-size:64px;transform:rotate(7deg);box-shadow:0 6px 16px rgba(0,0,0,.35)}
 
-/* delivery checker */
-.check{margin-top:34px;padding-top:26px;border-top:1px solid var(--line);max-width:640px}
-.check h3{font-family:'Shippori Mincho B1',serif;font-weight:800;font-size:20px;margin-bottom:4px}
-.check p{color:var(--muted);margin-bottom:12px}
-.check .out{margin-top:12px;font-weight:700;min-height:24px}
-.check .btn{background:var(--ink);color:#fff}
+/* menu list */
+.tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:18px;scrollbar-width:thin}
+.tab{font:inherit;font-weight:700;white-space:nowrap;background:#fff;color:var(--text);border:2px solid var(--line);border-radius:999px;padding:8px 18px;cursor:pointer}
+.tab[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.list{max-width:760px}
+.row{padding:12px 0;border-bottom:1px solid var(--line)}
+.row .top{display:flex;align-items:baseline;gap:10px}.row .nm{font-weight:700}
+.row .dots{flex:1;border-bottom:2px dotted #b9a888;transform:translateY(-4px)}.row .pr{font-weight:700;font-variant-numeric:tabular-nums}
+.row .ds{font-size:14px;color:var(--muted)}
+.state{padding:30px 0;color:var(--muted)}
+.note{margin-top:18px;font-size:14px;color:var(--muted)}
+
+/* boards */
+.boards{display:grid;gap:16px}
+.boards .two{display:grid;gap:16px;grid-template-columns:1fr 1fr}
+@media(max-width:700px){.boards .two{grid-template-columns:1fr}}
+.boards button{padding:0;border:0;background:none;cursor:zoom-in;border-radius:12px;overflow:hidden;width:100%;box-shadow:0 4px 16px rgba(60,30,10,.25)}
+.boards img{width:100%;height:auto}
+.lb{position:fixed;inset:0;z-index:100;background:rgba(15,10,9,.93);display:none;align-items:center;justify-content:center;padding:16px;overflow:auto}
+.lb.on{display:flex}.lb img{max-width:100%;max-height:100%;border-radius:6px}
+.lb button{position:fixed;top:12px;right:14px;font:inherit;font-weight:700;color:#fff;background:var(--noren);border:0;border-radius:999px;padding:10px 18px;cursor:pointer}
+
+/* how */
+.how{background:var(--ink);color:#fff}
+.steps{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:18px;counter-reset:s;margin-bottom:28px}
+@media(max-width:800px){.steps{grid-template-columns:1fr}}
+.steps li{counter-increment:s;background:var(--ink2);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:22px}
+.steps li::before{content:counter(s);display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--gold);color:var(--ink);font-family:'Shippori Mincho B1',serif;font-weight:800;font-size:24px;margin-bottom:12px}
+.steps b{display:block;font-size:19px;margin-bottom:4px}.steps span{color:#d9c9b8}
+.check{margin-top:34px;padding:22px;border-radius:14px;background:var(--ink2);border:1px solid rgba(255,255,255,.1);max-width:640px}
+.check h3{font-size:22px;margin-bottom:4px}.check p{color:#d9c9b8;margin-bottom:12px}.check .out{margin-top:12px;font-weight:700;min-height:24px}
 
 /* faq */
-.faq details{border-bottom:1px solid var(--line);padding:14px 0}
-.faq summary{cursor:pointer;font-weight:700;list-style:none;display:flex;justify-content:space-between;gap:16px}
-.faq summary::-webkit-details-marker{display:none}
-.faq summary::after{content:"+";font-size:22px;line-height:1;color:var(--noren)}
-.faq details[open] summary::after{content:"–"}
-.faq details p{margin-top:8px;color:var(--muted);max-width:64ch}
+.faq details{border-bottom:1px solid var(--line);padding:16px 0;max-width:780px}
+.faq summary{cursor:pointer;font-weight:700;font-size:18px;list-style:none;display:flex;justify-content:space-between;gap:16px}
+.faq summary::-webkit-details-marker{display:none}.faq summary::after{content:"+";font-size:26px;line-height:1;color:var(--noren)}
+.faq details[open] summary::after{content:"–"}.faq details p{margin-top:8px;color:var(--muted);max-width:64ch}
 
-.map{margin-top:18px;border:0;width:100%;height:240px;border-radius:8px;background:#e5e5e0}
-.share{margin-top:12px}
+/* visit */
+.visit{background:var(--paper2)}
+.visit .wrap{display:grid;grid-template-columns:1.2fr 1fr;gap:40px}
+@media(max-width:800px){.visit .wrap{grid-template-columns:1fr}}
+dl{display:grid;grid-template-columns:90px 1fr;gap:8px 12px;margin:14px 0}dt{font-weight:700}
+.map{margin-top:14px;border:0;width:100%;height:280px;border-radius:12px;background:#e5e5e0}
+.side{background:#fff;border-radius:14px;padding:22px;align-self:start;box-shadow:0 4px 14px rgba(60,30,10,.12)}.side p{margin-bottom:12px}
+
+footer{background:var(--ink);color:#d9c9b8;padding:30px 0;font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+footer .mark{color:#fff;font-size:18px}
 .dock{display:none}
-@media(max-width:700px){
-  .dock{display:block;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--ink);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 18px rgba(0,0,0,.25)}
-  .dock .btn{display:block;text-align:center;padding:13px;font-size:16px}
-  body{padding-bottom:72px}
-}
-
-footer{background:var(--ink);color:#fff;padding:32px 0;font-size:14px}
-footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center}
-footer a{opacity:.85}
-footer a:hover{opacity:1}
+@media(max-width:700px){.dock{display:block;position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--ink);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 18px rgba(0,0,0,.3)}.dock .btn{display:block;text-align:center}body{padding-bottom:72px}section{padding:52px 0}}
 </style>
 </head>
 <body>
-
-<header class="bar">
+<header class="bar" id="bar">
   <div class="wrap">
-    <a class="mark" href="#top">Oniisan Tempura</a>
+    <a class="mark" href="#top"><i>兄</i>Oniisan Tempura</a>
     <nav aria-label="Main">
+      <a class="link" href="#favorites">Favorites</a>
       <a class="link" href="#menu">Menu</a>
       <a class="link" href="#about">About</a>
-      <a class="link" href="#how">How to order</a>
       <a class="link" href="#visit">Visit</a>
       <a class="btn" href="/order">Order online</a>
     </nav>
@@ -244,84 +215,93 @@ footer a:hover{opacity:1}
 </header>
 
 <main id="top">
-  <div class="hero">
-    <div class="noren" role="img" aria-label="Noren shop curtain reading Oniisan in Japanese">
-      <div class="rod"></div>
-      <div class="panels">
-        <div class="panel"><span>お</span></div>
-        <div class="panel"><span>兄</span></div>
-        <div class="panel"><span>さ<br>ん</span></div>
-      </div>
-    </div>
-    <div class="intro">
-      <h1>Premium tempura, fried when you order.</h1>
-      <p class="lead">Tempura, ramen, donburi and bento from the SM City Bicutan food court. Order direct for delivery or pickup.</p>
-      <div class="cta">
-        <a class="btn" href="/order">Order online</a>
-        <a class="btn ghost" href="#menu">See the menu</a>
-      </div>
-    </div>
-    <div class="deals" role="region" aria-roledescription="carousel" aria-label="Offers">
-      <div class="track" id="track">
-        <a class="slide s-red" href="/order"><div class="big">30%</div><div><h3>Off your first online order</h3><p>Applied automatically at checkout.</p><span class="go">Order online</span></div></a>
-        <a class="slide s-gold" href="#menu"><div class="big">揚げたて</div><div><h3>Fried when you order</h3><p>Tempura, ramen, donburi and bento, cooked fresh.</p><span class="go">See the menu</span></div></a>
-        <a class="slide s-rice" href="#how"><div class="big">配達</div><div><h3>Delivery or pickup</h3><p>Pay by GCash or Maya. Delivery within 8 km of SM City Bicutan.</p><span class="go">How to order</span></div></a>
-        <a class="slide s-deep" href="/loyalty"><div class="big">2.5%</div><div><h3>Back on every purchase</h3><p>Join the loyalty program and earn a rebate each time you eat with us.</p><span class="go">Join the loyalty program</span></div></a>
-      </div>
-      <button class="arrow prev" type="button" aria-label="Previous offer">‹</button>
-      <button class="arrow next" type="button" aria-label="Next offer">›</button>
-      <div class="dots" id="dots"></div>
-    </div>
-  </div>
-
-  <div class="facts">
+  <section class="hero" aria-label="Oniisan Tempura">
+    <div class="bg" id="bg" aria-hidden="true"><img class=on src="/img/dish/ebi-set.jpg" alt="" fetchpriority=high><img src="/img/dish/pork-tonkatsu.jpg" alt="" loading=lazy><img src="/img/dish/karaage-yakisoba.jpg" alt="" loading=lazy><img src="/img/dish/takoyaki.jpg" alt="" loading=lazy><img src="/img/dish/feast2.jpg" alt="" loading=lazy></div>
     <div class="wrap">
-      <div class="fact"><b>SM City Bicutan</b><span>Food court, Building B, Parañaque</span></div>
-      <div class="fact"><b class="live" id="openNow"><i></i><span>Open daily, 10 AM to 9 PM</span></b><span>Last online order at 9 PM</span></div>
-      <div class="fact"><b>Pay with GCash or Maya</b><span>Delivery within 8 km, or pickup</span></div>
+      <div>
+        <div class="jpline" aria-hidden="true">揚げたて天ぷら</div>
+        <h1>Fried when you order.</h1>
+        <p class="lead">Tempura, tonkatsu, ramen and more from SM City Bicutan. Order direct for delivery or pickup.</p>
+        <div class="cta"><a class="btn" href="/order">Order online</a><a class="btn ghost" href="#favorites">See the food</a></div>
+      </div>
+      <div class="frame">
+        <div class="pics" id="slides" aria-hidden="true"><img class=on src="/img/dish/ebi-set.jpg" alt="" fetchpriority=high><img src="/img/dish/pork-tonkatsu.jpg" alt="" loading=lazy><img src="/img/dish/karaage-yakisoba.jpg" alt="" loading=lazy><img src="/img/dish/takoyaki.jpg" alt="" loading=lazy><img src="/img/dish/feast2.jpg" alt="" loading=lazy></div>
+        <a class="stamp" href="/order" aria-label="30 percent off your first online order"><div><b>30%</b><span>OFF YOUR<br>FIRST ORDER</span></div></a>
+      </div>
     </div>
-  </div>
+    <div class="dots" id="heroDots" aria-hidden="true"></div>
+  </section>
+
+  <div class="belt" aria-hidden="true"><div class="tr" id="belt"></div></div>
+
+  <div class="facts"><div class="wrap">
+    <div class="fact"><b>SM City Bicutan</b><span>Food court, Building B, Parañaque</span></div>
+    <div class="fact"><b class="live" id="openNow"><i></i><span>Open daily, 10 AM to 9 PM</span></b><span>Last online order at 9 PM</span></div>
+    <div class="fact"><b>Pay with GCash or Maya</b><span>Delivery within 8 km, or pickup</span></div>
+  </div></div>
+
+  <section id="favorites" aria-labelledby="favH">
+    <div class="wrap">
+      <h2 id="favH">Fan favorites</h2>
+      <p class="sub">Crispy, golden and cooked after you order.</p>
+      <div class="grid" id="favs"></div>
+      <p style="margin-top:26px"><a class="btn red" href="/order">Order these now</a></p>
+    </div>
+  </section>
+
+  <section class="family" id="family" aria-labelledby="famH">
+    <div class="wrap">
+      <h2 id="famH">Family Feast</h2>
+      <p class="sub">Tonkatsu, rice, miso soup and iced tea for the whole table.</p>
+      <div class="fgrid" id="fgrid"></div>
+    </div>
+  </section>
 
   <section class="pick" id="pick" aria-labelledby="pickH">
     <div class="wrap">
-      <h2 id="pickH">Not sure what to eat?</h2>
-      <p class="sub" style="color:rgba(255,255,255,.88)">Tell us what you feel like and we will pick something from the menu.</p>
-      <div class="chips" id="chips" role="group" aria-label="What are you in the mood for">
-        <button class="chip" type="button" data-k="soup">Something with soup</button>
-        <button class="chip" type="button" data-k="rice">A rice meal</button>
-        <button class="chip" type="button" data-k="crunch">Crunchy and fried</button>
-        <button class="chip" type="button" data-k="share">To share</button>
-        <button class="chip" type="button" data-k="any">Surprise me</button>
+      <div>
+        <h2 id="pickH">Not sure what to eat?</h2>
+        <p class="sub">Tell us what you feel like and we will pick something for you.</p>
+        <div class="chips" id="chips" role="group" aria-label="What are you in the mood for">
+          <button class="chip" type="button" data-k="soup">Something with soup</button>
+          <button class="chip" type="button" data-k="rice">A rice meal</button>
+          <button class="chip" type="button" data-k="crunch">Crunchy and fried</button>
+          <button class="chip" type="button" data-k="share">To share</button>
+          <button class="chip" type="button" data-k="any">Surprise me</button>
+        </div>
       </div>
-      <div class="result" id="result" aria-live="polite"></div>
+      <div class="result empty" id="result" aria-live="polite">Pick a mood and your dish shows up here.</div>
     </div>
   </section>
 
   <section id="best" aria-labelledby="bestH">
     <div class="wrap">
       <h2 id="bestH">Most ordered this month</h2>
-      <p class="sub">The dishes our customers ordered most in the last 30 days.</p>
-      <ol class="rank" id="rank"><li><div class="rt"><span>Loading…</span></div></li></ol>
+      <p class="sub">What our customers ordered most in the last 30 days.</p>
+      <ol class="rank" id="rank"></ol>
     </div>
   </section>
 
-  <section id="boards" aria-labelledby="boardsH">
+  <section class="about" id="about" aria-labelledby="aboutH">
     <div class="wrap">
-      <h2 id="boardsH">The menu boards</h2>
-      <p class="sub">Tap a board to see it bigger. These are store prices. Online prices are in the menu below.</p>
-      <div class="boards">
-        <button type="button" data-src="/img/menu-value-meals.jpg"><img loading="lazy" src="/img/menu-value-meals.jpg" alt="Super Value Meals: chicken karaage yakisoba set, chicken and pork tonkatsu sets, ebi tempura set, chicken karaage set and chicken leg quarter set"></button>
-        <button type="button" data-src="/img/menu-customize.jpg"><img loading="lazy" src="/img/menu-customize.jpg" alt="Customize your food: kakiage tempura, chahan, gyoza, okonomiyaki, kani salad, onigiri, spam musubi, takoyaki, california maki, crabstick and ebi tempura"></button>
-        <button type="button" data-src="/img/menu-family-feast.jpg"><img loading="lazy" src="/img/menu-family-feast.jpg" alt="Family Feast Meals for 2, 3 and 4 people"></button>
+      <div>
+        <h2 id="aboutH">About Oniisan</h2>
+        <p><b>お兄さん (Oniisan)</b> is the Japanese word for an older brother, and a friendly way to call out to a young man. We kept the name because we want eating with us to feel that easy and warm.</p>
+        <p>Oniisan Tempura started in <b>April 2022</b>. Since then we have cooked tempura, ramen, donburi and bento to order from our counter in the SM City Bicutan food court.</p>
+        <p>Now you can order the same food for delivery or pickup, straight from us.</p>
+        <a class="btn red" href="/order">Order direct</a>
+      </div>
+      <div class="collage" aria-hidden="true">
+        <img class="a" src="/img/dish/takoyaki.jpg" alt="" loading="lazy">
+        <img class="b" src="/img/dish/onigiri.jpg" alt="" loading="lazy">
+        <div class="seal">兄</div>
       </div>
     </div>
   </section>
 
-  <div class="lb" id="lb" role="dialog" aria-label="Menu board"><button type="button" id="lbX">Close</button><img alt=""></div>
-
   <section id="menu" aria-labelledby="menuH">
     <div class="wrap">
-      <h2 id="menuH">Menu</h2>
+      <h2 id="menuH">Full menu</h2>
       <p class="sub">Everything is cooked after you order. Prices below are for online orders.</p>
       <div class="tabs" id="tabs" role="group" aria-label="Menu categories"></div>
       <div id="list" class="state">Loading the menu…</div>
@@ -329,20 +309,20 @@ footer a:hover{opacity:1}
     </div>
   </section>
 
-  <section id="about" class="about" aria-labelledby="aboutH" style="background:#fff;border-top:1px solid var(--line)">
+  <section id="boards" style="padding-top:0" aria-labelledby="boardsH">
     <div class="wrap">
-      <div>
-        <h2 id="aboutH">About Oniisan</h2>
-        <p><b>お兄さん (Oniisan)</b> is the Japanese word for an older brother, and a friendly way to call out to a young man. We kept the name because we want eating with us to feel that easy and warm.</p>
-        <p>Oniisan Tempura started in <b>April 2022</b>. Since then we have cooked tempura, ramen, donburi and bento to order from our counter in the SM City Bicutan food court.</p>
-        <p>Now you can order the same food for delivery or pickup, straight from us.</p>
-        <p>Ordering direct means you pay our own prices and no one takes a cut from your meal.</p>
+      <h2 id="boardsH">The menu boards</h2>
+      <p class="sub">Tap a board to see it bigger. These are store prices. Online prices are in the menu above.</p>
+      <div class="boards">
+        <button type="button" data-src="/img/menu-value-meals.jpg"><img loading="lazy" src="/img/menu-value-meals.jpg" alt="Super Value Meals menu board"></button>
+        <button type="button" data-src="/img/menu-customize.jpg"><img loading="lazy" src="/img/menu-customize.jpg" alt="Customize your food menu board"></button>
+        <button type="button" data-src="/img/menu-family-feast.jpg"><img loading="lazy" src="/img/menu-family-feast.jpg" alt="Family Feast menu board"></button>
       </div>
-      <div class="seal" role="img" aria-label="Red seal with the character for older brother"><b>兄</b><span>ONIISAN</span></div>
     </div>
   </section>
+  <div class="lb" id="lb" role="dialog" aria-label="Menu board"><button type="button" id="lbX">Close</button><img alt=""></div>
 
-  <section id="how" class="how" aria-labelledby="howH">
+<section id="how" class="how" aria-labelledby="howH">
     <div class="wrap">
       <h2 id="howH">How to order</h2>
       <ol class="steps">
@@ -350,7 +330,7 @@ footer a:hover{opacity:1}
         <li><b>Pay by GCash or Maya</b><span>Send the exact amount, then upload the screenshot and reference number.</span></li>
         <li><b>We cook and send it</b><span>Once we confirm your payment we start cooking. Use your order code to check the status.</span></li>
       </ol>
-      <div class="cta" style="justify-content:flex-start;margin-top:30px"><a class="btn" style="background:var(--noren);color:#fff" href="/order">Start an order</a></div>
+      <p><a class="btn" href="/order">Start an order</a></p>
       <div class="check">
         <h3>Do you deliver to me?</h3>
         <p>Check your distance from the store and the estimated delivery fee.</p>
@@ -386,11 +366,12 @@ footer a:hover{opacity:1}
       </div>
       <div class="side">
         <p><b>Earn rewards when you eat with us.</b> Join the loyalty program and get a 2.5% rebate on every purchase.</p>
-        <p><a class="btn" href="/loyalty">Join the loyalty program</a></p>
-        <p class="share"><button class="btn" type="button" id="shareBtn" style="background:transparent;color:var(--ink);border:1.5px solid var(--ink)">Share this page</button> <span id="shareMsg" style="font-size:14px;color:var(--muted)"></span></p>
+        <p><a class="btn red" href="/loyalty">Join the loyalty program</a></p>
+        <p class="share"><button class="btn line" type="button" id="shareBtn">Share this page</button> <span id="shareMsg" style="font-size:14px;color:var(--muted)"></span></p>
       </div>
     </div>
   </section>
+
 </main>
 
 <footer>
@@ -409,78 +390,74 @@ const SKIP=['packaging','take_out'];
 const peso=n=>'₱'+Number(n).toLocaleString('en-PH',{maximumFractionDigits:2});
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let cats=[],items=[],cur=null;
-function renderTabs(){
-  document.getElementById('tabs').innerHTML=cats.map(c=>`<button class="tab" aria-pressed="${c.slug===cur}" data-s="${esc(c.slug)}">${esc(c.name)}</button>`).join('');
+
+// photo for a product name (photos come from our own menu boards)
+const PH=[[/feast\s*1/i,'feast1'],[/feast\s*2|for 2/i,'feast2'],[/feast\s*3/i,'feast3'],[/kakiage/i,'kakiage'],[/chahan|fried rice/i,'chahan'],[/gyoza/i,'gyoza'],[/okonomi/i,'okonomiyaki'],[/kani/i,'kani'],[/spam/i,'spam'],[/onigiri/i,'onigiri'],[/takoyaki/i,'takoyaki'],[/california|maki/i,'maki'],[/crab/i,'crabstick'],[/karaage.*yakisoba|yakisoba/i,'karaage-yakisoba'],[/chicken tonkatsu/i,'chicken-tonkatsu'],[/tonkatsu/i,'pork-tonkatsu'],[/leg/i,'leg-set'],[/ebi.*set|tempura set/i,'ebi-set'],[/ebi|shrimp/i,'ebi'],[/karaage/i,'karaage-set']];
+const photo=n=>{for(const[r,f]of PH)if(r.test(n))return '/img/dish/'+f+'.jpg';return null;};
+const JP={ramen:'麺',donburi:'丼',bento:'弁',svm:'定',drinks:'茶'};
+const find=re=>items.find(p=>re.test(p.name));
+
+// hero slideshow, belt
+(function(){
+  const s=[...document.querySelectorAll('#slides img')],g=[...document.querySelectorAll('#bg img')],d=document.getElementById('heroDots');let i=0;
+  s.forEach((_,k)=>d.insertAdjacentHTML('beforeend','<i class="'+(k?'':'on')+'"></i>'));
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  setInterval(()=>{if(document.hidden)return;[s,g].forEach(a=>a[i].classList.remove('on'));d.children[i].classList.remove('on');i=(i+1)%s.length;[s,g].forEach(a=>a[i].classList.add('on'));d.children[i].classList.add('on');},5200);
+  const names=['kakiage','chahan','gyoza','okonomiyaki','kani','onigiri','spam','takoyaki','maki','crabstick','ebi','chicken-tonkatsu','pork-tonkatsu','karaage-yakisoba','ebi-set','karaage-set','leg-set'];
+  const h=names.map(n=>'<img src="/img/dish/'+n+'.jpg" alt="" loading="lazy">').join('');
+  document.getElementById('belt').innerHTML=h+h;
+})();
+if(matchMedia('(prefers-reduced-motion: reduce)').matches){document.getElementById('belt').innerHTML=['kakiage','chahan','gyoza','okonomiyaki','kani','onigiri','spam','takoyaki'].map(n=>'<img src="/img/dish/'+n+'.jpg" alt="">').join('');}
+addEventListener('scroll',()=>document.getElementById('bar').classList.toggle('solid',scrollY>40),{passive:true});
+
+// favorites (prices from the live menu when the dish is found)
+const FAV=[['ebi-set','海老天ぷらセット','Ebi Tempura Set',/ebi tempura set/i],['pork-tonkatsu','豚とんかつセット','Pork Tonkatsu Set',/pork tonkatsu set|pork tonkatsu svm/i],['karaage-yakisoba','唐揚げ焼きそば','Chicken Karaage Yakisoba Set',/karaage.*yakisoba/i],['takoyaki','たこ焼き','Takoyaki',/takoyaki/i],['gyoza','餃子','Gyoza',/gyoza/i],['spam','スパムおにぎり','Spam Musubi',/spam/i],['okonomiyaki','お好み焼き','Okonomiyaki',/okonomi/i],['maki','カリフォルニア巻き','California Maki',/california|maki/i]];
+function renderFavs(){
+  document.getElementById('favs').innerHTML=FAV.map(([f,jp,n,re])=>{const p=find(re);return `<a class="card" href="/order"><img loading="lazy" src="/img/dish/${f}.jpg" alt="${esc(n)}"><div class="t"><small>${jp}</small><b>${n}</b>${p?`<em>${peso(p.price)}</em>`:''}</div></a>`;}).join('');
 }
+function renderFeast(){
+  const F=[['feast3',/feast\s*3/i,'Family Feast 3','Good for 3 people','3 Pork Tonkatsu, 3 Rice, 3 Miso Soup, 3 Red Iced Tea, 4 Gyoza, 4 Tempura'],['feast2',/feast\s*2/i,'Family Feast 2','Good for 2 people','2 Pork Tonkatsu, 2 Rice, 2 Miso Soup, 2 Red Iced Tea, 1 Chukadon'],['feast1',/feast\s*1/i,'Family Feast 1','Good for 4 people','4 Chicken Tonkatsu, 4 Rice, 4 Miso Soup, 4 Red Iced Tea, Yakisoba, 4 Ebi Tempura']];
+  document.getElementById('fgrid').innerHTML=F.sort((a,b)=>a[2].localeCompare(b[2])).map(([f,re,n,w,d])=>{const p=find(re);return `<article class="fcard"><img loading="lazy" src="/img/dish/${f}.jpg" alt="${n}"><div><h3>${n}</h3><p><b>${w}</b>. ${d}</p><div class="pr">${p?`<b>${peso(p.price)}</b>`:'<span></span>'}<a class="btn" href="/order">Order</a></div></div></article>`;}).join('');
+}
+
+// menu list
+function renderTabs(){document.getElementById('tabs').innerHTML=cats.map(c=>`<button class="tab" type="button" aria-pressed="${c.slug===cur}" data-s="${esc(c.slug)}">${esc(c.name)}</button>`).join('');}
 function renderList(){
-  const rows=items.filter(p=>p.category===cur);
-  const el=document.getElementById('list');el.className='';
+  const rows=items.filter(p=>p.category===cur),el=document.getElementById('list');el.className='';
   el.innerHTML='<div class="list">'+rows.map(p=>`<div class="row"><div class="top"><span class="nm">${esc(p.name)}</span><span class="dots" aria-hidden="true"></span><span class="pr">${peso(p.price)}</span></div>${p.description?`<div class="ds">${esc(p.description)}</div>`:''}</div>`).join('')+'</div>';
 }
+document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(!b)return;cur=b.dataset.s;renderTabs();renderList();});
 
 // open now (Philippine time)
 (function(){
-  const el=document.getElementById('openNow');if(!el)return;
+  const el=document.getElementById('openNow');
   const t=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date());
-  const open=t>='10:00'&&t<='21:00';
-  el.classList.toggle('off',!open);
+  const open=t>='10:00'&&t<='21:00';el.classList.toggle('off',!open);
   el.querySelector('span').textContent=open?'Open now, until 9 PM':'Closed now. Opens at 10 AM';
 })();
 
 // what should I eat
-const PICK={
-  soup:p=>p.category==='ramen',
-  rice:p=>['donburi','bento','svm','teishoku_set_meals'].includes(p.category),
-  crunch:p=>/tempura|katsu|karaage/i.test(p.name),
-  share:p=>/family|for 2|feast|group/i.test(p.category+' '+p.name),
-  any:p=>!['drinks','add_ons','packaging','take_out','delivery'].includes(p.category)&&Number(p.price)>=100
-};
+const PICK={soup:p=>p.category==='ramen',rice:p=>['donburi','bento','svm','teishoku_set_meals'].includes(p.category),crunch:p=>/tempura|katsu|karaage/i.test(p.name),share:p=>/family|for 2|feast/i.test(p.category+' '+p.name),any:p=>!['drinks','add_ons','packaging','take_out','delivery'].includes(p.category)&&Number(p.price)>=100};
 let pickKey=null,pickLast=null;
 function showPick(){
-  const box=document.getElementById('result');
-  const pool=items.filter(PICK[pickKey]||PICK.any);
-  if(!pool.length){box.className='result on';box.innerHTML='<div><div class="rn">Nothing here right now</div><div class="rp">Try another choice.</div></div>';return;}
-  let p;do{p=pool[Math.floor(Math.random()*pool.length)];}while(pool.length>1&&p===pickLast);
-  pickLast=p;
+  const box=document.getElementById('result'),pool=items.filter(PICK[pickKey]||PICK.any);
+  if(!pool.length){box.className='result empty';box.textContent='Nothing here right now. Try another choice.';return;}
+  let p;do{p=pool[Math.floor(Math.random()*pool.length)];}while(pool.length>1&&p===pickLast);pickLast=p;
+  const im=photo(p.name);
   box.className='result on';
-  box.innerHTML=`<div><div class="rn">${esc(p.name)}</div><div class="rp">${peso(p.price)}${p.description?' · '+esc(p.description):''}</div></div><div class="acts"><a class="btn" href="/order">Order this</a><button class="btn alt" type="button" id="again">Pick another</button></div>`;
+  box.innerHTML=`<div class="ph" style="${im?`background-image:url(${im})`:''}">${im?'':(JP[p.category]||'食')}</div><div class="in"><div><div class="rn">${esc(p.name)}</div><div class="rp">${peso(p.price)}</div></div><div class="acts"><a class="btn red" href="/order">Order this</a><button class="btn line" type="button" id="again">Pick another</button></div></div>`;
   document.getElementById('again').onclick=showPick;
 }
-document.getElementById('chips').addEventListener('click',e=>{
-  const b=e.target.closest('.chip');if(!b)return;
-  pickKey=b.dataset.k;pickLast=null;
-  document.querySelectorAll('#chips .chip').forEach(c=>c.setAttribute('aria-pressed',c===b));
-  showPick();
-});
+document.getElementById('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;pickKey=b.dataset.k;pickLast=null;document.querySelectorAll('#chips .chip').forEach(c=>c.setAttribute('aria-pressed',c===b));showPick();});
 
-// most ordered (rank only, no counts)
-(async()=>{
-  const el=document.getElementById('rank');
+// most ordered
+async function renderBest(){
   try{
     const{data,error}=await sb.rpc('oniisan_best_sellers',{p_limit:8});
     if(error||!data||!data.length)throw error||new Error('none');
-    const nm=Object.fromEntries(cats.map(c=>[c.slug,c.name]));
-    el.innerHTML=data.map(p=>`<li><div class="rt"><b>${esc(p.name)}</b><span>${esc(nm[p.category]||'')}</span></div><div class="rp">${peso(p.price)}</div></li>`).join('');
-  }catch(e){const sec=document.getElementById('best');if(sec)sec.style.display='none';}
-})();
-
-// delivery checker (same distance formula as the order page: road km is about 1.3 x straight line)
-(function(){
-  const S={lat:14.4870683,lng:121.0440722},MAXKM=8;
-  const btn=document.getElementById('chkBtn'),out=document.getElementById('chkOut');if(!btn)return;
-  btn.onclick=()=>{
-    if(!navigator.geolocation){out.textContent='Your browser cannot share your location. You can pin your address on the order page instead.';return;}
-    out.textContent='Finding you…';
-    navigator.geolocation.getCurrentPosition(pos=>{
-      const rad=x=>x*Math.PI/180,R=6371,dLat=rad(pos.coords.latitude-S.lat),dLng=rad(pos.coords.longitude-S.lng);
-      const a=Math.sin(dLat/2)**2+Math.cos(rad(S.lat))*Math.cos(rad(pos.coords.latitude))*Math.sin(dLng/2)**2;
-      const km=Math.round(R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a))*1.3*10)/10;
-      const fee=Math.ceil((50+6.5*km+10)/5)*5;
-      out.textContent=km<=MAXKM?`About ${km} km from us. Estimated delivery fee: ${peso(fee)}. The exact fee is shown at checkout.`:`About ${km} km from us, which is outside our ${MAXKM} km delivery area. You can still order for pickup.`;
-    },()=>{out.textContent='We could not get your location. Allow location access, or pin your address on the order page.';},{timeout:10000,maximumAge:60000});
-  };
-})();
-
+    document.getElementById('rank').innerHTML=data.map((p,i)=>{const im=photo(p.name);return `<li><div class="n">${i+1}</div><div class="ph" style="${im?`background-image:url(${im})`:''}">${im?'':(JP[p.category]||'食')}</div><div class="tx"><b>${esc(p.name)}</b><span>${peso(p.price)}</span></div></li>`;}).join('');
+  }catch(e){document.getElementById('best').style.display='none';}
+}
 
 // menu board lightbox
 (function(){
@@ -491,36 +468,32 @@ document.getElementById('chips').addEventListener('click',e=>{
   document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
 })();
 
-// share
+// delivery checker
 (function(){
-  const b=document.getElementById('shareBtn'),m=document.getElementById('shareMsg');if(!b)return;
-  b.onclick=async()=>{
-    const data={title:'Oniisan Tempura',text:'Premium tempura, fried to order. Order direct for delivery or pickup.',url:location.href};
-    try{if(navigator.share){await navigator.share(data);return;}await navigator.clipboard.writeText(location.href);m.textContent='Link copied.';}
-    catch(e){m.textContent='';}
+  const S={lat:14.4870683,lng:121.0440722},MAXKM=8;
+  const btn=document.getElementById('chkBtn'),out=document.getElementById('chkOut');
+  btn.onclick=()=>{
+    if(!navigator.geolocation){out.textContent='Your browser cannot share your location. You can pin your address on the order page instead.';return;}
+    out.textContent='Finding you…';
+    navigator.geolocation.getCurrentPosition(pos=>{
+      const rad=x=>x*Math.PI/180,dLat=rad(pos.coords.latitude-S.lat),dLng=rad(pos.coords.longitude-S.lng);
+      const a=Math.sin(dLat/2)**2+Math.cos(rad(S.lat))*Math.cos(rad(pos.coords.latitude))*Math.sin(dLng/2)**2;
+      const km=Math.round(6371*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a))*1.3*10)/10,fee=Math.ceil((50+6.5*km+10)/5)*5;
+      out.textContent=km<=MAXKM?`About ${km} km from us. Estimated delivery fee: ${peso(fee)}. The exact fee is shown at checkout.`:`About ${km} km from us, which is outside our ${MAXKM} km delivery area. You can still order for pickup.`;
+    },()=>{out.textContent='We could not get your location. Allow location access, or pin your address on the order page.';},{timeout:10000,maximumAge:60000});
   };
 })();
 
-// Offers carousel: swipe or arrows, auto-advances unless the visitor prefers reduced motion or is interacting
+// share
 (function(){
-  const track=document.getElementById('track'),dots=document.getElementById('dots');
-  const slides=[...track.children];let cur=0,timer=null,hold=false;
-  slides.forEach((_,i)=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-label','Show offer '+(i+1));b.onclick=()=>go(i);dots.appendChild(b);});
-  function mark(){[...dots.children].forEach((d,i)=>d.setAttribute('aria-current',i===cur));}
-  function go(i){cur=(i+slides.length)%slides.length;const s=slides[cur];track.scrollTo({left:s.offsetLeft-(track.clientWidth-s.clientWidth)/2,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});mark();}
-  document.querySelector('.arrow.prev').onclick=()=>go(cur-1);
-  document.querySelector('.arrow.next').onclick=()=>go(cur+1);
-  let t;track.addEventListener('scroll',()=>{clearTimeout(t);t=setTimeout(()=>{let best=0,bd=1e9;const c=track.scrollLeft+track.clientWidth/2;slides.forEach((s,i)=>{const d=Math.abs(s.offsetLeft+s.clientWidth/2-c);if(d<bd){bd=d;best=i;}});cur=best;mark();},90);},{passive:true});
-  function start(){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;stop();timer=setInterval(()=>{if(!hold&&!document.hidden)go(cur+1);},5000);}
-  function stop(){clearInterval(timer);}
-  const box=track.parentElement;
-  ['mouseenter','focusin','touchstart'].forEach(e=>box.addEventListener(e,()=>hold=true,{passive:true}));
-  ['mouseleave','focusout','touchend'].forEach(e=>box.addEventListener(e,()=>hold=false,{passive:true}));
-  mark();start();
+  const b=document.getElementById('shareBtn'),m=document.getElementById('shareMsg');
+  b.onclick=async()=>{const d={title:'Oniisan Tempura',text:'Tempura fried to order. Order direct for delivery or pickup.',url:location.href};
+    try{if(navigator.share){await navigator.share(d);return;}await navigator.clipboard.writeText(location.href);m.textContent='Link copied.';}catch(e){m.textContent='';}};
 })();
-document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(!b)return;cur=b.dataset.s;renderTabs();renderList();});
+
 (async()=>{
   const el=document.getElementById('list');
+  renderFavs();renderFeast();renderBest();
   try{
     const[c,p]=await Promise.all([
       sb.from('categories').select('slug,name,sort_order').eq('is_active',true).order('sort_order').order('name'),
@@ -531,7 +504,7 @@ document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.cl
     cats=(c.data||[]).filter(x=>!SKIP.includes(x.slug)&&!seen.has(x.slug)&&seen.add(x.slug)&&items.some(i=>i.category===x.slug));
     if(!cats.length)throw new Error('empty');
     cur=(cats.find(x=>x.slug==='ramen')||cats[0]).slug;
-    renderTabs();renderList();
+    renderTabs();renderList();renderFavs();renderFeast();renderBest();
   }catch(e){el.className='state';el.innerHTML='We could not load the menu. Please refresh the page, or <a href="/menu">open the dine-in menu</a>.';}
 })();
 </script>
