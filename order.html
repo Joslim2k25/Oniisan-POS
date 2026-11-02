@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
 <title>Oniisan Tempura — Order Online</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 :root{--red:#c0392b;--red-dark:#a93226;--gold:#c8900a;--bg:#fafaf8;--card:#fff;--border:#ececec;--muted:#7a7a7a;--text:#1a1a1a;--green:#1e8449}
@@ -61,6 +63,11 @@ input:focus,textarea:focus{outline:2px solid #e8593a;border-color:#e8593a}
 .status b{display:block;font-size:17px;margin-top:6px}
 .code{font-size:26px;font-weight:900;letter-spacing:3px;background:#fff5e0;border:2px dashed var(--gold);border-radius:12px;padding:10px;text-align:center;margin:10px 0}
 .hint{font-size:11px;color:var(--muted);line-height:1.5}
+#map{height:230px;border-radius:12px;border:1px solid #d9d9d9;margin-top:6px;z-index:0}
+.gps{width:100%;margin-top:6px;padding:10px;border:1px solid var(--red);background:#fff;color:var(--red);border-radius:10px;font-weight:900;font-size:13px;cursor:pointer}
+.dist{font-size:12px;font-weight:800;margin-top:6px;padding:8px 10px;border-radius:10px;background:#f3f8ff;color:#1f4e79}
+.dist.bad{background:#fdecea;color:#a93226}
+.store{font-size:12px;background:#fff8e1;border:1px solid #f1d98a;border-radius:10px;padding:9px 11px;margin-top:10px;line-height:1.5}
 </style>
 </head>
 <body>
@@ -83,7 +90,13 @@ input:focus,textarea:focus{outline:2px solid #e8593a;border-color:#e8593a}
     </div>
     <label>Pangalan</label><input id="fName" autocomplete="name" placeholder="Juan Dela Cruz"/>
     <label>Mobile number</label><input id="fPhone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="09XXXXXXXXX" maxlength="13"/>
+    <div id="pickupBox" class="store" style="display:none">🏪 <b>Kunin sa:</b> Oniisan — 2nd Level Food Court, Building B, SM City Bicutan, Doña Soledad Ave., Parañaque City</div>
     <div id="addrBox">
+      <label>📍 I-pin ang lokasyon mo</label>
+      <button type="button" class="gps" onclick="useGPS()">📍 Gamitin ang lokasyon ko ngayon</button>
+      <div id="map"></div>
+      <div class="hint">O pindutin ang mapa / i-drag ang pin sa eksaktong lugar mo.</div>
+      <div class="dist" id="distBox">I-pin ang lokasyon para makita ang delivery fee.</div>
       <label>Address ng delivery</label><textarea id="fAddr" rows="2" placeholder="Bahay/Unit, Street, Barangay, Lungsod"></textarea>
       <label>Landmark (opsyonal)</label><input id="fLandmark" placeholder="Malapit sa…"/>
     </div>
@@ -126,7 +139,9 @@ input:focus,textarea:focus{outline:2px solid #e8593a;border-color:#e8593a}
 // ═══ SETTINGS NG SHOP — palitan dito (kailangan i-deploy ulit pagkatapos) ═══
 const CFG={
   open:'10:00', lastOrder:'20:00',          // oras ng order (Philippines)
-  deliveryFee:0,                              // flat delivery fee (₱). Itakda ng may-ari.
+  // Delivery fee ayon sa layo mula sa tindahan (SM City Bicutan). DAPAT kapareho ng oniisan_delivery_quote() sa database.
+  store:{lat:14.4870683,lng:121.0440722},
+  maxKm:8,                                    // pinakamalayong delivery (road km)
   minOrder:0,                                 // minimum order (₱)
   gcash:{number:'', name:'', qr:''},          // GCash number, pangalan ng account, QR image (data URL / link)
   maya:{number:'',  name:'', qr:''},          // Maya
@@ -197,7 +212,40 @@ function chg(id,d){
   updateBar();
 }
 function sub(){return Object.values(cart).reduce((s,i)=>s+i.price*i.qty,0);}
-function fee(){return orderType==='delivery'?CFG.deliveryFee:0;}
+// Tantiyang road km = tuwid na layo × 1.3. Fee = ₱50 + ₱6.50/km + ₱10, i-round up sa ₱5 (rate ng Lalamove na may palugit).
+let pin=null,map=null,marker=null;
+function quote(lat,lng){
+  const R=6371,rad=x=>x*Math.PI/180,dLat=rad(lat-CFG.store.lat),dLng=rad(lng-CFG.store.lng);
+  const a=Math.sin(dLat/2)**2+Math.cos(rad(CFG.store.lat))*Math.cos(rad(lat))*Math.sin(dLng/2)**2;
+  const km=Math.round(R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a))*1.3*10)/10;
+  return {km,fee:Math.ceil((50+6.5*km+10)/5)*5,ok:km<=CFG.maxKm};
+}
+function fee(){if(orderType!=='delivery'||!pin)return 0;const q=quote(pin.lat,pin.lng);return q.ok?q.fee:0;}
+function ensureMap(){
+  if(map||typeof L==='undefined')return;
+  map=L.map('map',{zoomControl:true}).setView([CFG.store.lat,CFG.store.lng],14);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+  L.marker([CFG.store.lat,CFG.store.lng],{title:'Oniisan'}).addTo(map).bindTooltip('🍤 Oniisan',{permanent:true,direction:'top'});
+  map.on('click',e=>setPin(e.latlng.lat,e.latlng.lng));
+}
+function showMap(){if(orderType!=='delivery')return;ensureMap();if(map)setTimeout(()=>map.invalidateSize(),250);}
+function setPin(lat,lng){
+  pin={lat:Math.round(lat*1e6)/1e6,lng:Math.round(lng*1e6)/1e6};
+  if(!marker){marker=L.circleMarker([pin.lat,pin.lng],{radius:10,color:'#c0392b',fillColor:'#e8593a',fillOpacity:.9}).addTo(map);}
+  else marker.setLatLng([pin.lat,pin.lng]);
+  const q=quote(pin.lat,pin.lng),d=document.getElementById('distBox');
+  d.className='dist'+(q.ok?'':' bad');
+  d.textContent=q.ok?`📍 Layo: mga ${q.km} km · Delivery fee: ${peso(q.fee)}`:`❌ Mga ${q.km} km — lampas sa ${CFG.maxKm} km na delivery area. Pumili ng Pickup.`;
+  renderCart();
+}
+function useGPS(){
+  const d=document.getElementById('distBox');
+  if(!navigator.geolocation){d.className='dist bad';d.textContent='Walang GPS ang device. Pindutin na lang ang mapa.';return;}
+  d.className='dist';d.textContent='Hinahanap ang lokasyon mo…';
+  navigator.geolocation.getCurrentPosition(p=>{ensureMap();setPin(p.coords.latitude,p.coords.longitude);map.setView([pin.lat,pin.lng],16);},
+    ()=>{d.className='dist bad';d.textContent='Hindi makuha ang lokasyon. Payagan ang location o pindutin na lang ang mapa.';},
+    {enableHighAccuracy:true,timeout:12000});
+}
 function updateBar(){
   const n=Object.values(cart).reduce((s,i)=>s+i.qty,0);
   document.getElementById('cartCount').textContent=n?`🛒 ${n} item${n>1?'s':''}`:'Walang laman ang cart';
@@ -206,7 +254,7 @@ function updateBar(){
 }
 function openCheckout(){
   if(!isOpen()){alert('Sarado muna ang online order ngayon.');return;}
-  renderCart();document.getElementById('sheetCheckout').classList.add('open');backToStep1();
+  renderCart();document.getElementById('sheetCheckout').classList.add('open');backToStep1();showMap();
 }
 function closeSheet(){document.getElementById('sheetCheckout').classList.remove('open');}
 function renderCart(){
@@ -216,7 +264,7 @@ function renderCart(){
   document.getElementById('sFee').textContent=peso(fee());
   document.getElementById('sTot').textContent=peso(sub()+fee());
 }
-function setType(t){orderType=t;document.getElementById('typeDelivery').classList.toggle('on',t==='delivery');document.getElementById('typePickup').classList.toggle('on',t==='pickup');document.getElementById('addrBox').style.display=t==='delivery'?'block':'none';renderCart();}
+function setType(t){orderType=t;document.getElementById('typeDelivery').classList.toggle('on',t==='delivery');document.getElementById('typePickup').classList.toggle('on',t==='pickup');document.getElementById('addrBox').style.display=t==='delivery'?'block':'none';document.getElementById('pickupBox').style.display=t==='pickup'?'block':'none';renderCart();showMap();}
 function backToStep1(){document.getElementById('step1').style.display='block';document.getElementById('step2').style.display='none';document.getElementById('st2').classList.remove('on');}
 function normPhone(v){return String(v||'').replace(/[\s-]/g,'');}
 function toPayment(){
@@ -226,6 +274,8 @@ function toPayment(){
   if(name.length<2){e.textContent='Ilagay ang pangalan.';return;}
   if(!/^(09|\+639)\d{9}$/.test(ph)){e.textContent='Maling mobile number. Halimbawa: 09171234567';return;}
   if(orderType==='delivery'&&ad.length<8){e.textContent='Ilagay ang kumpletong address ng delivery.';return;}
+  if(orderType==='delivery'&&!pin){e.textContent='I-pin muna ang lokasyon mo sa mapa.';return;}
+  if(orderType==='delivery'&&!quote(pin.lat,pin.lng).ok){e.textContent='Lampas sa delivery area. Pumili ng Pickup.';return;}
   if(sub()<CFG.minOrder){e.textContent='Minimum order ay '+peso(CFG.minOrder)+'.';return;}
   if(!payReady('gcash')&&!payReady('maya')){e.textContent='Hindi pa handa ang online na bayad.';return;}
   if(!payReady(payMethod))payMethod=payReady('gcash')?'gcash':'maya';
@@ -271,6 +321,8 @@ async function placeOrder(){
     delivery_address:orderType==='delivery'?document.getElementById('fAddr').value.trim():null,
     delivery_landmark:orderType==='delivery'?(document.getElementById('fLandmark').value.trim()||null):null,
     delivery_fee:fee(),
+    delivery_lat:orderType==='delivery'&&pin?pin.lat:null,
+    delivery_lng:orderType==='delivery'&&pin?pin.lng:null,
     notes:(TEST?'[TEST ORDER — huwag lutuin] ':'')+(document.getElementById('fNotes').value.trim())||null,
     items:Object.values(cart).map(i=>({id:i.id,name:i.name,cat:i.cat,price:i.price,qty:i.qty})),
     subtotal:sub(),total:sub()+fee(),
@@ -285,7 +337,7 @@ async function placeOrder(){
     showTrackLink();openTrack();
   }catch(err){
     const m=String(err.message||err);
-    e.textContent=/price changed|not available/i.test(m)?'May nagbago sa menu o presyo. I-refresh ang pahina at ulitin ang order.':'Hindi naipadala ang order. I-check ang internet at subukan ulit.';
+    e.textContent=/outside delivery/i.test(m)?'Lampas sa delivery area. Pumili ng Pickup.':/delivery fee changed|pin required/i.test(m)?'I-pin ulit ang lokasyon mo at subukan ulit.':/price changed|not available/i.test(m)?'May nagbago sa menu o presyo. I-refresh ang pahina at ulitin ang order.':'Hindi naipadala ang order. I-check ang internet at subukan ulit.';
   }
   placing=false;b.disabled=false;b.textContent='Ipadala ang order';
 }

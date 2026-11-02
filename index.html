@@ -8731,7 +8731,7 @@ function openOnlineInbox(){document.getElementById('onlineModal').classList.add(
 const OO_LBL={new:['🆕 BAGO','#c0392b'],accepted:['👨‍🍳 Niluluto','#2471a3'],ready:['✅ Ready','#1e8449'],out_for_delivery:['🛵 Nasa rider','#7d3c98']};
 async function loadOnlineOrders(){
   const el=document.getElementById('onlineList');
-  const{data,error}=await sb.from('online_orders').select('id,created_at,order_code,customer_name,customer_phone,order_type,delivery_address,delivery_landmark,delivery_fee,notes,items,total,payment_method,payment_ref,status,txn_or_num,rider_note').in('status',OO_ACTIVE).order('created_at',{ascending:true});
+  const{data,error}=await sb.from('online_orders').select('id,created_at,order_code,customer_name,customer_phone,order_type,delivery_address,delivery_landmark,delivery_fee,delivery_lat,delivery_lng,delivery_km,notes,items,total,payment_method,payment_ref,status,txn_or_num,rider_note').in('status',OO_ACTIVE).order('created_at',{ascending:true});
   if(error){el.innerHTML='<div style="padding:20px;color:#c0392b">Hindi ma-load: '+ooEsc(error.message)+'</div>';return;}
   if(!data.length){el.innerHTML='<div style="text-align:center;padding:30px;color:#aaa">Walang aktibong online order.</div>';return;}
   el.innerHTML=data.map(o=>{
@@ -8746,7 +8746,7 @@ async function loadOnlineOrders(){
     return `<div style="border:2px solid ${l[1]};border-radius:12px;padding:12px;margin-bottom:10px">
       <div style="display:flex;justify-content:space-between;font-weight:900"><span>${ooEsc(o.order_code)} · ${t}</span><span style="color:${l[1]}">${l[0]}</span></div>
       <div style="font-size:13px;margin-top:4px"><b>${ooEsc(o.customer_name)}</b> · <a href="tel:${ooEsc(o.customer_phone)}">${ooEsc(o.customer_phone)}</a></div>
-      <div style="font-size:12px;margin-top:2px">${o.order_type==='delivery'?'🛵 DELIVERY — '+ooEsc(o.delivery_address)+(o.delivery_landmark?' ('+ooEsc(o.delivery_landmark)+')':''):'🏪 PICKUP'}</div>
+      <div style="font-size:12px;margin-top:2px">${o.order_type==='delivery'?'🛵 DELIVERY — '+ooEsc(o.delivery_address)+(o.delivery_landmark?' ('+ooEsc(o.delivery_landmark)+')':'')+(o.delivery_lat?` <a href="https://www.google.com/maps?q=${Number(o.delivery_lat)},${Number(o.delivery_lng)}" target="_blank" rel="noopener" style="font-weight:800">📍 Mapa (${Number(o.delivery_km)} km)</a>`:'')+(Number(o.delivery_fee)>0?' · Delivery fee '+fmt(o.delivery_fee):''):'🏪 PICKUP'}</div>
       <div style="font-size:13px;margin:8px 0;padding:8px;background:#f7f7f7;border-radius:8px">${items}${o.notes?'<br><i>📝 '+ooEsc(o.notes)+'</i>':''}</div>
       <div style="display:flex;justify-content:space-between;font-size:13px"><b>Total ${fmt(o.total)}</b><span>${ooEsc((o.payment_method||'').toUpperCase())} · Ref: <b>${ooEsc(o.payment_ref)}</b></span></div>
       ${o.rider_note?'<div style="font-size:12px">Rider: '+ooEsc(o.rider_note)+'</div>':''}
