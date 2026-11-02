@@ -107,6 +107,7 @@ input:focus,textarea:focus{outline:2px solid #e8593a;border-color:#e8593a}
       <div class="row" id="rowFee"><span>Delivery fee</span><span id="sFee"></span></div>
       <div class="row tot"><span>Total</span><span id="sTot"></span></div>
     </div>
+    <div class="hint" id="minHint" style="margin-top:8px;color:#a93226;font-weight:800"></div>
     <div class="hint" id="promoHint" style="margin-top:8px"></div>
     <div class="err" id="err1"></div>
     <button class="btn" onclick="toPayment()">Magpatuloy sa bayad →</button>
@@ -144,7 +145,7 @@ const CFG={
   // Delivery fee ayon sa layo mula sa tindahan (SM City Bicutan). DAPAT kapareho ng oniisan_delivery_quote() sa database.
   store:{lat:14.4870683,lng:121.0440722},
   maxKm:8,                                    // pinakamalayong delivery (road km)
-  minOrder:0,                                 // minimum order (₱)
+  minOrder:300,                               // minimum order (₱) para sa DELIVERY, pagkain lang (bago ang discount). Pickup: walang minimum.
   gcash:{number:'', name:'', qr:''},          // GCash number, pangalan ng account, QR image (data URL / link)
   maya:{number:'',  name:'', qr:''},          // Maya
   skipCats:['packaging','take_out']
@@ -280,6 +281,7 @@ function openCheckout(){
 function closeSheet(){document.getElementById('sheetCheckout').classList.remove('open');}
 function renderCart(){
   document.getElementById('cartList').innerHTML=Object.values(cart).map(i=>`<div class="row"><span>${i.qty} × ${esc(i.name)}</span><span>${peso(i.price*i.qty)}</span></div>`).join('');
+  const _mh=document.getElementById('minHint');if(_mh){const need=CFG.minOrder-sub();_mh.textContent=(orderType==='delivery'&&need>0)?'Minimum order sa delivery: '+peso(CFG.minOrder)+'. Kulang pa ng '+peso(need)+'.':'';}
   document.getElementById('sSub').textContent=peso(sub());
   document.getElementById('rowFee').style.display=orderType==='delivery'?'flex':'none';
   document.getElementById('sFee').textContent=peso(fee());
@@ -299,7 +301,7 @@ async function toPayment(){
   if(orderType==='delivery'&&ad.length<8){e.textContent='Ilagay ang kumpletong address ng delivery.';return;}
   if(orderType==='delivery'&&!pin){e.textContent='I-pin muna ang lokasyon mo sa mapa.';return;}
   if(orderType==='delivery'&&!quote(pin.lat,pin.lng).ok){e.textContent='Lampas sa delivery area. Pumili ng Pickup.';return;}
-  if(sub()<CFG.minOrder){e.textContent='Minimum order ay '+peso(CFG.minOrder)+'.';return;}
+  if(orderType==='delivery'&&sub()<CFG.minOrder&&!TEST){e.textContent='Minimum order sa delivery ay '+peso(CFG.minOrder)+' (pagkain lang). Dagdagan ang order o pumili ng Pickup.';return;}
   if(!payReady('gcash')&&!payReady('maya')){e.textContent='Hindi pa handa ang online na bayad.';return;}
   await checkPromo();
   if(!payReady(payMethod))payMethod=payReady('gcash')?'gcash':'maya';
@@ -362,7 +364,7 @@ async function placeOrder(){
   }catch(err){
     const m=String(err.message||err);
     if(/promo already used|invalid promo/i.test(m)){promo={ok:false,phone:null};renderCart();document.getElementById('payAmt').textContent=peso(totalDue());e.textContent='Nagamit na ang 30% OFF para sa numerong ito. Bumalik at tingnan ang bagong total.';placing=false;b.disabled=false;b.textContent='Ipadala ang order';return;}
-    e.textContent=/outside delivery/i.test(m)?'Lampas sa delivery area. Pumili ng Pickup.':/delivery fee changed|pin required/i.test(m)?'I-pin ulit ang lokasyon mo at subukan ulit.':/price changed|not available/i.test(m)?'May nagbago sa menu o presyo. I-refresh ang pahina at ulitin ang order.':'Hindi naipadala ang order. I-check ang internet at subukan ulit.';
+    e.textContent=/minimum delivery/i.test(m)?'Minimum order sa delivery ay '+peso(CFG.minOrder)+' (pagkain lang).':/outside delivery/i.test(m)?'Lampas sa delivery area. Pumili ng Pickup.':/delivery fee changed|pin required/i.test(m)?'I-pin ulit ang lokasyon mo at subukan ulit.':/price changed|not available/i.test(m)?'May nagbago sa menu o presyo. I-refresh ang pahina at ulitin ang order.':'Hindi naipadala ang order. I-check ang internet at subukan ulit.';
   }
   placing=false;b.disabled=false;b.textContent='Ipadala ang order';
 }
