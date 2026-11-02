@@ -8773,7 +8773,7 @@ async function ooAccept(id,reload){
   (o.items||[]).forEach(it=>{
     const m=MENU.find(x=>String(x.id)===String(it.id));
     if(!m){missing.push(it.name);return;}
-    order[m.id]={...m,qty:it.qty};
+    order[m.id]={...m,qty:it.qty,price:Number(it.price)}; // price the customer paid online (online price), not the store price
   });
   if(missing.length){showToast('Wala sa POS menu: '+missing.join(', '),6000);}
   if(Number(o.delivery_fee)>0)order['online-fee']={id:'online-fee',name:'Delivery Fee',cat:'delivery',category:'delivery',price:Number(o.delivery_fee),qty:1};
