@@ -659,6 +659,7 @@ button{cursor:pointer;font-family:inherit}
             <option value="pwd">PWD (20%)</option>
             <option value="senior">Senior (20%)</option>
             <option value="staff">Staff Meal (15%)</option>
+            <option value="online" hidden>Online promo 30%</option>
           </select>
         </div>
         <!-- PWD/Senior Warning -->
@@ -7533,6 +7534,8 @@ const getDisc=()=>{
 function isDiscountEligible(item){const cat=(item.cat||item.category||'').toLowerCase();return !NO_DISCOUNT_CATS.some(nc=>cat.includes(nc)||nc.includes(cat));}
 function calcDisc(items,discType){
   if(discType==='none'||!discType)return 0;
+  // Online first-order promo (FIRST30): the customer already paid the discounted amount on the order page, so use exactly that figure (food only, never the delivery fee line).
+  if(discType==='online'){const o=window._onlineOrder;if(!o)return 0;const food=items.filter(i=>String(i.id)!=='online-fee').reduce((s,i)=>s+i.price*i.qty,0);return Math.min(Number(o.promo_discount)||0,food);}
   if(discType==='pwd'||discType==='senior'){
     // Policy: 1 customer, 1 ID, 1 food item only — discount covers exactly
     // one (1) unit of the single item chosen for this ID, never the whole order.
@@ -7579,7 +7582,7 @@ function renderOrderPanel(){
     const eligibleCat=isDiscountEligible(i);
     const isPwdSel=disc==='pwd'||disc==='senior';
     const isChosen=isPwdSel&&String(i.id)===String(discItemKey);
-    const isDiscounted=isPwdSel?isChosen:(disc!=='none'&&eligibleCat);
+    const isDiscounted=disc==='online'?false:(isPwdSel?isChosen:(disc!=='none'&&eligibleCat));
     const itemDisc=isDiscounted?(isPwdSel?discAmt:calcDisc([i],disc)):0;
     const rate=disc==='pwd'||disc==='senior'?0.20:disc==='staff'?0.15:0;
     const pickBtn=isPwdSel&&eligibleCat?`<button type="button" onclick="selectDiscItem('${i.id}')" style="font-size:9px;font-weight:800;padding:2px 6px;border-radius:4px;margin-left:4px;cursor:pointer;border:1px solid ${isChosen?'var(--green)':'#ccc'};background:${isChosen?'var(--green)':'#fff'};color:${isChosen?'#fff':'#888'}">${isChosen?'✓ 1 PC FOR ID':'Pick as 1 food'}</button>`:'';
@@ -7596,6 +7599,8 @@ function renderOrderPanel(){
     } else {
       subtotalHtml+=`<div class="subtotal-row" style="font-size:10px;color:var(--green)">1 item selected for discount (1 pc only)</div><div class="subtotal-row disc"><span>Discount (${disc.toUpperCase()} VAT-Exempt 20%, 1 pc)</span><span>-${fmt(discAmt)}</span></div>`;
     }
+  } else if(disc==='online'&&discAmt>0){
+    subtotalHtml=`<div class="subtotal-row"><span>Subtotal</span><span>${fmt(sub)}</span></div><div class="subtotal-row disc"><span>🎉 Online promo 30% (unang order)</span><span>-${fmt(discAmt)}</span></div>`;
   } else if(disc!=='none'&&discAmt>0){subtotalHtml=`<div class="subtotal-row"><span>Subtotal</span><span>${fmt(sub)}</span></div>${eligibleSub>0?`<div class="subtotal-row" style="font-size:10px;color:var(--green)">Eligible for discount: ${fmt(eligibleSub)}</div>`:''}${ineligibleItems.length>0?`<div class="subtotal-row" style="font-size:10px;color:var(--gold)">⚠️ SVM/Set Meals excluded from discount</div>`:''}<div class="subtotal-row disc"><span>Discount (${disc.toUpperCase()} 15%)</span><span>-${fmt(discAmt)}</span></div>`;}
   // Apply loyalty rebate deduction
   let finalTotal=total;
@@ -8731,7 +8736,7 @@ function openOnlineInbox(){document.getElementById('onlineModal').classList.add(
 const OO_LBL={new:['🆕 BAGO','#c0392b'],accepted:['👨‍🍳 Niluluto','#2471a3'],ready:['✅ Ready','#1e8449'],out_for_delivery:['🛵 Nasa rider','#7d3c98']};
 async function loadOnlineOrders(){
   const el=document.getElementById('onlineList');
-  const{data,error}=await sb.from('online_orders').select('id,created_at,order_code,customer_name,customer_phone,order_type,delivery_address,delivery_landmark,delivery_fee,delivery_lat,delivery_lng,delivery_km,notes,items,total,payment_method,payment_ref,status,txn_or_num,rider_note').in('status',OO_ACTIVE).order('created_at',{ascending:true});
+  const{data,error}=await sb.from('online_orders').select('id,created_at,promo_discount,order_code,customer_name,customer_phone,order_type,delivery_address,delivery_landmark,delivery_fee,delivery_lat,delivery_lng,delivery_km,notes,items,total,payment_method,payment_ref,status,txn_or_num,rider_note').in('status',OO_ACTIVE).order('created_at',{ascending:true});
   if(error){el.innerHTML='<div style="padding:20px;color:#c0392b">Hindi ma-load: '+ooEsc(error.message)+'</div>';return;}
   if(!data.length){el.innerHTML='<div style="text-align:center;padding:30px;color:#aaa">Walang aktibong online order.</div>';return;}
   el.innerHTML=data.map(o=>{
@@ -8748,7 +8753,7 @@ async function loadOnlineOrders(){
       <div style="font-size:13px;margin-top:4px"><b>${ooEsc(o.customer_name)}</b> · <a href="tel:${ooEsc(o.customer_phone)}">${ooEsc(o.customer_phone)}</a></div>
       <div style="font-size:12px;margin-top:2px">${o.order_type==='delivery'?'🛵 DELIVERY — '+ooEsc(o.delivery_address)+(o.delivery_landmark?' ('+ooEsc(o.delivery_landmark)+')':'')+(o.delivery_lat?` <a href="https://www.google.com/maps?q=${Number(o.delivery_lat)},${Number(o.delivery_lng)}" target="_blank" rel="noopener" style="font-weight:800">📍 Mapa (${Number(o.delivery_km)} km)</a>`:'')+(Number(o.delivery_fee)>0?' · Delivery fee '+fmt(o.delivery_fee):''):'🏪 PICKUP'}</div>
       <div style="font-size:13px;margin:8px 0;padding:8px;background:#f7f7f7;border-radius:8px">${items}${o.notes?'<br><i>📝 '+ooEsc(o.notes)+'</i>':''}</div>
-      <div style="display:flex;justify-content:space-between;font-size:13px"><b>Total ${fmt(o.total)}</b><span>${ooEsc((o.payment_method||'').toUpperCase())} · Ref: <b>${ooEsc(o.payment_ref)}</b></span></div>
+      ${Number(o.promo_discount)>0?'<div style="font-size:12px;color:var(--green);font-weight:800">🎉 Promo 30% (unang order): -'+fmt(o.promo_discount)+'</div>':''}<div style="display:flex;justify-content:space-between;font-size:13px"><b>Total ${fmt(o.total)}</b><span>${ooEsc((o.payment_method||'').toUpperCase())} · Ref: <b>${ooEsc(o.payment_ref)}</b></span></div>
       ${o.rider_note?'<div style="font-size:12px">Rider: '+ooEsc(o.rider_note)+'</div>':''}
       <div style="display:flex;gap:8px;margin-top:10px"><button class="mbtn secondary" style="padding:10px" onclick="ooProof('${o.id}')">🧾 Proof</button>${btns}</div></div>`;
   }).join('');
@@ -8773,6 +8778,9 @@ async function ooAccept(id,reload){
   if(missing.length){showToast('Wala sa POS menu: '+missing.join(', '),6000);}
   if(Number(o.delivery_fee)>0)order['online-fee']={id:'online-fee',name:'Delivery Fee',cat:'delivery',category:'delivery',price:Number(o.delivery_fee),qty:1};
   window._onlineOrder=o;
+  const _ds=document.getElementById('discountSelect');
+  if(Number(o.promo_discount)>0){if(_ds)_ds.value='online';approvedDiscountThisTxn=true;approvedByName='ONLINE FIRST30';}
+  else{if(_ds)_ds.value='none';approvedDiscountThisTxn=false;approvedByName=null;}
   const pm=o.payment_method==='maya'?'maya':'gcash';
   selectedPM=pm;currentPayMethod=pm;
   document.querySelectorAll('.pmethod').forEach(p=>p.classList.toggle('active',p.dataset.pm===pm));
