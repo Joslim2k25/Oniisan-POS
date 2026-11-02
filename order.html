@@ -180,7 +180,8 @@ async function init(){
     if(c.error||p.error)throw (c.error||p.error);
     cats=(c.data||[]).filter(x=>!CFG.skipCats.includes(x.slug));
     const seen=new Set();cats=cats.filter(x=>{if(seen.has(x.slug))return false;seen.add(x.slug);return true;});
-    products=(p.data||[]).filter(x=>!CFG.skipCats.includes(x.category));
+    // Online price (online_price) ang ginagamit dito; kung wala, kapareho ng presyo sa store.
+    products=(p.data||[]).filter(x=>!CFG.skipCats.includes(x.category)).map(x=>({...x,price:Number(x.online_price!=null?x.online_price:x.price)}));
   }catch(e){document.getElementById('menu').innerHTML='<div style="text-align:center;padding:40px;color:#a93226;font-weight:800">Hindi ma-load ang menu. I-refresh ang pahina.</div>';return;}
   try{const t=localStorage.getItem('oniisan_track');if(t){trackCode=t;}}catch(e){}
   renderNav();renderMenu();updateBar();
