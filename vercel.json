@@ -8,6 +8,8 @@
     { "src": "/order", "dest": "/order.html" },
     { "src": "/site", "dest": "/site.html" },
     { "src": "/loyalty", "dest": "/loyalty.html" },
+    { "src": "/", "has": [{ "type": "host", "value": "oniisan.com.ph" }], "dest": "/site.html" },
+    { "src": "/", "has": [{ "type": "host", "value": "www.oniisan.com.ph" }], "dest": "/site.html" },
     { "src": "/", "dest": "/index.html" }
   ],
   "headers": [

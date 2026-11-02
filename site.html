@@ -49,7 +49,7 @@ a{color:inherit}
 @media(max-width:560px){.bar nav a.link{display:none}}
 
 /* hero: the noren (shop curtain) */
-.hero{background:var(--ink);color:#fff;padding:34px 0 56px;overflow:hidden}
+.hero{background:var(--ink);color:#fff;padding:34px 0 44px;overflow:hidden}
 .noren{max-width:760px;margin:0 auto 38px;padding:0 20px}
 .rod{height:12px;border-radius:6px;background:linear-gradient(#6b4a2e,#4b321e);position:relative;z-index:2}
 .panels{display:flex;gap:10px;margin-top:-2px;padding:0 6px}
@@ -69,6 +69,34 @@ a{color:inherit}
 .intro p.lead{font-size:17px;opacity:.88;max-width:560px;margin:0 auto 24px}
 .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
 .promo{margin-top:20px;color:var(--batter);font-weight:700;font-size:15px}
+
+/* sliding offers */
+.deals{position:relative;margin-top:44px}
+.track{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:6px calc((100% - min(86%,780px))/2) 6px;scroll-behavior:smooth}
+.track::-webkit-scrollbar{display:none}
+.slide{flex:0 0 min(86%,780px);scroll-snap-align:center;display:flex;align-items:center;gap:26px;min-height:clamp(190px,30vw,290px);padding:26px clamp(20px,4vw,48px);border-radius:10px;text-decoration:none;color:#fff;position:relative;overflow:hidden;background-size:cover;background-position:center}
+.slide .big{font-family:'Shippori Mincho B1','Noto Serif JP',serif;font-weight:800;line-height:1;font-size:clamp(54px,10vw,108px);white-space:nowrap}
+.slide h3{font-family:'Shippori Mincho B1',serif;font-weight:800;font-size:clamp(20px,3.2vw,30px);line-height:1.25;margin-bottom:6px}
+.slide p{font-size:15px;opacity:.92;max-width:34ch}
+.slide .go{display:inline-block;margin-top:14px;font-weight:700;font-size:14px;border-bottom:2px solid currentColor;padding-bottom:1px}
+.slide>div:last-child{flex:1;min-width:0}
+.s-gold .big,.s-rice .big{font-size:clamp(44px,7.4vw,84px)}
+.s-red{background:var(--noren)}
+.s-gold{background:var(--batter);color:var(--ink)}
+.s-rice{background:var(--rice);color:var(--noren)}
+.s-rice p{color:var(--text)}
+.s-deep{background:var(--noren-deep)}
+.s-deep .big{color:var(--batter)}
+.slide.photo::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(27,19,17,.78),rgba(27,19,17,.15))}
+.slide.photo>*{position:relative}
+.arrow{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:50%;border:2px solid #fff;background:var(--noren);color:#fff;font-size:22px;line-height:1;cursor:pointer;z-index:3;display:flex;align-items:center;justify-content:center}
+.arrow:hover{background:var(--noren-deep)}
+.arrow.prev{left:max(8px,calc((100% - 1040px)/2 - 6px))}
+.arrow.next{right:max(8px,calc((100% - 1040px)/2 - 6px))}
+.dots{display:flex;justify-content:center;gap:8px;margin-top:16px}
+.dots button{width:10px;height:10px;border-radius:50%;border:0;background:rgba(255,255,255,.35);cursor:pointer;padding:0}
+.dots button[aria-current="true"]{background:var(--batter);width:26px;border-radius:5px}
+@media(max-width:600px){.slide{flex-direction:column;align-items:flex-start;gap:10px}.arrow{display:none}.track{padding-inline:7%}.slide{flex-basis:86%}}
 
 /* facts strip */
 .facts{background:#fff;border-bottom:1px solid var(--line)}
@@ -155,7 +183,17 @@ footer a:hover{opacity:1}
         <a class="btn" href="/order">Order online</a>
         <a class="btn ghost" href="#menu">See the menu</a>
       </div>
-      <p class="promo">30% off your first online order. It is applied automatically at checkout.</p>
+    </div>
+    <div class="deals" role="region" aria-roledescription="carousel" aria-label="Offers">
+      <div class="track" id="track">
+        <a class="slide s-red" href="/order"><div class="big">30%</div><div><h3>Off your first online order</h3><p>Applied automatically at checkout.</p><span class="go">Order online</span></div></a>
+        <a class="slide s-gold" href="#menu"><div class="big">揚げたて</div><div><h3>Fried when you order</h3><p>Tempura, ramen, donburi and bento, cooked fresh.</p><span class="go">See the menu</span></div></a>
+        <a class="slide s-rice" href="#how"><div class="big">配達</div><div><h3>Delivery or pickup</h3><p>Pay by GCash or Maya. Delivery within 8 km of SM City Bicutan.</p><span class="go">How to order</span></div></a>
+        <a class="slide s-deep" href="/loyalty"><div class="big">2.5%</div><div><h3>Back on every purchase</h3><p>Join the loyalty program and earn a rebate each time you eat with us.</p><span class="go">Join the loyalty program</span></div></a>
+      </div>
+      <button class="arrow prev" type="button" aria-label="Previous offer">‹</button>
+      <button class="arrow next" type="button" aria-label="Next offer">›</button>
+      <div class="dots" id="dots"></div>
     </div>
   </div>
 
@@ -229,6 +267,23 @@ function renderList(){
   const el=document.getElementById('list');el.className='';
   el.innerHTML='<div class="list">'+rows.map(p=>`<div class="row"><div class="top"><span class="nm">${esc(p.name)}</span><span class="dots" aria-hidden="true"></span><span class="pr">${peso(p.price)}</span></div>${p.description?`<div class="ds">${esc(p.description)}</div>`:''}</div>`).join('')+'</div>';
 }
+// Offers carousel: swipe or arrows, auto-advances unless the visitor prefers reduced motion or is interacting
+(function(){
+  const track=document.getElementById('track'),dots=document.getElementById('dots');
+  const slides=[...track.children];let cur=0,timer=null,hold=false;
+  slides.forEach((_,i)=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-label','Show offer '+(i+1));b.onclick=()=>go(i);dots.appendChild(b);});
+  function mark(){[...dots.children].forEach((d,i)=>d.setAttribute('aria-current',i===cur));}
+  function go(i){cur=(i+slides.length)%slides.length;const s=slides[cur];track.scrollTo({left:s.offsetLeft-(track.clientWidth-s.clientWidth)/2,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});mark();}
+  document.querySelector('.arrow.prev').onclick=()=>go(cur-1);
+  document.querySelector('.arrow.next').onclick=()=>go(cur+1);
+  let t;track.addEventListener('scroll',()=>{clearTimeout(t);t=setTimeout(()=>{let best=0,bd=1e9;const c=track.scrollLeft+track.clientWidth/2;slides.forEach((s,i)=>{const d=Math.abs(s.offsetLeft+s.clientWidth/2-c);if(d<bd){bd=d;best=i;}});cur=best;mark();},90);},{passive:true});
+  function start(){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;stop();timer=setInterval(()=>{if(!hold&&!document.hidden)go(cur+1);},5000);}
+  function stop(){clearInterval(timer);}
+  const box=track.parentElement;
+  ['mouseenter','focusin','touchstart'].forEach(e=>box.addEventListener(e,()=>hold=true,{passive:true}));
+  ['mouseleave','focusout','touchend'].forEach(e=>box.addEventListener(e,()=>hold=false,{passive:true}));
+  mark();start();
+})();
 document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(!b)return;cur=b.dataset.s;renderTabs();renderList();});
 (async()=>{
   const el=document.getElementById('list');
