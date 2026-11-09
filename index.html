@@ -6891,7 +6891,43 @@ async function renderProductMgmt(){
       </div>`).join('')}
       ${!items.length?'<div style="text-align:center;padding:12px;color:#ccc;font-size:12px">No items in this category</div>':''}
     </div>`;
-  }).join('')}`;
+  }).join('')}
+  <div class="card" style="margin-bottom:10px;opacity:.9">
+    <div class="card-title"><div class="red-bar"></div>Disabled Products (<span id="disabledProdCount">…</span>)</div>
+    <div id="disabledProdList"><div style="text-align:center;padding:12px;color:#ccc;font-size:12px">Loading...</div></div>
+  </div>`;
+  renderDisabledProducts();
+}
+
+// Products removed with "Delete" are only hidden (is_active=false). List them here so they can be restored.
+let DISABLED_PRODUCTS=[];
+async function renderDisabledProducts(){
+  const box=document.getElementById('disabledProdList');if(!box)return;
+  const{data,error}=await sb.from('products').select('*').eq('is_active',false).order('category').order('name');
+  if(!document.getElementById('disabledProdList'))return;
+  if(error){box.innerHTML='<div style="text-align:center;padding:12px;color:#ccc;font-size:12px">Could not load disabled products.</div>';return;}
+  // Skip old copies of a product that is already active again (same name + category)
+  const activeKeys=new Set(MENU.map(p=>(p.cat+'|'+p.name).toLowerCase()));
+  DISABLED_PRODUCTS=(data||[]).filter(p=>!activeKeys.has((p.category+'|'+p.name).toLowerCase()));
+  document.getElementById('disabledProdCount').textContent=DISABLED_PRODUCTS.length;
+  const catLabel=c=>(CATS.find(x=>x.id===c)||{}).label||c;
+  box.innerHTML=DISABLED_PRODUCTS.length?DISABLED_PRODUCTS.map(p=>`<div class="prod-row">
+      <div class="prod-info"><div class="prod-name" style="color:var(--muted)">${p.name}</div><div class="prod-meta">${catLabel(p.category)}</div></div>
+      <div class="prod-price" style="color:var(--muted)">${fmt(Number(p.price))}</div>
+      <div class="prod-actions">
+        <button class="act-btn edit" style="background:#e8f8ef;color:#1e8449" onclick="restoreProduct('${p.id}')">Restore</button>
+      </div>
+    </div>`).join(''):'<div style="text-align:center;padding:12px;color:#ccc;font-size:12px">No disabled products</div>';
+}
+
+async function restoreProduct(id){
+  const p=DISABLED_PRODUCTS.find(x=>String(x.id)===String(id));
+  if(!confirm(`Restore "${p?p.name:'this product'}"? It will show again on the cashier menu.`))return;
+  setLoading(true);
+  const{error}=await sb.from('products').update({is_active:true}).eq('id',id);
+  setLoading(false);
+  if(error){showToast('Error restoring product.');console.error(error);return;}
+  showToast('Product restored!');await loadProducts();renderProductMgmt();
 }
 
 function openProdModal(prodId){
@@ -6929,7 +6965,7 @@ async function saveProduct(){
 async function deleteProduct(id,name){
   if(!confirm(`Delete "${name}"?`))return;
   await sb.from('products').update({is_active:false}).eq('id',id);
-  showToast('Product removed.');await loadProducts();renderProductMgmt();
+  showToast('Product disabled. You can restore it under Disabled Products.');await loadProducts();renderProductMgmt();
 }
 
 async function bulkUploadCSV(input){
