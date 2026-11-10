@@ -135,6 +135,17 @@ button{cursor:pointer;font-family:inherit}
 .mcard-name{font-size:11px;font-weight:700;line-height:1.3;margin-bottom:2px}
 .mcard-desc{font-size:9px;color:#aaa;margin-bottom:2px}
 .mcard-price{font-size:13px;font-weight:800;color:var(--red)}
+.mcard.has-img{padding:0;overflow:hidden;text-align:left;display:flex;flex-direction:column}
+.menu-grid:has(.mcard.has-img){grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}
+.mcard-img{width:100%;aspect-ratio:16/11;object-fit:cover;display:block;background:#f3f3f3}
+.mcard-noimg{width:100%;aspect-ratio:16/11;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#fbeee6,#f6f6f6);color:#c9a28a;font-size:22px;font-weight:900}
+.mcard-body{padding:6px 8px 8px}
+.mcard.has-img .mcard-cat{margin-bottom:1px}
+.otype-row{display:flex;gap:4px;margin-bottom:6px}
+.otype{flex:1;white-space:nowrap;border:1.5px solid var(--border);background:#fff;border-radius:7px;padding:5px 2px;font-size:10px;font-weight:800;color:var(--muted);cursor:pointer}
+.otype.active{border-color:var(--red);background:var(--red);color:#fff}
+.ot-badge{display:inline-block;font-size:9.5px;font-weight:800;padding:1px 6px;border-radius:8px;background:#eef3fb;color:#2471a3;margin-left:4px}
+.prod-thumb{width:38px;height:38px;border-radius:7px;object-fit:cover;flex-shrink:0;background:#f3f3f3}
 .order-panel{width:230px;background:#fff;border-left:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0}
 .order-head{padding:12px;border-bottom:1px solid var(--border);flex-shrink:0}
 .order-title{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
@@ -646,11 +657,15 @@ button{cursor:pointer;font-family:inherit}
     <div class="order-panel">
       <div class="order-head">
         <div class="order-title">Current Order</div>
-        <div class="sel-row"><span>Table:</span>
+        <div class="otype-row" id="orderTypeRow">
+          <button type="button" class="otype active" data-ot="dine_in" onclick="setOrderType('dine_in')">🍽 Dine-in</button>
+          <button type="button" class="otype" data-ot="take_out" onclick="setOrderType('take_out')">🥡 Take-out</button>
+          <button type="button" class="otype" data-ot="delivery" onclick="setOrderType('delivery')">🛵 Delivery</button>
+        </div>
+        <div class="sel-row" id="tableRow"><span>Table:</span>
           <select id="tableSelect">
             <option>Table 1</option><option>Table 2</option><option>Table 3</option>
             <option>Table 4</option><option>Table 5</option><option>Table 6</option>
-            <option>Takeout</option><option>Delivery</option>
           </select>
         </div>
         <div class="sel-row"><span>Discount:</span>
@@ -1138,6 +1153,16 @@ button{cursor:pointer;font-family:inherit}
     </div>
     <div class="input-group"><div class="input-label">Price (₱)</div><input class="inp" id="prodModalPrice" type="number" placeholder="0" min="0"/></div>
     <div class="input-group"><div class="input-label">Description (optional)</div><input class="inp" id="prodModalDesc" placeholder="e.g. w/ Miso Soup"/></div>
+    <div class="input-group"><div class="input-label">Photo (optional)</div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <img id="prodModalImgPreview" style="width:72px;height:54px;border-radius:8px;object-fit:cover;background:#f3f3f3;border:1px solid var(--border)" alt=""/>
+        <div style="display:flex;flex-direction:column;gap:4px;flex:1">
+          <label class="btn-green" style="cursor:pointer;text-align:center;font-size:12px">📷 Upload / Take Photo<input type="file" accept="image/*" style="display:none" onchange="prodPhotoPicked(this)"/></label>
+          <button type="button" class="act-btn del" id="prodModalImgRemove" onclick="prodPhotoRemove()" style="display:none">Remove uploaded photo</button>
+          <div id="prodModalImgNote" style="font-size:10.5px;color:var(--muted)"></div>
+        </div>
+      </div>
+    </div>
     <div class="modal-btns">
       <button class="mbtn secondary" onclick="closeProdModal()">Cancel</button>
       <button class="mbtn primary" onclick="saveProduct()">Save</button>
@@ -2041,7 +2066,7 @@ async function loadEmployees(){
 async function loadProducts(){
   const{data,error}=await sb.from('products').select('*').eq('is_active',true).order('category').order('name');
   if(!error&&data&&data.length){
-    MENU=data.map(p=>({id:p.id,cat:p.category,name:p.name,desc:p.description||'',price:Number(p.price)}));
+    MENU=data.map(p=>({id:p.id,cat:p.category,name:p.name,desc:p.description||'',price:Number(p.price),img:p.image_url||null}));
     LS.set('products_cache',MENU);
   } else {
     const c=LS.get('products_cache',[]);if(c.length)MENU=c;
@@ -2811,11 +2836,40 @@ function timeAction(action){
 
   pendingTimeAction=action;
   pendingPhotoEmpId=selectedEmp;
+  startDtrGeo();
   const labels={in:'TIME IN',brk_out:'BREAK OUT',brk_in:'BREAK IN',out:'TIME OUT'};
   openCam(`${labels[action]||action} — ${emp.name}`);
 }
 
+// ── DTR geotag: location is requested when the punch starts (while the selfie is taken)
+// and saved with the punch. If location is off or slow, the punch still saves without it.
+const STORE_LOC={lat:14.4870683,lng:121.0440722}; // Oniisan, SM City Bicutan
+let dtrGeo=null,dtrGeoPromise=null;
+function startDtrGeo(){
+  dtrGeo=null;dtrGeoPromise=null;
+  if(!navigator.geolocation)return;
+  dtrGeoPromise=new Promise(res=>{
+    try{navigator.geolocation.getCurrentPosition(
+      pos=>{dtrGeo={lat:pos.coords.latitude,lng:pos.coords.longitude,acc:pos.coords.accuracy};res(dtrGeo);},
+      ()=>res(null),{enableHighAccuracy:true,timeout:10000,maximumAge:60000});}catch(e){res(null);}
+  });
+}
+function geoDistanceM(a,b){
+  const R=6371000,toR=x=>x*Math.PI/180,dLat=toR(b.lat-a.lat),dLng=toR(b.lng-a.lng);
+  const h=Math.sin(dLat/2)**2+Math.cos(toR(a.lat))*Math.cos(toR(b.lat))*Math.sin(dLng/2)**2;
+  return 2*R*Math.asin(Math.sqrt(h));
+}
+function dtrLocHtml(r){
+  if(r.lat==null||r.lng==null)return '<span style="color:#bbb">—</span>';
+  const d=geoDistanceM(STORE_LOC,{lat:r.lat,lng:r.lng});
+  const far=d>300;
+  const dTxt=d<1000?Math.round(d)+' m':(d/1000).toFixed(1)+' km';
+  return `<a href="https://www.google.com/maps?q=${Number(r.lat)},${Number(r.lng)}" target="_blank" rel="noopener" style="font-size:10.5px;font-weight:700;color:${far?'#c0392b':'#1e8449'}">${far?'⚠️ ':'📍 '}${dTxt} from store</a>`;
+}
+
 async function doTimeAction(action,empId,photoDataUrl){
+  const geo=dtrGeo||(dtrGeoPromise?await Promise.race([dtrGeoPromise,new Promise(r=>setTimeout(()=>r(null),1500))]):null);
+  dtrGeo=null;dtrGeoPromise=null;
   const stat=getEmpStatus(empId);
   const emp=employees.find(e=>e.id===empId);
   const now=tsNow();
@@ -2827,6 +2881,9 @@ async function doTimeAction(action,empId,photoDataUrl){
     action,
     ts:now,
     photo_url:photoDataUrl,
+    lat:geo?geo.lat:null,
+    lng:geo?geo.lng:null,
+    loc_accuracy:geo?geo.acc:null,
     branch:'SM Bicutan',
     total_work:0,
     break_duration:0
@@ -3421,6 +3478,7 @@ async function sbSaveTxn(txn){
     or_num:txn.orNum,
     ts:txn.ts,
     table_name:txn.table,
+    order_type:txn.orderType||null,
     items:txn.items,
     subtotal:txn.subtotal,
     discount:txn.discount,
@@ -6628,6 +6686,7 @@ function showDtrDayDetail(empId,dt){
         <th style="text-align:left;padding:6px 8px;color:var(--muted);font-size:10px;text-transform:uppercase">Time</th>
         <th style="text-align:left;padding:6px 8px;color:var(--muted);font-size:10px;text-transform:uppercase">Action</th>
         <th style="text-align:left;padding:6px 8px;color:var(--muted);font-size:10px;text-transform:uppercase">Photo</th>
+        <th style="text-align:left;padding:6px 8px;color:var(--muted);font-size:10px;text-transform:uppercase">Location</th>
         <th style="text-align:right;padding:6px 8px;color:var(--muted);font-size:10px;text-transform:uppercase">Note</th>
       </tr></thead>
       <tbody>
@@ -6639,6 +6698,7 @@ function showDtrDayDetail(empId,dt){
           <td style="padding:6px 8px">${new Date(r.ts).toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}</td>
           <td style="padding:6px 8px"><span style="font-size:10px;font-weight:800;padding:2px 8px;border-radius:10px;background:rgba(0,0,0,.05);color:${DTR_ACTION_COLORS[r.action]||'#555'}">${DTR_ACTION_LABELS[r.action]||r.action}</span></td>
           <td style="padding:6px 8px">${photoHtml}</td>
+          <td style="padding:6px 8px">${dtrLocHtml(r)}</td>
           <td style="padding:6px 8px;text-align:right;font-size:10.5px;color:var(--muted)">${note}</td>
         </tr>`;}).join('')}
       </tbody>
@@ -6882,6 +6942,7 @@ async function renderProductMgmt(){
     return `<div class="card" style="margin-bottom:10px">
       <div class="card-title"><div class="red-bar"></div>${cat.label} (${items.length})</div>
       ${items.map(p=>`<div class="prod-row">
+        ${productPhoto(p)?`<img class="prod-thumb" src="${escAttr(productPhoto(p))}" alt="" loading="lazy"/>`:'<div class="prod-thumb"></div>'}
         <div class="prod-info"><div class="prod-name">${p.name}</div>${p.desc?`<div class="prod-meta">${p.desc}</div>`:''}</div>
         <div class="prod-price">${fmt(p.price)}</div>
         <div class="prod-actions">
@@ -6939,8 +7000,35 @@ function openProdModal(prodId){
   catSelect.innerHTML=CATS.filter(c=>c.id!=='all').map(c=>`<option value="${c.slug}"${prod?.cat===c.slug?' selected':''}>${c.label}</option>`).join('');
   document.getElementById('prodModalPrice').value=prod?.price||'';
   document.getElementById('prodModalDesc').value=prod?.desc||'';
+  prodModalImg=undefined;prodModalProd=prod;refreshProdPhotoPreview();
   document.getElementById('prodModal').classList.add('open');
 }
+// undefined = photo not changed in this modal; null = remove uploaded photo; string = new photo
+let prodModalImg=undefined,prodModalProd=null;
+function refreshProdPhotoPreview(){
+  const cur=prodModalImg!==undefined?prodModalImg:(prodModalProd?.img||null);
+  const auto=productPhoto({...(prodModalProd||{name:document.getElementById('prodModalName').value,cat:document.getElementById('prodModalCat').value}),img:null});
+  const shown=cur||auto;
+  const pv=document.getElementById('prodModalImgPreview');
+  if(shown){pv.src=shown;pv.style.visibility='visible';}else{pv.removeAttribute('src');pv.style.visibility='hidden';}
+  document.getElementById('prodModalImgRemove').style.display=cur?'':'none';
+  document.getElementById('prodModalImgNote').textContent=cur?'Uploaded photo':(auto?'Auto photo from our menu (upload to replace)':'No photo yet');
+}
+function prodPhotoPicked(input){
+  const f=input.files&&input.files[0];input.value='';
+  if(!f)return;
+  if(!/^image\//.test(f.type)){showToast('Please choose a photo.');return;}
+  const r=new FileReader();
+  r.onload=()=>{const im=new Image();im.onload=()=>{
+    // Small square-ish thumbnail (max 360px wide, ~4:3) so the menu stays fast on the tablet
+    const W=360,H=270,c=document.createElement('canvas');c.width=W;c.height=H;
+    const s=Math.max(W/im.width,H/im.height),w=im.width*s,h=im.height*s;
+    c.getContext('2d').drawImage(im,(W-w)/2,(H-h)/2,w,h);
+    prodModalImg=c.toDataURL('image/jpeg',0.72);refreshProdPhotoPreview();
+  };im.onerror=()=>showToast('Could not read that photo.');im.src=r.result;};
+  r.readAsDataURL(f);
+}
+function prodPhotoRemove(){prodModalImg=null;refreshProdPhotoPreview();}
 function closeProdModal(){document.getElementById('prodModal').classList.remove('open');}
 
 async function saveProduct(){
@@ -6953,6 +7041,7 @@ async function saveProduct(){
   if(!price){showToast('Price is required.');return;}
   setLoading(true);
   const record={name,category,price,description,is_active:true,branch:'SM Bicutan'};
+  if(prodModalImg!==undefined)record.image_url=prodModalImg;
   let error;
   if(id){({error}=await sb.from('products').update(record).eq('id',id));}
   else{({error}=await sb.from('products').insert([record]));}
@@ -7540,17 +7629,56 @@ async function deleteCategory(id,name){
 }
 
 // ══════ POS MENU ══════
+// ══════ PRODUCT PHOTOS ══════
+// A product's photo = its uploaded photo (products.image_url), else our own dish photo matched
+// by name (same rules as the website), else a placeholder with the item's initials.
+const PROD_PH=[[/feast\s*1/i,'feast1'],[/feast\s*2|for 2/i,'feast2'],[/feast\s*3/i,'feast3'],[/chukadon/i,'chukadon'],[/miso soup/i,'miso'],[/iced tea|iced green/i,'icedtea'],[/kakiage/i,'kakiage'],[/chahan|fried rice/i,'chahan'],[/gyoza/i,'gyoza'],[/okonomi/i,'okonomiyaki'],[/kani salad|coslaw|haposai/i,'kani'],[/spam|musubi/i,'spam'],[/onigiri/i,'onigiri'],[/takoyaki/i,'takoyaki'],[/californ?ia|maki/i,'maki'],[/crab|kani tempura/i,'crabstick'],[/ebi|tendon|shrimp/i,'ebi-set'],[/yakisoba/i,'karaage-yakisoba'],[/chicken tonkatsu|tongkatsu/i,'chicken-tonkatsu'],[/tonkatsu|katsu/i,'pork-tonkatsu'],[/leg|\bLQ\b|kaaage/i,'leg-set'],[/karaage/i,'karaage-set'],[/ala cart tempura/i,'ebi']];
+const PHOTO_SKIP_CATS=['packaging','take_out','add_ons'];
+function productPhoto(p){
+  if(!p)return null;
+  if(p.img)return p.img;
+  if(PHOTO_SKIP_CATS.includes(p.cat))return null;
+  const n=String(p.name||'');
+  if(/ramen|udon|curry/i.test(n))return null;
+  if(/^ebi tempura$/i.test(n.trim()))return '/img/dish/ebi.jpg';
+  for(const[r,f]of PROD_PH)if(r.test(n))return '/img/dish/'+f+'.jpg';
+  return null;
+}
+const escAttr=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function menuTileHtml(item){
+  const catLabel=CATS.find(c=>c.id===item.cat)?.label||item.cat;
+  const img=productPhoto(item);
+  const initials=String(item.name||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
+  const pic=img?`<img class="mcard-img" src="${escAttr(img)}" alt="" loading="lazy" onerror="this.outerHTML='<div class=&quot;mcard-noimg&quot;>${escAttr(initials)}</div>'">`:`<div class="mcard-noimg">${escAttr(initials)}</div>`;
+  return `<div class="mcard has-img" onclick="addItem('${item.id}')">${pic}<div class="mcard-body"><div class="mcard-cat">${catLabel}</div><div class="mcard-name">${item.name}</div>${item.desc?`<div class="mcard-desc">${item.desc}</div>`:''}<div class="mcard-price">${fmt(item.price)}</div></div></div>`;
+}
+
+// ══════ ORDER TYPE (Dine-in / Take-out / Delivery) ══════
+let orderType='dine_in';
+const ORDER_TYPE_LABEL={dine_in:'Dine-in',take_out:'Take-out',delivery:'Delivery'};
+function setOrderType(t){
+  if(!ORDER_TYPE_LABEL[t])t='dine_in';
+  orderType=t;
+  document.querySelectorAll('#orderTypeRow .otype').forEach(b=>b.classList.toggle('active',b.dataset.ot===t));
+  const tr=document.getElementById('tableRow');if(tr)tr.style.display=t==='dine_in'?'':'none';
+}
+// What gets saved as table_name, so receipts, kitchen tickets and reports show the order type
+function orderTableLabel(){
+  if(orderType==='dine_in')return 'Dine-in · '+(document.getElementById('tableSelect')?.value||'Table');
+  return ORDER_TYPE_LABEL[orderType];
+}
+
 function renderMenu(){
   document.getElementById('catSidebar').innerHTML=CATS.map(c=>`<div class="cat-item${currentCat===c.id?' active':''}" data-cat="${c.id}" onclick="filterCat('${c.id}')">${c.label}</div>`).join('');
   const items=currentCat==='all'?MENU:MENU.filter(i=>i.cat===currentCat);
-  document.getElementById('menuGrid').innerHTML=items.length?items.map(item=>`<div class="mcard" onclick="addItem('${item.id}')"><div class="mcard-cat">${CATS.find(c=>c.id===item.cat)?.label||item.cat}</div><div class="mcard-name">${item.name}</div>${item.desc?`<div class="mcard-desc">${item.desc}</div>`:''}<div class="mcard-price">${fmt(item.price)}</div></div>`).join('')
+  document.getElementById('menuGrid').innerHTML=items.length?items.map(menuTileHtml).join('')
   :'<div style="text-align:center;padding:40px;color:#ccc;grid-column:span 3">No items in this category</div>';
 }
 function filterCat(c){
   currentCat=c;
   document.querySelectorAll('.cat-item').forEach(el=>{el.classList.toggle('active',el.dataset.cat===c);});
   const items=c==='all'?MENU:MENU.filter(i=>i.cat===c);
-  document.getElementById('menuGrid').innerHTML=items.length?items.map(item=>`<div class="mcard" onclick="addItem('${item.id}')"><div class="mcard-cat">${CATS.find(x=>x.id===item.cat)?.label||item.cat}</div><div class="mcard-name">${item.name}</div>${item.desc?`<div class="mcard-desc">${item.desc}</div>`:''}<div class="mcard-price">${fmt(item.price)}</div></div>`).join('')
+  document.getElementById('menuGrid').innerHTML=items.length?items.map(menuTileHtml).join('')
   :'<div style="text-align:center;padding:40px;color:#ccc;grid-column:span 3">No items in this category</div>';
 }
 
@@ -8259,17 +8387,18 @@ async function confirmCharge(){
   const afterDisc=sub-discAmt;
   const rebateApplied=loyaltyRebateToUse>0?Math.min(loyaltyRebateToUse,afterDisc):0;
   const total=Math.max(0,afterDisc-rebateApplied);
-  const table=document.getElementById('tableSelect').value;
+  const table=orderTableLabel();
+  const txnOrderType=orderType;
   const orNum=document.getElementById('receiptModal').dataset.orNum;
   const cardLast4=currentPayMethod==='card'?document.getElementById('cardLast4').value:'';
   const cardType=currentPayMethod==='card'?document.getElementById('cardType').value:'';
   const discountName=document.getElementById('discountName').value.trim();
   const discountIdNum=document.getElementById('discountIdNum').value.trim();
-  const txn={orNum,ts:tsNow(),table,items:[...items],subtotal:sub,discount:disc,discountAmount:discAmt,total,paymentMethod:currentPayMethod,cashTendered:currentPayMethod==='cash'?cashTendered:total,change:currentPayMethod==='cash'?Math.max(0,cashTendered-total):0,cardLast4,cardType,discountName,discountIdNum,discountIdPhoto:(discountIdPhotoData&&discountIdPhotoData!=='NO_CAMERA')?discountIdPhotoData:null,cashlessProofPhoto:(cashlessProofPhotoData&&cashlessProofPhotoData!=='NO_CAMERA')?cashlessProofPhotoData:null,discountApprovedBy:(disc!=='none'?approvedByName:null)};
+  const txn={orNum,ts:tsNow(),table,orderType:txnOrderType,items:[...items],subtotal:sub,discount:disc,discountAmount:discAmt,total,paymentMethod:currentPayMethod,cashTendered:currentPayMethod==='cash'?cashTendered:total,change:currentPayMethod==='cash'?Math.max(0,cashTendered-total):0,cardLast4,cardType,discountName,discountIdNum,discountIdPhoto:(discountIdPhotoData&&discountIdPhotoData!=='NO_CAMERA')?discountIdPhotoData:null,cashlessProofPhoto:(cashlessProofPhotoData&&cashlessProofPhotoData!=='NO_CAMERA')?cashlessProofPhotoData:null,discountApprovedBy:(disc!=='none'?approvedByName:null)};
   kitchenTickets.unshift({id:kitchenTickets.length+1,table,items:[...items],time:timeStr(txn.ts),status:'new'});
   LS.set('kitchen_tickets',kitchenTickets);
   const loyaltyPhone=document.getElementById('loyaltyPhoneInput')?document.getElementById('loyaltyPhoneInput').value.trim():'';
-  order={};approvedDiscountThisTxn=false;approvedByName=null;const dsEl=document.getElementById('discountSelect');if(dsEl)dsEl.value='none';renderOrderPanel();closeReceipt();
+  order={};approvedDiscountThisTxn=false;approvedByName=null;const dsEl=document.getElementById('discountSelect');if(dsEl)dsEl.value='none';setOrderType('dine_in');renderOrderPanel();closeReceipt();
   heldOR=null; // this OR number is now used
   await sbSaveTxn(txn);
   if(window._onlineOrder){try{await onlineOrderCharged(txn);}catch(e){console.warn(e);}}
@@ -8323,7 +8452,7 @@ function showPrintReceipt(txn){
     ${line('Date:',new Date(txn.ts).toLocaleDateString('en-PH'))}
     ${line('Time:',new Date(txn.ts).toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit'}))}
     ${line('OR #:',txn.orNum,true)}
-    ${line('Table:',txn.table||'—')}
+    ${line('Order:',txn.table||'—')}
     ${line('Cashier:',currentLoginEmp?.name||'—')}
   </div>
   ${divider()}
@@ -8814,6 +8943,7 @@ async function ooAccept(id,reload){
   if(missing.length){showToast('Wala sa POS menu: '+missing.join(', '),6000);}
   if(Number(o.delivery_fee)>0)order['online-fee']={id:'online-fee',name:'Delivery Fee',cat:'delivery',category:'delivery',price:Number(o.delivery_fee),qty:1};
   window._onlineOrder=o;
+  setOrderType(o.order_type==='delivery'?'delivery':'take_out');
   const _ds=document.getElementById('discountSelect');
   if(Number(o.promo_discount)>0){if(_ds)_ds.value='online';approvedDiscountThisTxn=true;approvedByName='ONLINE FIRST30';}
   else{if(_ds)_ds.value='none';approvedDiscountThisTxn=false;approvedByName=null;}
