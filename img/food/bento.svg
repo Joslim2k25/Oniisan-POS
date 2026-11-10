@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fdf1e7"/><stop offset="1" stop-color="#f6e2d2"/></linearGradient></defs><rect width="320" height="220" fill="url(#bg)"/><ellipse cx="160" cy="186" rx="118" ry="14" fill="#000" opacity=".07"/>
+<rect x="46" y="44" width="228" height="140" rx="14" fill="#1f1f1f"/>
+<rect x="52" y="50" width="216" height="128" rx="10" fill="#b0281c"/>
+<rect x="60" y="58" width="96" height="112" rx="6" fill="#fbfaf5"/>
+<rect x="164" y="58" width="96" height="52" rx="6" fill="#3a2a20"/>
+<rect x="164" y="118" width="44" height="52" rx="6" fill="#3a2a20"/>
+<rect x="216" y="118" width="44" height="52" rx="6" fill="#3a2a20"/>
+<circle cx="108" cy="112" r="10" fill="#c0392b"/>
+<g fill="#111" opacity=".2"><circle cx="80" cy="76" r="1.5"/><circle cx="130" cy="150" r="1.5"/><circle cx="92" cy="140" r="1.5"/></g>
+<path d="M172 98 q14 -30 40 -22 q24 -6 40 18 q-20 10 -40 8 q-24 4 -40 -4z" fill="#e8a23a"/>
+<path d="M240 82 l12 -8 l-2 12z" fill="#e2603a"/>
+<ellipse cx="186" cy="146" rx="16" ry="14" fill="#c7843a"/><ellipse cx="183" cy="142" rx="6" ry="4" fill="#e0a35a"/>
+<g fill="#7dbb4a"><circle cx="230" cy="138" r="7"/><circle cx="244" cy="150" r="7"/><circle cx="230" cy="156" r="6"/></g>
+<rect x="234" y="124" width="22" height="10" rx="3" fill="#f2d16b"/>
+</svg>

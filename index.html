@@ -7634,14 +7634,18 @@ async function deleteCategory(id,name){
 // by name (same rules as the website), else a placeholder with the item's initials.
 const PROD_PH=[[/feast\s*1/i,'feast1'],[/feast\s*2|for 2/i,'feast2'],[/feast\s*3/i,'feast3'],[/chukadon/i,'chukadon'],[/miso soup/i,'miso'],[/iced tea|iced green/i,'icedtea'],[/kakiage/i,'kakiage'],[/chahan|fried rice/i,'chahan'],[/gyoza/i,'gyoza'],[/okonomi/i,'okonomiyaki'],[/kani salad|coslaw|haposai/i,'kani'],[/spam|musubi/i,'spam'],[/onigiri/i,'onigiri'],[/takoyaki/i,'takoyaki'],[/californ?ia|maki/i,'maki'],[/crab|kani tempura/i,'crabstick'],[/ebi|tendon|shrimp/i,'ebi-set'],[/yakisoba/i,'karaage-yakisoba'],[/chicken tonkatsu|tongkatsu/i,'chicken-tonkatsu'],[/tonkatsu|katsu/i,'pork-tonkatsu'],[/leg|\bLQ\b|kaaage/i,'leg-set'],[/karaage/i,'karaage-set'],[/ala cart tempura/i,'ebi']];
 const PHOTO_SKIP_CATS=['packaging','take_out','add_ons'];
+const FOOD_ILLU=[[/coke zero/i,'soda-black'],[/1\.5|liter|litre/i,'soda-bottle'],[/coke|cola/i,'soda-red'],[/sprite|7.?up/i,'soda-green'],[/royal|orange/i,'soda-orange'],[/water/i,'water'],[/katsu curry/i,'katsu-curry'],[/curry/i,'curry'],[/spicy|tantanmen|dragon/i,'ramen-spicy'],[/\budon\b/i,'udon'],[/ramen|miswa/i,'ramen'],[/bento/i,'bento'],[/salmon/i,'salmon-don'],[/oyako/i,'oyakodon'],[/gyudon|beef/i,'gyudon'],[/teriyaki/i,'teriyaki'],[/rice/i,'rice'],[/\bdon\b/i,'teriyaki']];
 function productPhoto(p){
   if(!p)return null;
   if(p.img)return p.img;
   if(PHOTO_SKIP_CATS.includes(p.cat))return null;
   const n=String(p.name||'');
-  if(/ramen|udon|curry/i.test(n))return null;
-  if(/^ebi tempura$/i.test(n.trim()))return '/img/dish/ebi.jpg';
-  for(const[r,f]of PROD_PH)if(r.test(n))return '/img/dish/'+f+'.jpg';
+  if(!/ramen|\budon\b|curry/i.test(n)){
+    if(/^ebi tempura$/i.test(n.trim()))return '/img/dish/ebi.jpg';
+    for(const[r,f]of PROD_PH)if(r.test(n))return '/img/dish/'+f+'.jpg';
+  }
+  // No real photo: a generic drawing of that kind of food (not the exact dish)
+  for(const[r,f]of FOOD_ILLU)if(r.test(n))return '/img/food/'+f+'.svg';
   return null;
 }
 const escAttr=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
