@@ -470,7 +470,7 @@ let cats=[],items=[],cur=null;
 
 // photo for a product name (photos come from our own menu boards)
 const PH=[[/feast\s*1/i,'feast1'],[/feast\s*2|for 2/i,'feast2'],[/feast\s*3/i,'feast3'],[/chukadon/i,'chukadon'],[/miso soup/i,'miso'],[/iced tea|iced green/i,'icedtea'],[/kakiage/i,'kakiage'],[/chahan|fried rice/i,'chahan'],[/gyoza/i,'gyoza'],[/okonomi/i,'okonomiyaki'],[/kani salad|coslaw|haposai/i,'kani'],[/spam|musubi/i,'spam'],[/onigiri/i,'onigiri'],[/takoyaki/i,'takoyaki'],[/californ?ia|maki/i,'maki'],[/crab|kani tempura/i,'crabstick'],[/ebi|tendon|shrimp/i,'ebi-set'],[/yakisoba/i,'karaage-yakisoba'],[/chicken tonkatsu|tongkatsu/i,'chicken-tonkatsu'],[/tonkatsu|katsu/i,'pork-tonkatsu'],[/leg|\bLQ\b|kaaage/i,'leg-set'],[/karaage/i,'karaage-set'],[/ala cart tempura/i,'ebi']];
-const photo=n=>{if(/ramen|udon|curry/i.test(n))return null;if(/^ebi tempura$/i.test(n.trim()))return '/img/dish/ebi.jpg';for(const[r,f]of PH)if(r.test(n))return '/img/dish/'+f+'.jpg';return null;};
+const photo=n=>{if(/ramen|\budon\b|curry/i.test(n))return null;if(/^ebi tempura$/i.test(n.trim()))return '/img/dish/ebi.jpg';for(const[r,f]of PH)if(r.test(n))return '/img/dish/'+f+'.jpg';return null;};
 const JP={ramen:'麺',donburi:'丼',bento:'弁',svm:'定',drinks:'茶'};
 const find=re=>items.find(p=>re.test(p.name));
 
