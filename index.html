@@ -1472,9 +1472,69 @@ const LS={
 
 // ══════ OFFLINE QUEUE ══════
 const QUEUE_KEY='oniisan_offline_q';
-function addToQueue(type,data){const q=LS.get(QUEUE_KEY,[]);q.push({type,data,ts:new Date().toISOString()});LS.set(QUEUE_KEY,q);updateSyncBadge();}
+// NO LOST SALES: the queue used to live only in localStorage, and LS.set swallows errors. On a tablet whose
+// browser cannot keep localStorage (private/incognito mode, full storage) a queued sale was silently dropped.
+// Now every queue write is read back to confirm it was kept, a second copy goes to IndexedDB, and an
+// in-memory copy is kept as a last resort. If localStorage could not keep it, the cashier is told loudly.
+let __memQueue=null;   // used only when localStorage refuses to keep the queue
+let __idbP=null;
+function idbOpen(){
+  if(__idbP)return __idbP;
+  __idbP=new Promise((res,rej)=>{
+    try{const r=indexedDB.open('oniisan_offline_db',1);
+      r.onupgradeneeded=()=>{try{r.result.createObjectStore('kv');}catch(e){}};
+      r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);
+    }catch(e){rej(e);}
+  });
+  __idbP.catch(()=>{__idbP=null;});
+  return __idbP;
+}
+async function idbPut(k,v){
+  try{const db=await idbOpen();
+    await new Promise((res,rej)=>{const tx=db.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);tx.oncomplete=res;tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error);});
+    return true;
+  }catch(e){return false;}
+}
+async function idbGet(k){
+  try{const db=await idbOpen();
+    return await new Promise((res,rej)=>{const tx=db.transaction('kv','readonly');const rq=tx.objectStore('kv').get(k);rq.onsuccess=()=>res(rq.result);rq.onerror=()=>rej(rq.error);});
+  }catch(e){return undefined;}
+}
+function getQueue(){
+  // __memQueue is only set when localStorage failed to keep the LATEST queue, so it wins over the stale copy
+  if(__memQueue)return __memQueue.slice();
+  const q=LS.get(QUEUE_KEY,null);
+  return Array.isArray(q)?q:[];
+}
+// returns true when localStorage really kept it
+function setQueue(q){
+  LS.set(QUEUE_KEY,q);
+  if(!q.length){try{localStorage.removeItem(QUEUE_KEY);}catch(e){}}   // an empty queue must not leave a stale copy behind
+  const back=LS.get(QUEUE_KEY,null);
+  const kept=q.length?(Array.isArray(back)&&back.length===q.length):!(Array.isArray(back)&&back.length);
+  __memQueue=kept?null:q.slice();
+  idbPut(QUEUE_KEY,q);
+  return kept;
+}
+function addToQueue(type,data){
+  const q=getQueue();q.push({type,data,ts:new Date().toISOString()});
+  const kept=setQueue(q);
+  updateSyncBadge();
+  if(!kept){
+    showStorageWarning();
+    try{alert('⚠️ HINDI MA-SAVE NANG MAAYOS SA TABLET NA ITO.\n\nNaka-hold muna sa memory ang record na ito. HUWAG I-REFRESH O ISARA ang POS hanggang mawala ang pulang bar sa itaas.\nPara sigurado, isulat din sa papel: oras, order, halaga at bayad.');}catch(e){}
+  }
+}
+// A tablet whose browser cannot keep data must be visible to everyone, not discovered after a lost sale.
+function showStorageWarning(){
+  if(document.getElementById('storageWarnBar')||!document.body)return;
+  const bar=document.createElement('div');bar.id='storageWarnBar';
+  bar.style.cssText='position:fixed;bottom:0;left:0;right:0;z-index:100000;background:#111;color:#ffd54f;font-weight:800;font-size:12.5px;padding:8px 12px;text-align:center';
+  bar.textContent='⚠️ Hindi kayang mag-save offline ng tablet na ito (private/incognito mode o puno ang storage). Kapag nawala ang koneksyon, MAWAWALA ang benta. Buksan ang POS sa normal na Chrome.';
+  document.body.appendChild(bar);
+}
 function updateSyncBadge(){
-  const q=LS.get(QUEUE_KEY,[]);
+  const q=getQueue();
   const b=document.getElementById('syncBadge');if(b)b.textContent=q.length+' pending';
   // A sale that is NOT in the database must never be silent: show a red bar on every screen until it is synced.
   let bar=document.getElementById('pendingSyncBar');
@@ -1492,7 +1552,7 @@ function updateSyncBadge(){
 let _syncing=false;
 async function syncQueue(silent){
   if(_syncing)return;
-  const q=LS.get(QUEUE_KEY,[]);
+  const q=getQueue();
   if(!q.length){if(silent!==true)showToast('All data synced!');return;}
   _syncing=true;
   if(silent!==true)setLoading(true);
@@ -1500,16 +1560,16 @@ async function syncQueue(silent){
   for(const item of q){
     try{
       if(item.type==='txn'){const{error}=await sb.from('transactions').insert([item.data]);if(error&&error.code!=='23505')failed.push(item);}
-      else if(item.type==='dtr'){const{error}=await sb.from('time_records').insert([item.data]);if(error)failed.push(item);}
+      else if(item.type==='dtr'){const{error}=await sb.from('time_records').insert([item.data]);if(error&&error.code!=='23505')failed.push(item);}
       else if(item.type==='expense'){const{error}=await sb.from('expenses').insert([item.data]);if(error)failed.push(item);}
       else if(item.type==='sm_rental'){const{error}=await sb.from('sm_rental').upsert([item.data],{onConflict:'date_key,branch'});if(error)failed.push(item);}
       else if(item.type==='cash_declaration'){const{error}=await sb.from('cash_declarations').upsert([item.data],{onConflict:'date_key,branch'});if(error)failed.push(item);}
     }catch(e){failed.push(item);}
   }
   // keep anything that was queued while we were syncing
-  const nowQ=LS.get(QUEUE_KEY,[]);
+  const nowQ=getQueue();
   const added=nowQ.slice(q.length);
-  LS.set(QUEUE_KEY,failed.concat(added));
+  setQueue(failed.concat(added));
   _syncing=false;
   if(silent!==true)setLoading(false);
   updateSyncBadge();
@@ -1520,8 +1580,21 @@ async function syncQueue(silent){
 
 // Online/offline events
 // retry every 30 seconds in the background, and once on start-up
-setInterval(()=>{try{if(LS.get(QUEUE_KEY,[]).length&&navigator.onLine!==false)syncQueue(true);}catch(e){}},30000);
+setInterval(()=>{try{if(getQueue().length&&navigator.onLine!==false)syncQueue(true);}catch(e){}},30000);
 setTimeout(()=>{try{updateSyncBadge();syncQueue(true);}catch(e){}},4000);
+// On start-up: if localStorage lost the queue (cleared, or cannot keep data) but the IndexedDB copy still
+// has records, bring them back so they are synced instead of forgotten.
+setTimeout(async()=>{
+  try{
+    if(!orStorageWorks())showStorageWarning();
+    const saved=await idbGet(QUEUE_KEY);
+    if(Array.isArray(saved)&&saved.length&&!getQueue().length){
+      setQueue(saved);updateSyncBadge();
+      showToast('⚠️ '+saved.length+' record na hindi pa nasi-sync ang naibalik — sinusubukang i-save ngayon.',5000);
+      syncQueue(true);
+    }
+  }catch(e){}
+},1500);
 window.addEventListener('online',()=>{
   document.getElementById('offlineBanner').classList.remove('show');
   showToast('Back online! Syncing...');
@@ -1533,6 +1606,46 @@ window.addEventListener('offline',()=>{
 });
 if(!navigator.onLine) document.getElementById('offlineBanner').classList.add('show');
 updateSyncBadge();
+
+// ══════ DATABASE HEALTH ══════
+// On Nov 11 the Wi-Fi was fine but the database itself was down for 3½ hours, and nothing on screen said so.
+// Check the database every 30 s; after 2 failed checks in a row show a bar on every screen with how many
+// offline OR numbers this tablet still has, and sync the queue as soon as it answers again.
+let __dbDownCount=0, __dbDown=false;
+async function dbReachable(){
+  try{
+    const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),6000);
+    const r=await fetch(SUPA_URL+'/rest/v1/or_counter?select=id&limit=1',{headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY},signal:ctl.signal,cache:'no-store'});
+    clearTimeout(t);
+    return r.status<500;                    // 4xx (e.g. no permission) still means the database answered
+  }catch(e){return false;}
+}
+function renderDbDownBar(){
+  let bar=document.getElementById('dbDownBar');
+  if(!__dbDown){if(bar)bar.style.display='none';return;}
+  if(!bar&&document.body){
+    bar=document.createElement('div');bar.id='dbDownBar';
+    bar.style.cssText='position:fixed;top:0;left:0;right:0;z-index:100001;background:#e67e22;color:#fff;font-weight:800;font-size:13px;padding:10px 12px;text-align:center;box-shadow:0 2px 10px rgba(0,0,0,.3)';
+    document.body.appendChild(bar);
+  }
+  if(!bar)return;
+  const left=(LS.get('or_block',[])||[]).length;
+  bar.style.display='block';
+  bar.textContent='⚠️ WALANG KONEKSYON SA DATABASE — ang benta at time in ay naka-save muna sa tablet. HUWAG I-REFRESH, mag-logout o i-clear ang browser. Offline OR na natitira: '+left+(left?'':' — isulat sa papel ang susunod na order!');
+}
+async function checkDbHealth(){
+  const ok=await dbReachable();
+  if(ok){
+    __dbDownCount=0;
+    if(__dbDown){__dbDown=false;renderDbDownBar();showToast('✅ Bumalik na ang database — sine-save ang mga naka-hold na record...',4000);syncQueue(true);}
+  }else{
+    __dbDownCount++;
+    if(__dbDownCount>=2&&!__dbDown){__dbDown=true;}
+    if(__dbDown)renderDbDownBar();
+  }
+}
+setInterval(()=>{try{checkDbHealth();}catch(e){}},30000);
+setTimeout(()=>{try{checkDbHealth();}catch(e){}},8000);
 
 // ══════ STATE ══════
 let employees=[];
@@ -2321,7 +2434,7 @@ async function computeCashVariance(){
 
 async function saveCashDeclaration(){
   try{await syncQueue(true);}catch(e){}
-  const _pend=LS.get(QUEUE_KEY,[]).length;
+  const _pend=getQueue().length;
   if(_pend>0){alert('May '+_pend+' benta/record na HINDI PA NASA DATABASE.\nI-sync muna (pindutin ang I-SYNC NGAYON sa pulang bar) bago mag-close ng araw, para kumpleto ang expected cash.');return;}
   const declared = +document.getElementById('cashOnHandAmt').value||0;
   if(!declared){showToast('Enter your cash on hand amount.');return;}
@@ -2488,9 +2601,12 @@ function selectExpCat(btn){
 // (description = item name, amount = what was paid, vat_amount = this item's share of the receipt VAT, net_amount = amount - VAT).
 // The receipt VAT is split across the items in proportion to their amounts (to the centavo), so the rows always add up to exactly
 // the VAT the cashier declared and the Monthly Expenses & VAT report is correct.
-let expItems=[{name:'',amt:''}];
+// VAT-EXEMPT ITEMS (Nov 11): a supermarket receipt mixes VAT items (table napkin) with VAT-exempt items
+// (vegetables). Splitting the receipt VAT over every item put VAT on cabbage and cucumber. Each item now has a
+// "May VAT" box (on by default); the receipt VAT is split only over the items that have it.
+let expItems=[{name:'',amt:'',vat:true}];
 let expReceiptVat='';
-const blankExpItem=()=>({name:'',amt:''});
+const blankExpItem=()=>({name:'',amt:'',vat:true});
 function renderExpItemRows(focusLast){
   const box=document.getElementById('cashierExpItems');if(!box)return;
   box.innerHTML=expItems.map((it,i)=>`
@@ -2499,6 +2615,9 @@ function renderExpItemRows(focusLast){
         <div style="font-size:10px;font-weight:900;color:var(--muted);width:16px">${i+1}.</div>
         <input class="inp" id="expItemName${i}" placeholder="Item (hal. Sibuyas 5kg)" value="${escHtml(it.name)}" oninput="expItemSet(${i},'name',this.value)" style="flex:1;min-width:0"/>
         <input class="inp" id="expItemAmt${i}" type="number" inputmode="decimal" min="0" step="0.01" placeholder="₱ halaga" value="${escHtml(it.amt)}" oninput="expItemSet(${i},'amt',this.value)" style="width:110px;flex-shrink:0"/>
+        <label title="Tanggalin ang check kung VAT-exempt ang item (hal. gulay, prutas, karne, bigas)" style="display:flex;flex-direction:column;align-items:center;font-size:9px;font-weight:800;color:var(--muted);flex-shrink:0;cursor:pointer;line-height:1.1">
+          <input type="checkbox" id="expItemVat${i}" ${it.vat===false?'':'checked'} onchange="expItemSet(${i},'vat',this.checked)" style="width:18px;height:18px;margin:0 0 2px"/>May VAT
+        </label>
         <button type="button" onclick="removeExpItemRow(${i})" title="Alisin ang item" style="width:30px;height:34px;background:var(--red-light);color:var(--red);border:none;border-radius:8px;font-size:16px;font-weight:900;cursor:pointer;flex-shrink:0">×</button>
       </div>
     </div>`).join('');
@@ -2513,7 +2632,7 @@ function removeExpItemRow(i){
 function expItemSet(i,k,v){
   if(!expItems[i])return;
   expItems[i][k]=v;
-  const el=document.getElementById('expItem'+({name:'Name',amt:'Amt'}[k])+i);
+  const el=k==='vat'?null:document.getElementById('expItem'+({name:'Name',amt:'Amt'}[k])+i);
   if(el)el.style.borderColor=''; // clear the red highlight once the cashier edits the field
   computeExpVAT();
 }
@@ -2523,10 +2642,11 @@ function expReceiptVatSet(v){
   computeExpVAT();
 }
 function computeExpVAT(){
-  let gross=0,count=0;
+  let gross=0,count=0,vatGross=0;
   expItems.forEach(it=>{
     if((it.name||'').trim()||it.amt!=='')count++;
     gross+=(+it.amt||0);
+    if(it.vat!==false)vatGross+=(+it.amt||0);
   });
   const vatBlank=(expReceiptVat===''||expReceiptVat==null);
   const vat=vatBlank?0:(+expReceiptVat||0);
@@ -2538,7 +2658,9 @@ function computeExpVAT(){
   if(h){
     if(gross>0&&vatBlank){h.textContent='⚠️ Ilagay ang VAT ng resibo (0 kung walang VAT).';h.style.color='var(--red)';}
     else if(vat>gross){h.textContent='⚠️ Mas malaki ang VAT kaysa sa total ng resibo.';h.style.color='var(--red)';}
-    else{h.textContent=(!vatBlank&&gross>0)?('VAT '+fmt(vat)+' mula sa total na '+fmt(gross)):'';h.style.color='var(--muted)';}
+    else if(vat>0&&vatGross<=0){h.textContent='⚠️ May VAT ang resibo pero walang item na naka-check na "May VAT".';h.style.color='var(--red)';}
+    else if(vat>vatGross){h.textContent='⚠️ Mas malaki ang VAT kaysa sa total ng mga item na may VAT ('+fmt(vatGross)+').';h.style.color='var(--red)';}
+    else{h.textContent=(!vatBlank&&gross>0)?('VAT '+fmt(vat)+' — hahatiin sa mga item na may VAT ('+fmt(vatGross)+' sa '+fmt(gross)+')'):'';h.style.color='var(--muted)';}
   }
 }
 function expFieldError(id,msg){
@@ -2550,10 +2672,13 @@ function expFieldError(id,msg){
 function splitReceiptVat(amounts,vat){
   const cents=amounts.map(a=>Math.round(a*100)),grossC=cents.reduce((s,c)=>s+c,0),vatC=Math.round(vat*100);
   let used=0;
+  // the remainder goes to the last item that carries VAT (a VAT-exempt item has amount 0 here and must stay at 0)
+  let lastIdx=cents.length-1;while(lastIdx>0&&cents[lastIdx]<=0)lastIdx--;
   const out=cents.map((c,i)=>{
-    if(i===cents.length-1)return vatC-used;
+    if(i===lastIdx)return 0;
     const sh=grossC>0?Math.floor(vatC*c/grossC):0;used+=sh;return sh;
   });
+  out[lastIdx]=vatC-used;
   return out.map(c=>c/100);
 }
 
@@ -2581,10 +2706,20 @@ async function saveCashierExpense(){
   const vat=roundCents(+expReceiptVat);
   if(!(vat>=0)){expFieldError('expReceiptVat','Hindi puwedeng negatibo ang VAT.');return;}
   if(vat>gross){expFieldError('expReceiptVat','Mas malaki ang VAT kaysa sa total ng resibo ('+fmt(gross)+'). I-check ang halaga.');return;}
+  const vatGross=roundCents(rows.reduce((s,it)=>s+(it.vat!==false?(+it.amt):0),0));
+  if(vat>0&&vatGross<=0){expFieldError('expReceiptVat','⚠️ May VAT ang resibo pero walang item na naka-check na "May VAT". I-check ang item na may VAT (hal. tissue, softdrinks).');return;}
+  if(vat>vatGross){expFieldError('expReceiptVat','Mas malaki ang VAT kaysa sa total ng mga item na may VAT ('+fmt(vatGross)+'). I-check ang VAT o ang mga check box.');return;}
+  // Same receipt VAT entered again within an hour on this tablet: on Nov 11 one receipt was entered as three
+  // separate expenses, each with the full receipt VAT, so the input VAT was counted three times.
+  if(vat>0){
+    const recent=(LS.get('exp_receipt_vats',[])||[]).filter(r=>Date.now()-r.at<3600000);
+    if(recent.some(r=>Math.abs(r.vat-vat)<0.005)&&!confirm('⚠️ May resibo kang inilagay kanina na pareho ang VAT ('+fmt(vat)+').\n\nIsang resibo = ISANG beses lang ilalagay, kasama ang LAHAT ng item nito, at ang VAT ay isang beses lang.\n\nIbang resibo ba talaga ito? Pindutin ang OK kung oo, Cancel kung hindi.'))return;
+  }
   const who=(currentLoginEmp&&currentLoginEmp.name)||'Cashier';
   const photo=(expenseReceiptPhotoData&&expenseReceiptPhotoData!=='NO_CAMERA')?expenseReceiptPhotoData:null;
   const dk=getTodayKey();
-  const shares=splitReceiptVat(rows.map(it=>+it.amt),vat);
+  // VAT is shared only among the items marked "May VAT"; VAT-exempt items get 0
+  const shares=splitReceiptVat(rows.map(it=>it.vat!==false?(+it.amt):0),vat);
   // The receipt photo is attached to the FIRST item of the receipt only (the photo is large; one copy per receipt is enough).
   const recs=rows.map((it,idx)=>{
     const total=roundCents(+it.amt), v=roundCents(shares[idx]);
@@ -2610,6 +2745,7 @@ async function saveCashierExpense(){
   recs.forEach((r,k)=>cache.push({...r,id:Date.now()+k,created_at:new Date().toISOString()}));
   LS.set('exp_'+dk,cache);
   setLoading(false);
+  if(vat>0){const rv=(LS.get('exp_receipt_vats',[])||[]).filter(r=>Date.now()-r.at<3600000);rv.push({vat,at:Date.now()});LS.set('exp_receipt_vats',rv);}
   expItems=[blankExpItem()];
   expReceiptVat='';
   const vi=document.getElementById('expReceiptVat');if(vi){vi.value='';vi.style.borderColor='';}
@@ -2876,6 +3012,7 @@ async function doTimeAction(action,empId,photoDataUrl){
   const nowMs=Date.now();
 
   const rec={
+    id:newRowId(),
     emp_id:empId,
     emp_name:emp?.name,
     action,
@@ -3472,9 +3609,20 @@ async function sbGetTransactions(dateKey){
   return (LS.get('txn_'+d,[])).filter(t=>!t.is_voided);
 }
 
+// A fixed id chosen on the tablet makes saving idempotent: if the same sale is sent twice (a retry after a
+// timeout, a queue restored from IndexedDB), the second insert hits the primary key (23505) and is treated as
+// already saved, instead of creating a duplicate sale.
+function newRowId(){
+  try{if(crypto.randomUUID)return crypto.randomUUID();}catch(e){}
+  try{const b=crypto.getRandomValues(new Uint8Array(16));b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;
+    const h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');
+    return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);
+  }catch(e){return undefined;}   // no id: the database makes one, as before
+}
 async function sbSaveTxn(txn){
   setLoading(true);
   const row={
+    id:newRowId(),
     or_num:txn.orNum,
     ts:txn.ts,
     table_name:txn.table,
@@ -7873,12 +8021,20 @@ function orFmt(n){return 'OR-'+String(n).padStart(4,'0');}
 function orStorageWorks(){
   try{const k='or_probe';localStorage.setItem(k,'1');const ok=localStorage.getItem(k)==='1';localStorage.removeItem(k);return ok;}catch(e){return false;}
 }
+// NO LOST SALES: the reserve used to be only 3 numbers, refilled only when empty. When the database was down
+// for 3½ hours (Nov 11) the tablet ran out and refused to charge, so sales were taken outside the POS.
+// Now each tablet keeps up to OR_RESERVE_MAX numbers and refills once it drops below OR_RESERVE_MIN.
+// These are real numbers from the shared counter (no duplicates); online sales never use them, so the
+// only cost is a one-time block per tablet, which is used up during the next outage.
+// 100 covers a full day of sales (busiest day so far: 81); reserve_or_numbers allows up to 100 at once
+// (migration reserve_or_numbers_allow_100). Refill once it drops below half.
+const OR_RESERVE_MAX=100, OR_RESERVE_MIN=50;
 async function topUpOrBlock(){
   try{
     if(!orStorageWorks())return;           // cannot keep a reserve here: do not waste numbers
     const blk=LS.get('or_block',[]);
-    if(blk.length>0)return;                // reserve still available: nothing to do
-    const{data,error}=await sb.rpc('reserve_or_numbers',{p_count:3});
+    if(blk.length>=OR_RESERVE_MIN)return;  // enough reserve for an outage: nothing to do
+    const{data,error}=await sb.rpc('reserve_or_numbers',{p_count:OR_RESERVE_MAX-blk.length});
     if(!error&&data&&data.first){for(let i=0;i<data.count;i++)blk.push(data.first+i);LS.set('or_block',blk);}
   }catch(e){}
 }
@@ -7907,7 +8063,7 @@ async function openCharge(){
   window._openingCharge=true;
   let orNum=null;
   try{orNum=await allocateOR();}finally{window._openingCharge=false;}
-  if(!orNum){alert('Walang koneksyon at walang nakareserbang OR number sa tablet na ito.\nKumonekta muna sa internet bago mag-charge — para hindi magkaroon ng dobleng OR number.');return;}
+  if(!orNum){alert('⚠️ WALANG KONEKSYON SA DATABASE at ubos na ang nakareserbang OR number sa tablet na ito.\n\nHINDI NA-CHARGE ANG ORDER NA ITO. Huwag mag-issue ng resibo na wala sa POS.\nIsulat muna sa papel: oras, order, halaga, bayad — at ipasok sa POS pagbalik ng koneksyon.\nIpaalam agad sa may-ari.');return;}
   const d=new Date();
   document.getElementById('receiptDate').textContent=d.toLocaleDateString('en-PH',{year:'numeric',month:'long',day:'numeric'})+' '+d.toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit'});
   document.getElementById('receiptOrNum').textContent='OR: '+orNum;
@@ -8853,7 +9009,7 @@ window.addEventListener('DOMContentLoaded',function(){
     try{
       if(Date.now()-lastAct<120000)return false;                       // may gumagalaw sa loob ng 2 minuto
       if(typeof order!=='undefined'&&order&&Object.keys(order).length)return false; // may order na binubuo
-      if(LS.get(QUEUE_KEY,[]).length)return false;                      // may unsynced
+      if(getQueue().length)return false;                                 // may unsynced
       if(document.querySelector('.modal-overlay.open'))return false;     // may bukas na modal
       const a=document.activeElement;
       if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return false;    // may tina-type
