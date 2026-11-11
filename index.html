@@ -8003,7 +8003,9 @@ function orStorageWorks(){
 // Now each tablet keeps up to OR_RESERVE_MAX numbers and refills once it drops below OR_RESERVE_MIN.
 // These are real numbers from the shared counter (no duplicates); online sales never use them, so the
 // only cost is a one-time block per tablet, which is used up during the next outage.
-const OR_RESERVE_MAX=20, OR_RESERVE_MIN=10;   // 20 is the most reserve_or_numbers hands out at once
+// 100 covers a full day of sales (busiest day so far: 81); reserve_or_numbers allows up to 100 at once
+// (migration reserve_or_numbers_allow_100). Refill once it drops below half.
+const OR_RESERVE_MAX=100, OR_RESERVE_MIN=50;
 async function topUpOrBlock(){
   try{
     if(!orStorageWorks())return;           // cannot keep a reserve here: do not waste numbers
