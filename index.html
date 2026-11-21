@@ -3351,6 +3351,8 @@ function renderTabContent(tab){
 // as you navigate to a different tab so it doesn't keep hitting the DB in the background.
 let salesLogPollTimer=null;
 let salesLogCurrentDate=null;
+let salesLogChannel='store'; // Sales Log view: 'store' | 'online' | 'all'
+function setSalesLogChannel(c){salesLogChannel=c;renderSalesLog(salesLogCurrentDate,true);}
 function startSalesLogAutoRefresh(){
   stopSalesLogAutoRefresh();
   salesLogPollTimer=setInterval(()=>{
@@ -3387,7 +3389,7 @@ async function sbPaginateAll(buildQuery){
 // (the real sales data is ~1 MB). Bulk loads must never select them: with the public key's 3-second query limit,
 // select('*') over a week (~22 MB) was timing out -> HTTP 500 errors in the Dashboard/Sales. Photos are fetched
 // only for ONE day, when a detail popup is opened.
-const TXN_LIGHT_COLS='id,created_at,or_num,ts,table_name,items,subtotal,discount,discount_amount,total,payment_method,branch,card_last4,card_type,discount_name,discount_id_num,is_voided,voided_at,cash_tendered,change_given,cashier_name,vatable_sales,vat_amount,vat_exempt,kitchen_status,kitchen_started_at,kitchen_done_at,voided_by,void_reason,void_device';
+const TXN_LIGHT_COLS='id,created_at,or_num,ts,table_name,items,subtotal,discount,discount_amount,total,payment_method,branch,card_last4,card_type,discount_name,discount_id_num,is_voided,voided_at,cash_tendered,change_given,cashier_name,vatable_sales,vat_amount,vat_exempt,kitchen_status,kitchen_started_at,kitchen_done_at,voided_by,void_reason,void_device,channel';
 // ══════ AUTO-UPDATE NOTICE ══════
 // The Admin / POS pages stay open for days and the browser never re-downloads the app by itself, so a tab kept open keeps
 // running OLD code (a 23-hour-old Monthly Report was still on screen long after the fix was deployed). At load we remember
@@ -3497,6 +3499,7 @@ async function sbSaveTxn(txn){
     cashier_name:currentLoginEmp?.name||null,
     discount_approved_by:txn.discountApprovedBy||null,
     discount_approved_at:txn.discountApprovedBy?new Date().toISOString():null,
+    channel:txn.channel||'store', // 'online' = Facebook/online order page; 'store' = punched at the counter
     branch:'SM Bicutan'
   };
   // Save to local cache immediately
@@ -4095,14 +4098,14 @@ async function downloadSalesLogCsv(key){
   }catch(e){ rows=LS.get('txn_'+key,[]); }
   const q=v=>{v=(v==null?'':String(v));return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
   const n2=v=>(v==null||v==='')?'':(Math.round((+v)*100)/100).toFixed(2);
-  const head=['Date','Time','OR #','Table','Cashier','Items','Qty','Subtotal (before discount)','Discount type','Discount amount','VAT exempted (Senior/PWD)','Vatable sales','VAT amount','TOTAL PAID','Payment method','Cash tendered','Change','Voided?','Void reason'];
+  const head=['Date','Time','OR #','Channel','Table','Cashier','Items','Qty','Subtotal (before discount)','Discount type','Discount amount','VAT exempted (Senior/PWD)','Vatable sales','VAT amount','TOTAL PAID','Payment method','Cash tendered','Change','Voided?','Void reason'];
   const out=[['ONIISAN TEMPURA - SM BICUTAN - SALES LOG (per receipt)','Business date: '+key].map(q).join(','),head.map(q).join(',')];
   const live=rows.filter(t=>!t.is_voided);
   rows.forEach(t=>{
     const items=(t.items||[]);
     const tm=t.ts?new Date(t.ts).toLocaleTimeString('en-PH',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'';
     const sd=discountSplit(t);
-    out.push([key,tm,t.or_num,t.table_name,t.cashier_name,
+    out.push([key,tm,t.or_num,t.channel==='online'?'ONLINE (FB)':'STORE',t.table_name,t.cashier_name,
       items.map(i=>i.qty+'x '+i.name+' @'+n2(i.price)).join('; '),
       items.reduce((a,i)=>a+(+i.qty||0),0),
       n2(t.subtotal!=null?t.subtotal:((+t.total||0)+(+t.discount_amount||0))),
@@ -4142,6 +4145,12 @@ async function renderSalesLog(dateKey,silent){
     allTxnsDisplay=LS.get('txn_'+key,[]);
   }
   const txns=allTxnsDisplay.filter(t=>!t.is_voided); // non-voided only for totals
+  // Store vs Online (Facebook order page). Online sales are paid by QR to a separate account, so they are logged apart.
+  const isOnlineTxn=t=>t.channel==='online';
+  const storeTxns=txns.filter(t=>!isOnlineTxn(t)), onlineTxns=txns.filter(isOnlineTxn);
+  const storeTotal=storeTxns.reduce((s,t)=>s+(t.total||0),0), onlineTotal=onlineTxns.reduce((s,t)=>s+(t.total||0),0);
+  const shownTxns=salesLogChannel==='online'?onlineTxns:salesLogChannel==='all'?txns:storeTxns;
+  const chTab=(c,label)=>`<button onclick="setSalesLogChannel('${c}')" style="padding:8px 14px;border-radius:8px;border:2px solid ${salesLogChannel===c?'var(--red)':'var(--border)'};background:${salesLogChannel===c?'var(--red-light)':'#fff'};color:${salesLogChannel===c?'var(--red)':'var(--text)'};font-weight:800;font-size:12px;cursor:pointer">${label}</button>`;
   const exps=await sbGetExpenses(key);
   const gross=txns.reduce((s,t)=>s+(t.total||0),0);
   const expTotal=exps.reduce((s,e)=>s+(e.amount||0),0);
@@ -4191,16 +4200,26 @@ async function renderSalesLog(dateKey,silent){
     <div class="metric"><div class="metric-val go">${fmtn(netDay)}</div><div class="metric-lbl">Net Sales (₱)</div></div>
     <div class="metric"><div class="metric-val bl">${txns.length}</div><div class="metric-lbl">Transactions</div></div>
   </div>
+  <div class="metric-grid" style="margin-bottom:14px">
+    <div class="metric"><div class="metric-val">${fmtn(storeTotal)}</div><div class="metric-lbl">🏪 Store Sales (${storeTxns.length})</div></div>
+    <div class="metric"><div class="metric-val re">${fmtn(onlineTotal)}</div><div class="metric-lbl">🛵 Online / FB Sales (${onlineTxns.length})</div></div>
+  </div>
 
   <!-- TRANSACTION LOG - PER PUNCHED -->
   <div class="card" style="margin-bottom:14px">
-    <div class="card-title"><div class="red-bar"></div>Transaction Log — Per Sales Invoice (${txns.length} transactions)</div>
-    ${txns.length?txns.map(t=>`
+    <div class="card-title"><div class="red-bar"></div>Transaction Log — ${salesLogChannel==='online'?'🛵 Online Orders (Facebook)':salesLogChannel==='all'?'Lahat':'🏪 Store'} (${shownTxns.length} transactions · ${fmt(shownTxns.reduce((s,t)=>s+(t.total||0),0))})</div>
+    <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+      ${chTab('store',`🏪 Store · ${storeTxns.length} · ${fmt(storeTotal)}`)}
+      ${chTab('online',`🛵 Online (FB) · ${onlineTxns.length} · ${fmt(onlineTotal)}`)}
+      ${chTab('all',`Lahat · ${txns.length}`)}
+    </div>
+    ${salesLogChannel==='online'&&onlineTxns.length?`<div style="font-size:11px;background:#fff8e1;border:1px solid #f1d98a;border-radius:8px;padding:8px 10px;margin-bottom:10px">💳 Ang bayad ng online orders ay pumapasok sa <b>LIMJOE LEMONY JUICE STATION (Netbank)</b> QR. Itugma ang reference number ng bawat order sa Netbank statement.</div>`:''}
+    ${shownTxns.length?shownTxns.map(t=>`
     <div style="border:1px solid var(--border);border-radius:10px;margin-bottom:10px;overflow:hidden">
       <!-- Transaction Header -->
       <div style="background:#f8f8f8;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
         <div>
-          <span style="font-size:14px;font-weight:900;color:var(--red)">${t.or_num||'—'}</span>
+          <span style="font-size:14px;font-weight:900;color:var(--red)">${t.or_num||'—'}</span>${isOnlineTxn(t)?`<span style="font-size:10px;font-weight:900;background:#c0392b;color:#fff;padding:2px 7px;border-radius:10px;margin-left:6px">🛵 ONLINE</span>`:''}
           <span style="font-size:11px;color:var(--muted);margin-left:10px">${timeStr(t.ts)}</span>
           <span style="font-size:11px;color:var(--muted);margin-left:8px">· ${t.table_name||'—'}</span>
           ${t.cashier_name?`<span style="font-size:11px;color:var(--blue);margin-left:8px;font-weight:700">· 👤 ${t.cashier_name}</span>`:''}
@@ -4253,7 +4272,7 @@ async function renderSalesLog(dateKey,silent){
         </div>
       </div>
     </div>`).join('')
-    :'<div style="text-align:center;padding:30px;color:#ccc">No transactions for this date</div>'}
+    :`<div style="text-align:center;padding:30px;color:#ccc">${salesLogChannel==='online'?'Walang online order sa araw na ito':'No transactions for this date'}</div>`}
   </div>
 
   <!-- ITEMS SOLD SUMMARY -->
@@ -6405,6 +6424,7 @@ function buildReadingContent(txns,now,type,exps,smRental,cashInfo){
     ${line('0 Complimentary','0.00')}
     ${divider()}
     ${line('TOTAL',fmtn(gross),true)}
+    ${(()=>{const on=txns.filter(t=>t.channel==='online');return on.length?line(`  of which ${on.length} Online/FB order${on.length>1?'s':''} (QR → Limjoe Netbank)`,fmtn(on.reduce((s,t)=>s+(t.total||0),0))):'';})()}
   </div>
   ${type==='Z'&&expTotal>0?`${divider('Expenses')}
   <div style="font-size:11px;margin-bottom:6px">
@@ -8398,7 +8418,7 @@ async function confirmCharge(){
   const cardType=currentPayMethod==='card'?document.getElementById('cardType').value:'';
   const discountName=document.getElementById('discountName').value.trim();
   const discountIdNum=document.getElementById('discountIdNum').value.trim();
-  const txn={orNum,ts:tsNow(),table,orderType:txnOrderType,items:[...items],subtotal:sub,discount:disc,discountAmount:discAmt,total,paymentMethod:currentPayMethod,cashTendered:currentPayMethod==='cash'?cashTendered:total,change:currentPayMethod==='cash'?Math.max(0,cashTendered-total):0,cardLast4,cardType,discountName,discountIdNum,discountIdPhoto:(discountIdPhotoData&&discountIdPhotoData!=='NO_CAMERA')?discountIdPhotoData:null,cashlessProofPhoto:(cashlessProofPhotoData&&cashlessProofPhotoData!=='NO_CAMERA')?cashlessProofPhotoData:null,discountApprovedBy:(disc!=='none'?approvedByName:null)};
+  const txn={channel:window._onlineOrder?'online':'store',orNum,ts:tsNow(),table,orderType:txnOrderType,items:[...items],subtotal:sub,discount:disc,discountAmount:discAmt,total,paymentMethod:currentPayMethod,cashTendered:currentPayMethod==='cash'?cashTendered:total,change:currentPayMethod==='cash'?Math.max(0,cashTendered-total):0,cardLast4,cardType,discountName,discountIdNum,discountIdPhoto:(discountIdPhotoData&&discountIdPhotoData!=='NO_CAMERA')?discountIdPhotoData:null,cashlessProofPhoto:(cashlessProofPhotoData&&cashlessProofPhotoData!=='NO_CAMERA')?cashlessProofPhotoData:null,discountApprovedBy:(disc!=='none'?approvedByName:null)};
   kitchenTickets.unshift({id:kitchenTickets.length+1,table,items:[...items],time:timeStr(txn.ts),status:'new'});
   LS.set('kitchen_tickets',kitchenTickets);
   const loyaltyPhone=document.getElementById('loyaltyPhoneInput')?document.getElementById('loyaltyPhoneInput').value.trim():'';
