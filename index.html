@@ -674,6 +674,8 @@ button{cursor:pointer;font-family:inherit}
             <option value="pwd">PWD (20%)</option>
             <option value="senior">Senior (20%)</option>
             <option value="staff">Staff Meal (15%)</option>
+            <option value="sm_emp">SM Employee (20%)</option>
+            <option value="oniisan_emp">Oniisan Employee (20%)</option>
             <option value="online" hidden>Online promo 30%</option>
           </select>
         </div>
@@ -3438,6 +3440,8 @@ window.addEventListener('online',checkForAppUpdate);
 const roundCents=n=>Math.round((n+Number.EPSILON)*100)/100;
 const CASHLESS_METHODS=['gcash','maya','gotyme','card','grabfood','foodpanda'];
 const cashlessTotalOf=txns=>txns.filter(t=>CASHLESS_METHODS.includes(t.payment_method)).reduce((s,t)=>s+(t.total||0),0);
+const DISC_NAMES={pwd:'PWD',senior:'Senior',staff:'Staff Meal 15%',sm_emp:'SM Employee 20%',oniisan_emp:'Oniisan Employee 20%',online:'Online promo 30%'};
+const discName=d=>DISC_NAMES[d]||String(d||'').toUpperCase();
 function discountSplit(t){
   const r=t.discount_amount||0;
   return (t.discount==='senior'||t.discount==='pwd')?{discount:r*0.625,vat:r*0.375}:{discount:r,vat:0};
@@ -4269,7 +4273,7 @@ async function renderSalesLog(dateKey,silent){
   // Discount breakdown
   const pwdTxns=txns.filter(t=>t.discount==='pwd');
   const seniorTxns=txns.filter(t=>t.discount==='senior');
-  const staffTxns=txns.filter(t=>t.discount==='staff');
+  const staffTxns=txns.filter(t=>['staff','sm_emp','oniisan_emp'].includes(t.discount)); // staff meal + SM/Oniisan employee 20%
   const pwdDiscAmt=pwdTxns.reduce((s,t)=>s+(t.discount_amount||0),0);
   const seniorDiscAmt=seniorTxns.reduce((s,t)=>s+(t.discount_amount||0),0);
   const pwdVAT=pwdDiscAmt*0.375;     // VAT exempted = 37.5% of a PWD/Senior reduction (12/32)
@@ -4317,7 +4321,7 @@ async function renderSalesLog(dateKey,silent){
         </div>
         <div style="display:flex;align-items:center;gap:8px">
           <span style="font-size:10px;font-weight:800;text-transform:uppercase;background:var(--blue-light);color:var(--blue);padding:3px 8px;border-radius:10px">${t.payment_method||'cash'}${t.card_type?' · '+t.card_type:''}${t.card_last4?' *'+t.card_last4:''}</span>
-          ${t.discount&&t.discount!=='none'?`<span style="font-size:10px;font-weight:800;text-transform:uppercase;background:var(--gold-light);color:var(--gold);padding:3px 8px;border-radius:10px">${t.discount.toUpperCase()}</span>`:''}
+          ${t.discount&&t.discount!=='none'?`<span style="font-size:10px;font-weight:800;text-transform:uppercase;background:var(--gold-light);color:var(--gold);padding:3px 8px;border-radius:10px">${discName(t.discount)}</span>`:''}
           <span style="font-size:15px;font-weight:900;color:var(--green)">${fmt(t.total||0)}</span>
           <button onclick="voidTransaction('${t.id||t.or_num}','${t.or_num}')" style="padding:3px 10px;background:var(--red-light);color:var(--red);border:1px solid #f5b7b1;border-radius:6px;font-size:10px;font-weight:800;cursor:pointer">VOID</button>
         </div>
@@ -4347,7 +4351,7 @@ async function renderSalesLog(dateKey,silent){
             <span>Subtotal</span><span>${fmt(t.subtotal||0)}</span>
           </div>
           <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--red);margin-bottom:3px">
-            <span>Discount (${(t.discount||'').toUpperCase()})${t.discount_name?' — '+t.discount_name:''}${t.discount_id_num?' ['+t.discount_id_num+']':''}</span>
+            <span>Discount (${discName(t.discount)})${t.discount_name?' — '+t.discount_name:''}${t.discount_id_num?' ['+t.discount_id_num+']':''}</span>
             <span>-${fmt(t.discount_amount||0)}</span>
           </div>`:''}
           <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:900">
@@ -4410,7 +4414,7 @@ async function renderSalesLog(dateKey,silent){
           const vat=discountSplit(t).vat;
           return `<tr>
             <td style="font-weight:700;font-size:11px">${t.or_num}</td>
-            <td><span style="font-size:10px;font-weight:800;padding:2px 8px;border-radius:10px;background:var(--gold-light);color:var(--gold)">${(t.discount||'').toUpperCase()}</span></td>
+            <td><span style="font-size:10px;font-weight:800;padding:2px 8px;border-radius:10px;background:var(--gold-light);color:var(--gold)">${discName(t.discount)}</span></td>
             <td style="font-size:11px">${t.discount_name||'—'}</td>
             <td style="font-size:11px">${t.discount_id_num||'—'}</td>
             <td style="text-align:center">${t.discount_id_photo?`<img src="${t.discount_id_photo}" onclick="zoomImage(this.src)" style="width:32px;height:32px;object-fit:cover;border-radius:6px;border:1px solid var(--border);cursor:pointer" title="Click to view full size"/>`:'<span style="color:#ccc;font-size:10px">—</span>'}</td>
@@ -4427,7 +4431,7 @@ async function renderSalesLog(dateKey,silent){
   <div class="card">
     <div class="card-title"><div class="red-bar"></div>Net Summary</div>
     <div class="sum-row gross-row"><span class="sum-label">Gross Sales (before discount)</span><span class="sum-val">${fmt(grossPreDay)}</span></div>
-    ${dedRow('Discount (PWD / Senior / Staff)',splitDay.discount)}
+    ${dedRow('Discount (PWD / Senior / Staff / Employee)',splitDay.discount)}
     ${dedRow('VAT (exempted on PWD / Senior)',splitDay.vat)}
     ${dedRow('GCash',pmBreak.gcash)}${dedRow('Maya',pmBreak.maya)}${dedRow('GoTyme',pmBreak.gotyme)}${dedRow('Card',pmBreak.card)}${dedRow('GrabFood',pmBreak.grabfood)}${dedRow('FoodPanda',pmBreak.foodpanda)}
     ${dedRow('Total Expenses',expTotal)}
@@ -4634,7 +4638,7 @@ function buildNetSummary(gross,rep,expTotal,pmSales,smRental,split){
   const net=computeNetSales({gross,discount:split.discount,vat:split.vat,cashless:cashlessTotal,expenses:expTotal||0,smRental,other:rep.other_deductions||0});
   const row=(label,val)=>val>0?`<div class="sum-row deduct"><span class="sum-label">— ${label}</span><span class="sum-val">-${fmt(val)}</span></div>`:'';
   return `<div class="sum-row gross-row"><span class="sum-label">Gross Sales (before discount)</span><span class="sum-val">${fmt(gross)}</span></div>
-  ${row('Discount (PWD / Senior / Staff)',split.discount)}
+  ${row('Discount (PWD / Senior / Staff / Employee)',split.discount)}
   ${row('VAT (exempted on PWD / Senior)',split.vat)}
   ${row('GCash Sales',pmSales.gcash||0)}${row('Maya Sales',pmSales.maya||0)}${row('GoTyme Sales',pmSales.gotyme||0)}${row('Card Sales',pmSales.card||0)}${row('GrabFood Sales',pmSales.grabfood||0)}${row('FoodPanda Sales',pmSales.foodpanda||0)}
   ${row('Store Expenses',expTotal||0)}
@@ -5304,7 +5308,7 @@ async function renderMonthly(monthKey){
 }
 
 // Click-to-detail: shows every transaction behind a GCash/Maya/GoTyme/FoodPanda/GrabFood/Card/Discount total
-const PAYMENT_LABELS={gcash:'GCash',maya:'Maya',gotyme:'GoTyme',foodpanda:'FoodPanda',grabfood:'GrabFood',card:'Card',discount:'PWD/Senior/Staff Discount'};
+const PAYMENT_LABELS={gcash:'GCash',maya:'Maya',gotyme:'GoTyme',foodpanda:'FoodPanda',grabfood:'GrabFood',card:'Card',discount:'PWD/Senior/Staff/Employee Discount'};
 async function showMonthlyPaymentDetail(dk,type){
   const row=(window.__monthlyRows||[]).find(r=>r.dk===dk);
   if(!row){showToast('No data available.');return;}
@@ -6462,6 +6466,7 @@ function buildReadingContent(txns,now,type,exps,smRental,cashInfo){
   </div>
   ${divider('Discount Summary')}
   <div style="font-size:11px;margin-bottom:6px">
+    ${[['senior','Senior (20%)'],['pwd','PWD (20%)'],['staff','Staff Meal (15%)'],['sm_emp','SM Employee (20%)'],['oniisan_emp','Oniisan Employee (20%)'],['online','Online promo (30%)']].map(([k,l])=>{const a=txns.filter(t=>t.discount===k);return a.length?line(`${a.length} ${l}`,fmtn(a.reduce((s,t)=>s+(t.discount_amount||0),0))):'';}).join('')}
     ${line('Kabuuang bawas (discount + VAT exemption)',fmtn(split.discount+split.vat))}
     ${line('Less: VAT Exemption',fmtn(split.vat))}
     ${divider()}
@@ -7825,6 +7830,8 @@ function calcDisc(items,discType){
   }
   const eligibleSubtotal=items.filter(i=>isDiscountEligible(i)).reduce((s,i)=>s+(i.price*i.qty),0);
   if(discType==='staff'){return eligibleSubtotal*0.15;}
+  // SM / Oniisan employee: 20% off discount-eligible items (no VAT exemption, like Staff Meal). Needs manager PIN like every discount.
+  if(discType==='sm_emp'||discType==='oniisan_emp'){return eligibleSubtotal*0.20;}
   return 0;
 }
 function getEligibleItems(items,discType){
@@ -7863,7 +7870,7 @@ function renderOrderPanel(){
     const isChosen=isPwdSel&&String(i.id)===String(discItemKey);
     const isDiscounted=disc==='online'?false:(isPwdSel?isChosen:(disc!=='none'&&eligibleCat));
     const itemDisc=isDiscounted?(isPwdSel?discAmt:calcDisc([i],disc)):0;
-    const rate=disc==='pwd'||disc==='senior'?0.20:disc==='staff'?0.15:0;
+    const rate=disc==='pwd'||disc==='senior'||disc==='sm_emp'||disc==='oniisan_emp'?0.20:disc==='staff'?0.15:0;
     const pickBtn=isPwdSel&&eligibleCat?`<button type="button" onclick="selectDiscItem('${i.id}')" style="font-size:9px;font-weight:800;padding:2px 6px;border-radius:4px;margin-left:4px;cursor:pointer;border:1px solid ${isChosen?'var(--green)':'#ccc'};background:${isChosen?'var(--green)':'#fff'};color:${isChosen?'#fff':'#888'}">${isChosen?'✓ 1 PC FOR ID':'Pick as 1 food'}</button>`:'';
     return `<div class="oitem"><div class="oitem-name" style="${isPwdSel&&!eligibleCat?'color:var(--muted)':''}">${i.name}${isPwdSel&&!eligibleCat?'<span style="font-size:9px;background:#fef9e7;color:var(--gold);padding:1px 4px;border-radius:4px;margin-left:4px">NO DISC</span>':''}${!isPwdSel&&!eligibleCat&&disc!=='none'?'<span style="font-size:9px;background:#fef9e7;color:var(--gold);padding:1px 4px;border-radius:4px;margin-left:4px">NO DISC</span>':''}${isDiscounted?`<span style="font-size:9px;background:var(--green-light);color:var(--green);padding:1px 4px;border-radius:4px;margin-left:4px">${isPwdSel?'20% OFF (1 pc)':Math.round(rate*100)+'% OFF'}</span>`:''}${pickBtn}</div>
     <div class="qty-ctrl"><button class="qbtn" onclick="removeItemQty('${i.id}')">−</button><span style="font-size:11px;font-weight:800;min-width:18px;text-align:center">${i.qty}</span><button class="qbtn" onclick="addItem('${i.id}')">+</button></div>
@@ -7880,7 +7887,7 @@ function renderOrderPanel(){
     }
   } else if(disc==='online'&&discAmt>0){
     subtotalHtml=`<div class="subtotal-row"><span>Subtotal</span><span>${fmt(sub)}</span></div><div class="subtotal-row disc"><span>🎉 Online promo 30% (unang order)</span><span>-${fmt(discAmt)}</span></div>`;
-  } else if(disc!=='none'&&discAmt>0){subtotalHtml=`<div class="subtotal-row"><span>Subtotal</span><span>${fmt(sub)}</span></div>${eligibleSub>0?`<div class="subtotal-row" style="font-size:10px;color:var(--green)">Eligible for discount: ${fmt(eligibleSub)}</div>`:''}${ineligibleItems.length>0?`<div class="subtotal-row" style="font-size:10px;color:var(--gold)">⚠️ SVM/Set Meals excluded from discount</div>`:''}<div class="subtotal-row disc"><span>Discount (${disc.toUpperCase()} 15%)</span><span>-${fmt(discAmt)}</span></div>`;}
+  } else if(disc!=='none'&&discAmt>0){subtotalHtml=`<div class="subtotal-row"><span>Subtotal</span><span>${fmt(sub)}</span></div>${eligibleSub>0?`<div class="subtotal-row" style="font-size:10px;color:var(--green)">Eligible for discount: ${fmt(eligibleSub)}</div>`:''}${ineligibleItems.length>0?`<div class="subtotal-row" style="font-size:10px;color:var(--gold)">⚠️ SVM/Set Meals excluded from discount</div>`:''}<div class="subtotal-row disc"><span>Discount (${discName(disc)})</span><span>-${fmt(discAmt)}</span></div>`;}
   // Apply loyalty rebate deduction
   let finalTotal=total;
   if(loyaltyRebateToUse>0){
@@ -8028,7 +8035,7 @@ async function openCharge(){
     receiptSubHtml+=`<div style="display:flex;justify-content:space-between;margin-bottom:2px"><span>Subtotal</span><span>${fmt(sub)}</span></div>`;
     if(disc==='pwd'||disc==='senior') receiptSubHtml+=`<div style="display:flex;justify-content:space-between;font-size:10px;color:var(--gold);margin-bottom:2px"><span>⚠️ Discount applies to 1 pc only — rest at regular price</span><span></span></div>`;
     else if(getIneligibleItems(items,disc).length>0) receiptSubHtml+=`<div style="display:flex;justify-content:space-between;font-size:10px;color:var(--gold);margin-bottom:2px"><span>⚠️ SVM/Set Meals at regular price</span><span></span></div>`;
-    if(discAmt>0) receiptSubHtml+=`<div style="display:flex;justify-content:space-between;color:var(--red)"><span>Discount (${disc.toUpperCase()} ${disc==='pwd'||disc==='senior'?'20%, 1pc':'15%'})</span><span>-${fmt(discAmt)}</span></div>`;
+    if(discAmt>0) receiptSubHtml+=`<div style="display:flex;justify-content:space-between;color:var(--red)"><span>Discount (${disc==='pwd'||disc==='senior'?disc.toUpperCase()+' 20%, 1pc':discName(disc)})</span><span>-${fmt(discAmt)}</span></div>`;
     if(rebateApplied>0) receiptSubHtml+=`<div style="display:flex;justify-content:space-between;color:var(--blue);font-weight:700"><span>💰 Loyalty Rebate</span><span>-${fmt(rebateApplied)}</span></div>`;
   }
   document.getElementById('receiptSubtotals').innerHTML=receiptSubHtml;
@@ -8576,7 +8583,7 @@ function showPrintReceipt(txn){
   </div>
   ${divider()}
   <div style="font-size:10px;margin-bottom:4px">
-    ${txn.discount&&txn.discount!=='none'?`${line('Subtotal:','₱'+txn.subtotal.toFixed(2))}${(txn.discount==='senior'||txn.discount==='pwd')?`${line('Less: 20% Discount (1 pc):','-₱'+discountSplit({discount:txn.discount,discount_amount:txn.discountAmount||0}).discount.toFixed(2))}${line('Less: VAT Exemption:','-₱'+discountSplit({discount:txn.discount,discount_amount:txn.discountAmount||0}).vat.toFixed(2))}`:line(`Discount (${txn.discount.toUpperCase()}):`,'-₱'+(txn.discountAmount||0).toFixed(2))}${txn.discountName?line('Name:',txn.discountName):''}${txn.discountIdNum?line('ID #:',txn.discountIdNum):''}`:'' }
+    ${txn.discount&&txn.discount!=='none'?`${line('Subtotal:','₱'+txn.subtotal.toFixed(2))}${(txn.discount==='senior'||txn.discount==='pwd')?`${line('Less: 20% Discount (1 pc):','-₱'+discountSplit({discount:txn.discount,discount_amount:txn.discountAmount||0}).discount.toFixed(2))}${line('Less: VAT Exemption:','-₱'+discountSplit({discount:txn.discount,discount_amount:txn.discountAmount||0}).vat.toFixed(2))}`:line(`Discount (${discName(txn.discount)}):`,'-₱'+(txn.discountAmount||0).toFixed(2))}${txn.discountName?line('Name:',txn.discountName):''}${txn.discountIdNum?line('ID #:',txn.discountIdNum):''}`:'' }
     ${line('TOTAL:','₱'+txn.total.toFixed(2),true)}
     ${line('Payment:',txn.paymentMethod.toUpperCase())}
     ${txn.paymentMethod==='cash'?`${line('Cash:','₱'+(txn.cashTendered||0).toFixed(2))}${line('Change:','₱'+(txn.change||0).toFixed(2))}`:'' }
