@@ -3323,7 +3323,7 @@ document.getElementById('adminTabs').addEventListener('click',e=>{
   else renderTabContent(id);
 });
 function renderTabContent(tab){
-  if(tab==='dashboard')renderDashboard();
+  if(tab==='dashboard')renderDashboard().then(()=>renderChannelDash()).catch(()=>{});
   else if(tab==='sales'){renderSalesLog();startSalesLogAutoRefresh();}
   else if(tab==='daily')renderDailyReportForm();
   else if(tab==='expenses')renderExpenses();
@@ -3816,6 +3816,96 @@ async function deleteExpense(id,dateKey){
 }
 
 // ══════ DASHBOARD ══════
+// ══════ STORE vs ONLINE dashboard (Power Dashboard section) ══════
+// Colors: Store = blue #2a78d6, Online = orange #eb6834 (validated for color-blind separation; every number also has a text label).
+const CH_COL={store:'#2a78d6',online:'#eb6834'};
+let chanDays=14;
+function chanSetDays(n){chanDays=n;renderChannelDash();}
+async function renderChannelDash(){
+  const host=document.getElementById('chanDash');if(!host)return;
+  host.innerHTML='<div class="card" style="text-align:center;color:#bbb;padding:30px">Loading Store vs Online…</div>';
+  const today=getTodayKey(), mk=today.slice(0,7); // Manila month (getMonthKey() is UTC)
+  const start=new Date(today+'T00:00:00Z');start.setUTCDate(start.getUTCDate()-(chanDays-1));
+  const startKey=start.toISOString().slice(0,10);
+  const fromKey=startKey<mk+'-01'?startKey:mk+'-01';
+  let txns,oo;
+  try{
+    [txns,oo]=await Promise.all([
+      sbPaginateAll((f,t)=>sb.from('transactions').select('ts,total,channel,payment_method').eq('is_voided',false).gte('ts',fromKey+'T00:00:00+08:00').lte('ts',today+'T23:59:59.999+08:00').order('ts').order('id').range(f,t)),
+      sb.from('online_orders').select('status,order_type,total,delivery_fee,items,created_at,customer_name').gte('created_at',mk+'-01T00:00:00+08:00').then(r=>(r.data||[]).filter(o=>!String(o.customer_name||'').startsWith('[TEST]')))
+    ]);
+  }catch(e){host.innerHTML='<div class="card" style="color:#c0392b;font-weight:700">⚠️ Hindi ma-load ang Store vs Online. I-refresh.</div>';return;}
+  const on=t=>t.channel==='online';
+  const sum=a=>a.reduce((s,t)=>s+(t.total||0),0);
+  const dayTx=txns.filter(t=>manilaDateKey(t.ts)===today), monTx=txns.filter(t=>manilaDateKey(t.ts)>=mk+'-01');
+  const kp=(arr)=>{const s=arr.filter(t=>!on(t)),o=arr.filter(on);return{s:sum(s),o:sum(o),sn:s.length,on:o.length};};
+  const D=kp(dayTx),M=kp(monTx);
+  const pct=(a,b)=>a+b>0?Math.round(a/(a+b)*1000)/10:0;
+  // daily series
+  const days=[];for(let i=0;i<chanDays;i++){const d=new Date(startKey+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+i);days.push(d.toISOString().slice(0,10));}
+  const series=days.map(dk=>{const a=txns.filter(t=>manilaDateKey(t.ts)===dk);return{dk,s:sum(a.filter(t=>!on(t))),o:sum(a.filter(on)),n:a.filter(on).length};});
+  const maxV=Math.max(1,...series.map(r=>r.s+r.o));
+  // nice axis max
+  const step=Math.pow(10,Math.floor(Math.log10(maxV)));const niceMax=Math.ceil(maxV/step)*step;
+  const W=760,H=240,pl=56,pr=10,pt=12,pb=34,cw=W-pl-pr,chh=H-pt-pb,bw=Math.max(6,cw/chanDays*0.62),gap=2;
+  const y=v=>pt+chh-(v/niceMax)*chh;
+  const lbl=dk=>new Date(dk+'T00:00:00Z').toLocaleDateString('en-PH',{month:'short',day:'numeric',timeZone:'UTC'});
+  const every=chanDays>21?7:chanDays>10?2:1;
+  let svg=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Daily sales, Store vs Online, last ${chanDays} days" style="display:block;font-family:inherit">`;
+  for(let g=0;g<=4;g++){const v=niceMax*g/4,yy=y(v);svg+=`<line x1="${pl}" x2="${W-pr}" y1="${yy}" y2="${yy}" stroke="#ececec" stroke-width="1"/><text x="${pl-6}" y="${yy+4}" text-anchor="end" font-size="10" fill="#888">₱${v>=1000?(v/1000).toFixed(v%1000?1:0)+'k':v}</text>`;}
+  series.forEach((r,i)=>{
+    const cx=pl+cw*(i+.5)/chanDays,x=cx-bw/2;
+    const hs=(r.s/niceMax)*chh,ho=(r.o/niceMax)*chh,yb=pt+chh;
+    const tip=`${lbl(r.dk)}: Store ${fmt(r.s)} · Online ${fmt(r.o)} (${r.n} order${r.n===1?'':'s'}) · Total ${fmt(r.s+r.o)}`;
+    svg+=`<g class="chbar"><title>${tip}</title><rect x="${cx-cw/chanDays/2}" y="${pt}" width="${cw/chanDays}" height="${chh}" fill="transparent"/>`;
+    if(hs>0)svg+=`<rect x="${x}" y="${yb-hs}" width="${bw}" height="${hs}" fill="${CH_COL.store}" rx="${ho>0?0:3}"/>`;
+    if(ho>0)svg+=`<rect x="${x}" y="${yb-hs-ho-(hs>0?gap:0)}" width="${bw}" height="${Math.max(ho-0,1.5)}" fill="${CH_COL.online}" rx="3"/>`;
+    svg+='</g>';
+    if(i%every===0||i===chanDays-1)svg+=`<text x="${cx}" y="${H-12}" text-anchor="middle" font-size="10" fill="#888">${lbl(r.dk)}</text>`;
+  });
+  svg+=`<line x1="${pl}" x2="${W-pr}" y1="${pt+chh}" y2="${pt+chh}" stroke="#ccc"/></svg>`;
+  // online orders funnel (this month)
+  const cnt=st=>oo.filter(o=>st.includes(o.status)).length;
+  const done=cnt(['completed']),act=cnt(['new','accepted','ready','out_for_delivery']),rej=cnt(['rejected','cancelled']);
+  const del=oo.filter(o=>o.order_type==='delivery'&&!['rejected','cancelled'].includes(o.status)).length,pick=oo.filter(o=>o.order_type==='pickup'&&!['rejected','cancelled'].includes(o.status)).length;
+  const avgS=M.sn?M.s/M.sn:0,avgO=M.on?M.o/M.on:0;
+  const itm={};oo.filter(o=>!['rejected','cancelled'].includes(o.status)).forEach(o=>(o.items||[]).forEach(i=>{itm[i.name]=(itm[i.name]||0)+(i.qty||0);}));
+  const topO=Object.entries(itm).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const tile=(label,val,sub,col)=>`<div class="metric" style="border-top:3px solid ${col}"><div class="metric-val" style="font-size:20px">${val}</div><div class="metric-lbl">${label}</div>${sub?`<div style="font-size:10px;color:var(--muted);margin-top:2px">${sub}</div>`:''}</div>`;
+  const split=(s,o)=>{const p=pct(o,s);return `<div style="display:flex;height:14px;border-radius:7px;overflow:hidden;gap:2px;background:#fff" aria-label="Online share ${p}%"><div style="flex:${s||0.0001};background:${CH_COL.store}"></div><div style="flex:${o||0.0001};background:${CH_COL.online}"></div></div><div style="display:flex;justify-content:space-between;font-size:11px;margin-top:4px"><span>🏪 Store <b>${(100-p).toFixed(1)}%</b></span><span>🛵 Online <b>${p.toFixed(1)}%</b></span></div>`;};
+  const dbtn=n=>`<button onclick="chanSetDays(${n})" style="padding:5px 11px;border-radius:7px;border:1px solid ${chanDays===n?'var(--red)':'var(--border)'};background:${chanDays===n?'var(--red-light)':'#fff'};color:${chanDays===n?'var(--red)':'var(--text)'};font-weight:800;font-size:11px;cursor:pointer">${n} araw</button>`;
+  host.innerHTML=`
+  <div style="font-size:10px;font-weight:800;letter-spacing:1.5px;color:var(--muted);margin-bottom:8px">🏪 STORE vs 🛵 ONLINE (FACEBOOK)</div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:10px">
+    ${tile('🏪 Store — Ngayon',fmt(D.s),D.sn+' resibo',CH_COL.store)}
+    ${tile('🛵 Online — Ngayon',fmt(D.o),D.on+' order'+(D.on===1?'':'s'),CH_COL.online)}
+    ${tile('🏪 Store — Buwan',fmt(M.s),M.sn+' resibo · avg '+fmt(avgS),CH_COL.store)}
+    ${tile('🛵 Online — Buwan',fmt(M.o),M.on+' order'+(M.on===1?'':'s')+' · avg '+fmt(avgO),CH_COL.online)}
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:10px">
+    <div class="card" style="margin:0"><div class="card-title">Hati ngayong araw</div>${split(D.s,D.o)}</div>
+    <div class="card" style="margin:0"><div class="card-title">Hati ngayong buwan</div>${split(M.s,M.o)}</div>
+  </div>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px">
+      <div class="card-title" style="margin:0">Benta bawat araw</div>
+      <div style="display:flex;gap:6px">${dbtn(7)}${dbtn(14)}${dbtn(30)}</div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11px;margin-bottom:4px"><span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${CH_COL.store};vertical-align:-1px"></span> Store</span><span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${CH_COL.online};vertical-align:-1px"></span> Online (FB)</span><span style="color:var(--muted)">Itapat o pindutin ang bar para sa detalye</span></div>
+    ${svg}
+    <details style="margin-top:6px"><summary style="font-size:11px;color:var(--muted);cursor:pointer">Ipakita bilang table</summary>
+      <table style="width:100%;font-size:11px;border-collapse:collapse;margin-top:6px"><tr style="text-align:right;color:var(--muted)"><th style="text-align:left">Araw</th><th>Store</th><th>Online</th><th>Online orders</th><th>Total</th></tr>
+      ${series.slice().reverse().map(r=>`<tr style="text-align:right;border-top:1px solid #f0f0f0"><td style="text-align:left">${lbl(r.dk)}</td><td>${fmt(r.s)}</td><td>${fmt(r.o)}</td><td>${r.n}</td><td><b>${fmt(r.s+r.o)}</b></td></tr>`).join('')}</table>
+    </details>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:20px">
+    <div class="card" style="margin:0"><div class="card-title">Online orders ngayong buwan</div>
+      <div style="font-size:13px;line-height:1.9">📥 Natanggap: <b>${oo.length}</b><br>🎉 Completed: <b>${done}</b> · ⏳ Aktibo: <b>${act}</b> · ❌ Rejected: <b>${rej}</b><br>🛵 Delivery: <b>${del}</b> · 🏪 Pickup: <b>${pick}</b></div></div>
+    <div class="card" style="margin:0"><div class="card-title">Top online items (buwan)</div>
+      ${topO.length?topO.map(([n,q],i)=>`<div style="display:flex;justify-content:space-between;font-size:12px;padding:3px 0;border-bottom:1px solid #f4f4f4"><span>${i+1}. ${ooEsc?ooEsc(n):n}</span><b>${q}</b></div>`).join(''):'<div style="font-size:12px;color:#bbb">Wala pang online order ngayong buwan.</div>'}</div>
+  </div>`;
+}
+
 async function renderDashboard(){
   document.getElementById('adminBody').innerHTML='<div style="text-align:center;padding:40px;color:#ccc">Loading dashboard...</div>';
   await refreshEmpStatusFromDB();
@@ -3914,8 +4004,9 @@ async function renderDashboard(){
       <div class="red-bar"></div>Power Dashboard
       <span style="font-size:12px;color:var(--muted);font-weight:400">${getManilaNow().toLocaleDateString('en-PH',{weekday:'long',year:'numeric',month:'long',day:'numeric'})}</span>
     </div>
-    <button onclick="renderDashboard()" style="padding:6px 14px;border:1px solid var(--border);border-radius:8px;background:#fff;font-size:12px;font-weight:700;cursor:pointer">🔄 Refresh</button>
+    <button onclick="renderDashboard().then(renderChannelDash)" style="padding:6px 14px;border:1px solid var(--border);border-radius:8px;background:#fff;font-size:12px;font-weight:700;cursor:pointer">🔄 Refresh</button>
   </div>
+  <div id="chanDash"></div>
 
   <!-- WHO'S ON DUTY (live, from actual time_records) -->
   <div style="font-size:10px;font-weight:800;letter-spacing:1.5px;color:var(--muted);margin-bottom:8px">WHO'S ON DUTY NGAYON</div>
