@@ -8925,7 +8925,7 @@ function openOnlineInbox(){document.getElementById('onlineModal').classList.add(
 const OO_LBL={new:['🆕 BAGO','#c0392b'],accepted:['👨‍🍳 Niluluto','#2471a3'],ready:['✅ Ready','#1e8449'],out_for_delivery:['🛵 Nasa rider','#7d3c98']};
 async function loadOnlineOrders(){
   const el=document.getElementById('onlineList');
-  const{data,error}=await sb.from('online_orders').select('id,created_at,promo_discount,order_code,customer_name,customer_phone,order_type,delivery_address,delivery_landmark,delivery_fee,delivery_lat,delivery_lng,delivery_km,notes,items,total,payment_method,payment_ref,status,txn_or_num,rider_note').in('status',OO_ACTIVE).order('created_at',{ascending:true});
+  const{data,error}=await sb.from('online_orders').select('id,created_at,promo_discount,order_code,customer_name,customer_phone,order_type,delivery_address,delivery_landmark,delivery_fee,delivery_lat,delivery_lng,delivery_km,notes,items,total,payment_method,payment_ref,status,txn_or_num,rider_note,lalamove_order_id,lalamove_status,lalamove_share_link,lalamove_fee,lalamove_driver,lalamove_env').in('status',OO_ACTIVE).order('created_at',{ascending:true});
   if(error){el.innerHTML='<div style="padding:20px;color:#c0392b">Hindi ma-load: '+ooEsc(error.message)+'</div>';return;}
   if(!data.length){el.innerHTML='<div style="text-align:center;padding:30px;color:#aaa">Walang aktibong online order.</div>';return;}
   el.innerHTML=data.map(o=>{
@@ -8935,7 +8935,7 @@ async function loadOnlineOrders(){
     const B=(txt,fn,bg)=>`<button class="mbtn primary" style="flex:1;padding:10px;${bg?'background:'+bg:''}" onclick="${fn}">${txt}</button>`;
     if(o.status==='new')btns=B('✅ Accept → POS',`ooAccept('${o.id}')`,'var(--green)')+B('❌ Reject',`ooReject('${o.id}')`,'#c0392b');
     else if(o.status==='accepted')btns=(o.txn_or_num?'':B('💳 Load sa POS',`ooAccept('${o.id}',true)`,'var(--green)'))+B('✅ Ready na',`ooSet('${o.id}','ready')`);
-    else if(o.status==='ready')btns=o.order_type==='delivery'?B('🛵 Out for delivery',`ooRider('${o.id}')`):B('🎉 Nakuha na (Complete)',`ooSet('${o.id}','completed')`);
+    else if(o.status==='ready')btns=o.order_type==='delivery'?B('🛵 Out for delivery (manual)',`ooRider('${o.id}')`,'#7d3c98'):B('🎉 Nakuha na (Complete)',`ooSet('${o.id}','completed')`);
     else if(o.status==='out_for_delivery')btns=B('🎉 Delivered (Complete)',`ooSet('${o.id}','completed')`);
     return `<div style="border:2px solid ${l[1]};border-radius:12px;padding:12px;margin-bottom:10px">
       <div style="display:flex;justify-content:space-between;font-weight:900"><span>${ooEsc(o.order_code)} · ${t}</span><span style="color:${l[1]}">${l[0]}</span></div>
@@ -8944,9 +8944,71 @@ async function loadOnlineOrders(){
       <div style="font-size:13px;margin:8px 0;padding:8px;background:#f7f7f7;border-radius:8px">${items}${o.notes?'<br><i>📝 '+ooEsc(o.notes)+'</i>':''}</div>
       ${Number(o.promo_discount)>0?'<div style="font-size:12px;color:var(--green);font-weight:800">🎉 Promo 30% (unang order): -'+fmt(o.promo_discount)+'</div>':''}<div style="display:flex;justify-content:space-between;font-size:13px"><b>Total ${fmt(o.total)}</b><span>${ooEsc((o.payment_method||'').toUpperCase())} · Ref: <b>${ooEsc(o.payment_ref)}</b></span></div>
       ${o.rider_note?'<div style="font-size:12px">Rider: '+ooEsc(o.rider_note)+'</div>':''}
+      ${o.order_type==='delivery'&&['accepted','ready','out_for_delivery'].includes(o.status)?llBlock(o):''}
       <div style="display:flex;gap:8px;margin-top:10px"><button class="mbtn secondary" style="padding:10px" onclick="ooProof('${o.id}')">🧾 Proof</button>${btns}</div></div>`;
   }).join('');
 }
+// ══════ LALAMOVE (one-click rider booking through the 'lalamove' edge function; API keys stay on the server) ══════
+const LL_ACTIVE=['ASSIGNING_DRIVER','ON_GOING','PICKED_UP'];
+const LL_LBL={ASSIGNING_DRIVER:['🔎 Naghahanap ng rider','#b9770e'],ON_GOING:['🛵 Papunta sa tindahan','#2471a3'],PICKED_UP:['📦 Nasa rider na','#7d3c98'],COMPLETED:['✅ Na-deliver','#1e8449'],CANCELED:['✖ Na-cancel','#c0392b'],REJECTED:['✖ Na-reject ng Lalamove','#c0392b'],EXPIRED:['⌛ Walang nakuhang rider','#c0392b']};
+let llCfg=null,llBusy={},llLastRefresh={};
+async function llConfig(){if(llCfg)return llCfg;try{const{data}=await sb.functions.invoke('lalamove',{body:{action:'config'}});llCfg=data||{configured:false};}catch(e){llCfg={configured:false};}return llCfg;}
+async function llCall(body){const{data,error}=await sb.functions.invoke('lalamove',{body});if(error){let m=error.message;try{const j=await error.context.json();if(j&&j.error)m=j.error;}catch(e){}throw new Error(m);}if(data&&data.error)throw new Error(data.error);return data;}
+function llBlock(o){
+  const st=o.lalamove_status,active=LL_ACTIVE.includes(st),l=LL_LBL[st];
+  const d=o.lalamove_driver||{};
+  let h='<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#fff7f0;border:1px solid #f5cba7;font-size:12px">';
+  if(o.lalamove_order_id){
+    h+=`<div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><b>Lalamove${o.lalamove_env==='sandbox'?' (TEST/sandbox)':''}</b><b style="color:${l?l[1]:'#555'}">${l?l[0]:ooEsc(st||'')}</b></div>`;
+    if(d.name)h+=`<div>🧑 ${ooEsc(d.name)}${d.plateNumber?' · '+ooEsc(d.plateNumber):''}${d.phone?` · <a href="tel:${ooEsc(d.phone)}">${ooEsc(d.phone)}</a>`:''}</div>`;
+    if(o.lalamove_fee)h+=`<div>Singil ng Lalamove: <b>${fmt(o.lalamove_fee)}</b> · Binayaran ng customer: ${fmt(o.delivery_fee||0)}</div>`;
+    if(o.lalamove_share_link)h+=`<div><a href="${ooEsc(o.lalamove_share_link)}" target="_blank" rel="noopener" style="font-weight:800">📍 I-track ang rider</a></div>`;
+  }
+  h+='<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">';
+  if(active){
+    h+=`<button class="mbtn secondary" style="padding:8px;flex:1" onclick="llRefresh('${o.id}')">🔄 Status ng rider</button><button class="mbtn secondary" style="padding:8px;color:#c0392b" onclick="llCancel('${o.id}')">✖ Cancel booking</button>`;
+  }else if(o.status!=='out_for_delivery'||!o.lalamove_order_id||['CANCELED','REJECTED','EXPIRED'].includes(st)){
+    h+=`<button class="mbtn primary" style="padding:10px;flex:1;background:#f16622" onclick="llBook('${o.id}')">${o.lalamove_order_id?'🔁 I-book ulit sa Lalamove':'🛵 Book Lalamove'}</button>`;
+  }
+  return h+'</div></div>';
+}
+async function llBook(id){
+  if(llBusy[id])return;
+  const cfg=await llConfig();
+  if(!cfg.configured){alert('Hindi pa naka-setup ang Lalamove.\n\nIlagay ang LALAMOVE_API_KEY at LALAMOVE_API_SECRET sa Supabase (Edge Functions → Secrets), pati ang LALAMOVE_SENDER_PHONE (contact number ng tindahan).\n\nHabang wala pa, i-book muna sa Lalamove app at pindutin ang "Out for delivery (manual)".');return;}
+  llBusy[id]=true;showToast('Kumukuha ng presyo sa Lalamove…',4000);
+  try{
+    const q=await llCall({action:'quote',order_id:id});
+    const diff=q.total-q.customerPaid;
+    const msg=`${q.env==='sandbox'?'🧪 SANDBOX (test lang, walang totoong rider)\n\n':''}Singil ng Lalamove: ₱${q.total.toFixed(2)}\nBinayaran ng customer: ₱${q.customerPaid.toFixed(2)}${diff>0?`\n⚠️ Kulang ng ₱${diff.toFixed(2)} (sagot ng tindahan)`:''}\n\nI-book na ang rider?`;
+    if(!confirm(msg))return;
+    const r=await llCall({action:'place',order_id:id,quotation_id:q.quotationId,sender_stop_id:q.senderStopId,recipient_stop_id:q.recipientStopId});
+    showToast('✅ Naka-book sa Lalamove. Naghahanap ng rider…',6000);
+  }catch(e){alert('Hindi ma-book sa Lalamove:\n'+e.message);}
+  finally{llBusy[id]=false;loadOnlineOrders();}
+}
+async function llRefresh(id,silent){
+  if(llBusy[id])return;llBusy[id]=true;
+  try{const r=await llCall({action:'refresh',order_id:id});llLastRefresh[id]=Date.now();
+    if(!silent)showToast('Lalamove: '+((LL_LBL[r.status]||[r.status])[0]),4000);
+    if(['CANCELED','REJECTED','EXPIRED'].includes(r.status)){ooBeep();showToast('⚠️ Lalamove: '+(LL_LBL[r.status]||[r.status])[0]+' — i-book ulit.',8000);}
+  }catch(e){if(!silent)alert('Hindi ma-check ang Lalamove:\n'+e.message);}
+  finally{llBusy[id]=false;if(!silent)loadOnlineOrders();}
+}
+async function llCancel(id){
+  if(!confirm('I-cancel ang Lalamove booking? (Puwedeng may cancellation fee ang Lalamove kapag may rider na.)'))return;
+  try{await llCall({action:'cancel',order_id:id});showToast('Na-cancel ang Lalamove booking.',5000);}catch(e){alert('Hindi ma-cancel:\n'+e.message);}
+  loadOnlineOrders();
+}
+// While the inbox is open, check active Lalamove bookings every 30 seconds (rider found, picked up, delivered, cancelled).
+setInterval(async()=>{
+  const m=document.getElementById('onlineModal');if(!m||!m.classList.contains('open'))return;
+  try{const{data}=await sb.from('online_orders').select('id,lalamove_status').not('lalamove_order_id','is',null).in('status',OO_ACTIVE);
+    const act=(data||[]).filter(o=>LL_ACTIVE.includes(o.lalamove_status)&&Date.now()-(llLastRefresh[o.id]||0)>28000);
+    for(const o of act)await llRefresh(o.id,true);
+    if(act.length)loadOnlineOrders();
+  }catch(e){}
+},30000);
 async function ooProof(id){
   const{data}=await sb.from('online_orders').select('payment_proof').eq('id',id).single();
   if(!data||!data.payment_proof){showToast('Walang proof');return;}
