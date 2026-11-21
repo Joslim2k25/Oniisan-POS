@@ -8925,7 +8925,7 @@ function openOnlineInbox(){document.getElementById('onlineModal').classList.add(
 const OO_LBL={new:['🆕 BAGO','#c0392b'],accepted:['👨‍🍳 Niluluto','#2471a3'],ready:['✅ Ready','#1e8449'],out_for_delivery:['🛵 Nasa rider','#7d3c98']};
 async function loadOnlineOrders(){
   const el=document.getElementById('onlineList');
-  const{data,error}=await sb.from('online_orders').select('id,created_at,promo_discount,order_code,customer_name,customer_phone,order_type,delivery_address,delivery_landmark,delivery_fee,delivery_lat,delivery_lng,delivery_km,notes,items,total,payment_method,payment_ref,status,txn_or_num,rider_note,lalamove_order_id,lalamove_status,lalamove_share_link,lalamove_fee,lalamove_driver,lalamove_env').in('status',OO_ACTIVE).order('created_at',{ascending:true});
+  const{data,error}=await sb.from('online_orders').select('id,created_at,promo_discount,order_code,customer_name,customer_phone,order_type,delivery_address,delivery_landmark,delivery_fee,delivery_lat,delivery_lng,delivery_km,notes,items,total,payment_method,payment_ref,status,txn_or_num,rider_note,lalamove_order_id,lalamove_status,lalamove_share_link,lalamove_fee,lalamove_driver,lalamove_env,courier,courier_tracking_link').in('status',OO_ACTIVE).order('created_at',{ascending:true});
   if(error){el.innerHTML='<div style="padding:20px;color:#c0392b">Hindi ma-load: '+ooEsc(error.message)+'</div>';return;}
   if(!data.length){el.innerHTML='<div style="text-align:center;padding:30px;color:#aaa">Walang aktibong online order.</div>';return;}
   el.innerHTML=data.map(o=>{
@@ -8964,7 +8964,9 @@ function llBlock(o){
     if(o.lalamove_fee)h+=`<div>Singil ng Lalamove: <b>${fmt(o.lalamove_fee)}</b> · Binayaran ng customer: ${fmt(o.delivery_fee||0)}</div>`;
     if(o.lalamove_share_link)h+=`<div><a href="${ooEsc(o.lalamove_share_link)}" target="_blank" rel="noopener" style="font-weight:800">📍 I-track ang rider</a></div>`;
   }
+  if(!o.lalamove_order_id&&o.courier){const cn=COURIER_NAMES[o.courier]||o.courier;h+=`<div><b>${ooEsc(cn)}</b>${o.courier_tracking_link?` · <a href="${ooEsc(o.courier_tracking_link)}" target="_blank" rel="noopener" style="font-weight:800">📍 Tracking</a>`:''}</div>`;}
   h+='<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">';
+  h+=`<button class="mbtn secondary" style="padding:8px" onclick="courierCopy('${o.id}')" title="Kopyahin ang pickup, drop-off, pin at customer para i-paste sa Grab o Lalamove app">📋 Kopyahin (Grab/Lalamove app)</button>`;
   if(active){
     h+=`<button class="mbtn secondary" style="padding:8px;flex:1" onclick="llRefresh('${o.id}')">🔄 Status ng rider</button><button class="mbtn secondary" style="padding:8px;color:#c0392b" onclick="llCancel('${o.id}')">✖ Cancel booking</button>`;
   }else if(o.status!=='out_for_delivery'||!o.lalamove_order_id||['CANCELED','REJECTED','EXPIRED'].includes(st)){
@@ -8983,6 +8985,7 @@ async function llBook(id){
     const msg=`${q.env==='sandbox'?'🧪 SANDBOX (test lang, walang totoong rider)\n\n':''}Singil ng Lalamove: ₱${q.total.toFixed(2)}\nBinayaran ng customer: ₱${q.customerPaid.toFixed(2)}${diff>0?`\n⚠️ Kulang ng ₱${diff.toFixed(2)} (sagot ng tindahan)`:''}\n\nI-book na ang rider?`;
     if(!confirm(msg))return;
     const r=await llCall({action:'place',order_id:id,quotation_id:q.quotationId,sender_stop_id:q.senderStopId,recipient_stop_id:q.recipientStopId});
+    try{await sb.from('online_orders').update({courier:'lalamove_api',courier_tracking_link:r.shareLink||null}).eq('id',id);}catch(e){}
     showToast('✅ Naka-book sa Lalamove. Naghahanap ng rider…',6000);
   }catch(e){alert('Hindi ma-book sa Lalamove:\n'+e.message);}
   finally{llBusy[id]=false;loadOnlineOrders();}
@@ -9058,10 +9061,48 @@ async function ooReject(id){
   await ooSet(id,'rejected',{reject_reason:r.trim()||'Hindi natuloy ang order.'});
   showToast('❌ Na-reject. I-refund ang GCash/Maya ng customer.',6000);
 }
-async function ooRider(id){
-  const r=prompt('Pangalan/number ng rider (opsyonal):','');
-  if(r===null)return;
-  await ooSet(id,'out_for_delivery',{rider_note:r.trim()||null});
+// ── Manual courier booking (Grab / Lalamove app / own rider): record who is delivering + tracking link for the customer ──
+const COURIER_NAMES={lalamove_api:'Lalamove',lalamove:'Lalamove (app)',grabexpress:'GrabExpress',own_rider:'Sariling rider',other:'Iba pang courier'};
+const STORE_PICKUP='Oniisan Tempura, 2nd Level Food Court, Building B, SM City Bicutan, Doña Soledad Ave., Parañaque City';
+async function courierCopy(id){
+  const{data:o,error}=await sb.from('online_orders').select('order_code,customer_name,customer_phone,delivery_address,delivery_landmark,delivery_lat,delivery_lng,items,notes').eq('id',id).single();
+  if(error||!o){alert('Hindi ma-load ang order.');return;}
+  const n=(o.items||[]).reduce((s,i)=>s+(i.qty||0),0);
+  const txt=[`PICKUP: ${STORE_PICKUP}`,
+    `DROP-OFF: ${o.delivery_address||''}${o.delivery_landmark?' (Landmark: '+o.delivery_landmark+')':''}`,
+    o.delivery_lat?`PIN: https://www.google.com/maps?q=${Number(o.delivery_lat)},${Number(o.delivery_lng)}`:'',
+    `RECIPIENT: ${String(o.customer_name||'').replace(/^\[TEST\]\s*/,'')} · ${o.customer_phone}`,
+    `ITEM: Pagkain (${n} item${n>1?'s':''}) · Order ${o.order_code}`,
+    o.notes?`NOTE: ${o.notes}`:''].filter(Boolean).join('\n');
+  try{await navigator.clipboard.writeText(txt);showToast('📋 Nakopya! Buksan ang Grab o Lalamove app at i-paste.',6000);}
+  catch(e){prompt('Kopyahin ito (Ctrl+C / long-press):',txt);}
+}
+function ooRider(id){
+  const old=document.getElementById('courierModal');if(old)old.remove();
+  const m=document.createElement('div');m.id='courierModal';
+  m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px';
+  const opt=(v,l)=>`<label style="display:flex;gap:8px;align-items:center;padding:9px 10px;border:2px solid var(--border);border-radius:10px;cursor:pointer;font-weight:800;font-size:13px"><input type="radio" name="courierPick" value="${v}" ${v==='lalamove'?'checked':''}/> ${l}</label>`;
+  m.innerHTML=`<div style="background:#fff;border-radius:16px;padding:18px;width:100%;max-width:420px;max-height:92vh;overflow:auto">
+    <div style="font-size:16px;font-weight:900;margin-bottom:10px">🛵 Sino ang magde-deliver?</div>
+    <div style="display:grid;gap:6px">${opt('lalamove','🟠 Lalamove (sa app)')}${opt('grabexpress','🟢 GrabExpress (sa app)')}${opt('own_rider','🛵 Sariling rider')}${opt('other','Iba pa')}</div>
+    <div style="font-size:12px;font-weight:800;margin:12px 0 4px">Rider (pangalan · plate · number) — opsyonal</div>
+    <input id="courierRider" class="minput" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:10px" placeholder="Juan · ABC 123 · 0917…"/>
+    <div style="font-size:12px;font-weight:800;margin:10px 0 4px">Tracking link mula sa Grab/Lalamove — opsyonal</div>
+    <input id="courierLink" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:10px" placeholder="https://…" inputmode="url"/>
+    <div style="font-size:11px;color:#777;margin-top:4px">Makikita ng customer ang link sa order page niya.</div>
+    <div style="display:flex;gap:8px;margin-top:14px">
+      <button class="mbtn secondary" style="flex:1;padding:11px" onclick="document.getElementById('courierModal').remove()">Cancel</button>
+      <button class="mbtn primary" style="flex:2;padding:11px;background:var(--green)" onclick="courierSave('${id}')">✅ Out for delivery</button>
+    </div></div>`;
+  document.body.appendChild(m);
+}
+async function courierSave(id){
+  const c=(document.querySelector('input[name="courierPick"]:checked')||{}).value||'other';
+  const rider=document.getElementById('courierRider').value.trim();
+  let link=document.getElementById('courierLink').value.trim();
+  if(link&&!/^https:\/\//i.test(link)){alert('Dapat nagsisimula sa https:// ang tracking link.');return;}
+  document.getElementById('courierModal').remove();
+  await ooSet(id,'out_for_delivery',{courier:c,courier_tracking_link:link||null,rider_note:[COURIER_NAMES[c],rider].filter(Boolean).join(' — ')});
 }
 async function onlineOrderCharged(txn){
   const o=window._onlineOrder;window._onlineOrder=null;if(!o)return;
