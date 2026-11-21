@@ -146,8 +146,10 @@ const CFG={
   store:{lat:14.4870683,lng:121.0440722},
   maxKm:8,                                    // pinakamalayong delivery (road km)
   minOrder:300,                               // minimum order (₱) para sa DELIVERY, pagkain lang (bago ang discount). Pickup: walang minimum.
-  gcash:{number:'', name:'', qr:''},          // GCash number, pangalan ng account, QR image (data URL / link)
-  maya:{number:'',  name:'', qr:''},          // Maya
+  // Pansamantala: QR Ph ng LIMJOE LEMONY JUICE STATION (Netbank). Puwedeng i-scan ng GCash, Maya o kahit anong bank app,
+  // kaya iisang QR ang gamit ng dalawang button (ang pinili ng customer = app na ginamit niya sa pagbayad).
+  gcash:{number:'Netbank ***-***-02064-0', name:'LIMJOE LEMONY JUICE STATION', qr:'/img/pay-qrph.png'},
+  maya:{number:'Netbank ***-***-02064-0',  name:'LIMJOE LEMONY JUICE STATION', qr:'/img/pay-qrph.png'},
   skipCats:['packaging','take_out']
 };
 const SUPA_URL='https://edbneihfxiwkvczjecei.supabase.co';
@@ -315,7 +317,7 @@ function setPM(m){
   document.getElementById('pmGcash').style.display=payReady('gcash')?'':'none';document.getElementById('pmMaya').style.display=payReady('maya')?'':'none';
   const c=CFG[m];
   if(TEST&&!(c&&c.number)){document.getElementById('payBox').innerHTML='<div style="font-size:12px;font-weight:800">🧪 TEST — dito lalabas ang '+(m==='gcash'?'GCash':'Maya')+' number, pangalan at QR ng Oniisan. Walang totoong bayad. Ilagay ang kahit anong reference no. (hal. 1234) at kahit anong larawan.</div>';return;}
-  document.getElementById('payBox').innerHTML=`<div style="font-size:12px;font-weight:800">I-send sa ${m==='gcash'?'GCash':'Maya'}</div>${c.qr?`<img src="${esc(c.qr)}" alt="QR"/>`:''}<div class="num">${esc(c.number)}</div><div style="font-weight:800">${esc(c.name)}</div><div style="font-size:12px;margin-top:4px">Eksaktong halaga: <b>${peso(sub()+fee())}</b></div>`;
+  document.getElementById('payBox').innerHTML=`<div style="font-size:12px;font-weight:800">I-scan ang QR gamit ang ${m==='gcash'?'GCash':'Maya'} (QR Ph — puwede rin ang bank app)</div>${c.qr?`<img src="${esc(c.qr)}" alt="QR Ph para sa bayad"/><div style="font-size:11px;margin-top:4px">Nasa cellphone ka? I-screenshot ang QR, tapos sa ${m==='gcash'?'GCash: <b>Pay QR → Upload QR</b>':'Maya: <b>Scan → Upload QR</b>'}.</div>`:''}<div class="num">${esc(c.number)}</div><div style="font-weight:800">${esc(c.name)}</div><div style="font-size:11px;margin-top:2px">ℹ️ Ito ang tamang pangalan na lalabas sa pagbayad para sa Oniisan Tempura.</div><div style="font-size:12px;margin-top:4px">Eksaktong halaga: <b>${peso(sub()+fee())}</b></div>`;
 }
 function onProof(inp){
   const e=document.getElementById('err2');e.textContent='';
