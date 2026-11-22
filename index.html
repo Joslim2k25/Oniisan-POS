@@ -673,7 +673,7 @@ button{cursor:pointer;font-family:inherit}
             <option value="none">None</option>
             <option value="pwd">PWD (20%)</option>
             <option value="senior">Senior (20%)</option>
-            <option value="staff">Staff Meal (15%)</option>
+            <option value="staff">Staff Meal (20%)</option>
             <option value="sm_emp">SM Employee (20%)</option>
             <option value="oniisan_emp">Oniisan Employee (20%)</option>
             <option value="online" hidden>Online promo 30%</option>
@@ -3440,7 +3440,7 @@ window.addEventListener('online',checkForAppUpdate);
 const roundCents=n=>Math.round((n+Number.EPSILON)*100)/100;
 const CASHLESS_METHODS=['gcash','maya','gotyme','card','grabfood','foodpanda'];
 const cashlessTotalOf=txns=>txns.filter(t=>CASHLESS_METHODS.includes(t.payment_method)).reduce((s,t)=>s+(t.total||0),0);
-const DISC_NAMES={pwd:'PWD',senior:'Senior',staff:'Staff Meal 15%',sm_emp:'SM Employee 20%',oniisan_emp:'Oniisan Employee 20%',online:'Online promo 30%'};
+const DISC_NAMES={pwd:'PWD',senior:'Senior',staff:'Staff Meal 20%',sm_emp:'SM Employee 20%',oniisan_emp:'Oniisan Employee 20%',online:'Online promo 30%'};
 const discName=d=>DISC_NAMES[d]||String(d||'').toUpperCase();
 function discountSplit(t){
   const r=t.discount_amount||0;
@@ -6466,7 +6466,7 @@ function buildReadingContent(txns,now,type,exps,smRental,cashInfo){
   </div>
   ${divider('Discount Summary')}
   <div style="font-size:11px;margin-bottom:6px">
-    ${[['senior','Senior (20%)'],['pwd','PWD (20%)'],['staff','Staff Meal (15%)'],['sm_emp','SM Employee (20%)'],['oniisan_emp','Oniisan Employee (20%)'],['online','Online promo (30%)']].map(([k,l])=>{const a=txns.filter(t=>t.discount===k);return a.length?line(`${a.length} ${l}`,fmtn(a.reduce((s,t)=>s+(t.discount_amount||0),0))):'';}).join('')}
+    ${[['senior','Senior (20%)'],['pwd','PWD (20%)'],['staff','Staff Meal (20%)'],['sm_emp','SM Employee (20%)'],['oniisan_emp','Oniisan Employee (20%)'],['online','Online promo (30%)']].map(([k,l])=>{const a=txns.filter(t=>t.discount===k);return a.length?line(`${a.length} ${l}`,fmtn(a.reduce((s,t)=>s+(t.discount_amount||0),0))):'';}).join('')}
     ${line('Kabuuang bawas (discount + VAT exemption)',fmtn(split.discount+split.vat))}
     ${line('Less: VAT Exemption',fmtn(split.vat))}
     ${divider()}
@@ -7829,7 +7829,7 @@ function calcDisc(items,discType){
     const vatExclusive=eligibleSubtotal/1.12;const discountAmt=vatExclusive*0.20;const vatRemoved=eligibleSubtotal-vatExclusive;return discountAmt+vatRemoved;
   }
   const eligibleSubtotal=items.filter(i=>isDiscountEligible(i)).reduce((s,i)=>s+(i.price*i.qty),0);
-  if(discType==='staff'){return eligibleSubtotal*0.15;}
+  if(discType==='staff'){return eligibleSubtotal*0.20;} // Staff Meal: 20% (was 15% until 2026-11-22)
   // SM / Oniisan employee: 20% off discount-eligible items (no VAT exemption, like Staff Meal). Needs manager PIN like every discount.
   if(discType==='sm_emp'||discType==='oniisan_emp'){return eligibleSubtotal*0.20;}
   return 0;
@@ -7870,7 +7870,7 @@ function renderOrderPanel(){
     const isChosen=isPwdSel&&String(i.id)===String(discItemKey);
     const isDiscounted=disc==='online'?false:(isPwdSel?isChosen:(disc!=='none'&&eligibleCat));
     const itemDisc=isDiscounted?(isPwdSel?discAmt:calcDisc([i],disc)):0;
-    const rate=disc==='pwd'||disc==='senior'||disc==='sm_emp'||disc==='oniisan_emp'?0.20:disc==='staff'?0.15:0;
+    const rate=disc==='pwd'||disc==='senior'||disc==='sm_emp'||disc==='oniisan_emp'||disc==='staff'?0.20:0;
     const pickBtn=isPwdSel&&eligibleCat?`<button type="button" onclick="selectDiscItem('${i.id}')" style="font-size:9px;font-weight:800;padding:2px 6px;border-radius:4px;margin-left:4px;cursor:pointer;border:1px solid ${isChosen?'var(--green)':'#ccc'};background:${isChosen?'var(--green)':'#fff'};color:${isChosen?'#fff':'#888'}">${isChosen?'✓ 1 PC FOR ID':'Pick as 1 food'}</button>`:'';
     return `<div class="oitem"><div class="oitem-name" style="${isPwdSel&&!eligibleCat?'color:var(--muted)':''}">${i.name}${isPwdSel&&!eligibleCat?'<span style="font-size:9px;background:#fef9e7;color:var(--gold);padding:1px 4px;border-radius:4px;margin-left:4px">NO DISC</span>':''}${!isPwdSel&&!eligibleCat&&disc!=='none'?'<span style="font-size:9px;background:#fef9e7;color:var(--gold);padding:1px 4px;border-radius:4px;margin-left:4px">NO DISC</span>':''}${isDiscounted?`<span style="font-size:9px;background:var(--green-light);color:var(--green);padding:1px 4px;border-radius:4px;margin-left:4px">${isPwdSel?'20% OFF (1 pc)':Math.round(rate*100)+'% OFF'}</span>`:''}${pickBtn}</div>
     <div class="qty-ctrl"><button class="qbtn" onclick="removeItemQty('${i.id}')">−</button><span style="font-size:11px;font-weight:800;min-width:18px;text-align:center">${i.qty}</span><button class="qbtn" onclick="addItem('${i.id}')">+</button></div>
