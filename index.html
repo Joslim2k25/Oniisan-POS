@@ -3846,8 +3846,8 @@ async function renderHourDash(useCache){
   if(!useCache||!hourCache||hourCache.today!==today){
     host.innerHTML='<div class="card" style="text-align:center;color:#bbb;padding:30px">Loading benta bawat oras…</div>';
     try{
-      const rows=await sbPaginateAll((f,t)=>sb.from('transactions').select('ts,total').eq('is_voided',false).gte('ts',fromKey+'T00:00:00+08:00').lte('ts',today+'T23:59:59.999+08:00').order('ts').order('id').range(f,t));
-      hourCache={today,rows:rows.map(t=>({dk:manilaDateKey(t.ts),h:manilaHour(t.ts),v:Number(t.total)||0}))};
+      const rows=await sbPaginateAll((f,t)=>sb.from('transactions').select('ts,total,channel').eq('is_voided',false).gte('ts',fromKey+'T00:00:00+08:00').lte('ts',today+'T23:59:59.999+08:00').order('ts').order('id').range(f,t));
+      hourCache={today,rows:rows.filter(t=>t.channel!=='online').map(t=>({dk:manilaDateKey(t.ts),h:manilaHour(t.ts),v:Number(t.total)||0}))};
     }catch(e){host.innerHTML='<div class="card" style="color:#c0392b;font-weight:700">⚠️ Hindi ma-load ang benta bawat oras. I-refresh.</div>';return;}
   }
   const all=hourCache.rows;
@@ -3908,7 +3908,7 @@ async function renderHourDash(useCache){
      +tile('🐢 Matumal na oras',[...slowSet].sort((a,b)=>a-b).map(hrLbl).join(', '),'3 pinakamababa (10AM–9PM)',C_SLOW)
      +tile('📅 Ngayon hanggang '+hrLbl(nowH),fmt(daySum),'Normal sa ganitong oras: '+fmt(normSoFar)+(normSoFar>0?` (${daySum>=normSoFar?'+':''}${Math.round((daySum-normSoFar)/normSoFar*100)}%)`:''),C_TICK);
   host.innerHTML=`
-  <div style="font-size:10px;font-weight:800;letter-spacing:1.5px;color:var(--muted);margin:6px 0 8px">⏰ HOURLY SALES TRACKER: KAILAN MATUMAL</div>
+  <div style="font-size:10px;font-weight:800;letter-spacing:1.5px;color:var(--muted);margin:6px 0 8px">⏰ HOURLY SALES TRACKER (STORE LANG): KAILAN MATUMAL</div>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:10px">${tiles}</div>
   <div class="card">
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px">
