@@ -9016,7 +9016,13 @@ let tcLastId=0,tcSeenId=0,tcOpen=false,tcMsgs=[],tcBooted=false;
 try{tcSeenId=Number(localStorage.getItem('tc_seen')||0)||0;}catch(e){}
 const tcMe=()=>(currentLoginEmp&&currentLoginEmp.name)||(currentRole==='admin'||currentRole==='owner'?'Admin':'Cashier (POS)');
 const tcEsc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function tcBeep(){try{ooCtx=ooCtx||new (window.AudioContext||window.webkitAudioContext)();const c=ooCtx;if(c.state==='suspended')c.resume();[0,.18].forEach(t=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=t?1320:880;g.gain.value=.3;o.connect(g);g.connect(c.destination);o.start(c.currentTime+t);o.stop(c.currentTime+t+.12);});}catch(e){}}
+// Loud "ding-dong-ding" for chat, repeated every 8 s (up to ~1 min) until someone opens the chat.
+function tcBeep(){try{ooCtx=ooCtx||new (window.AudioContext||window.webkitAudioContext)();const c=ooCtx;if(c.state==='suspended')c.resume();[[0,1047],[.22,784],[.44,1047],[.66,1319]].forEach(([t,f])=>{const o=c.createOscillator(),g=c.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.0001,c.currentTime+t);g.gain.exponentialRampToValueAtTime(.55,c.currentTime+t+.02);g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+t+.2);o.connect(g);g.connect(c.destination);o.start(c.currentTime+t);o.stop(c.currentTime+t+.21);});}catch(e){}}
+let tcRingTimer=null,tcRingCount=0;
+function tcRingStart(){tcRingCount=0;tcBeep();if(tcRingTimer)return;tcRingTimer=setInterval(()=>{if(tcOpen||++tcRingCount>=7){tcRingStop();return;}tcBeep();},8000);}
+function tcRingStop(){if(tcRingTimer)clearInterval(tcRingTimer);tcRingTimer=null;}
+// Browsers only allow sound after the screen is touched once: unlock audio on the first tap/click.
+['pointerdown','keydown','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{try{ooCtx=ooCtx||new (window.AudioContext||window.webkitAudioContext)();if(ooCtx.state==='suspended')ooCtx.resume();}catch(e){}},{passive:true}));
 function tcEnsureUi(){
   if(document.getElementById('tcFab'))return;
   const fab=document.createElement('button');fab.id='tcFab';fab.onclick=()=>tcToggle();
@@ -9038,7 +9044,7 @@ function tcToggle(force,orderCode){
   const p=document.getElementById('tcPanel');p.style.display=tcOpen?'flex':'none';
   if(orderCode!==undefined){tcOrderTag=orderCode||null;}
   const t=document.getElementById('tcTag');t.style.display=tcOrderTag?'block':'none';t.innerHTML=tcOrderTag?`Tungkol sa order <b>${tcEsc(tcOrderTag)}</b> <a href="#" onclick="tcOrderTag=null;tcToggle(true);return false" style="color:#a04000">✕</a>`:'';
-  if(tcOpen){tcRender();tcMarkSeen();setTimeout(()=>document.getElementById('tcInput')?.focus(),50);}
+  if(tcOpen){tcRingStop();tcRender();tcMarkSeen();setTimeout(()=>document.getElementById('tcInput')?.focus(),50);}
 }
 function tcChatAboutOrder(code){tcToggle(true,code);}
 function tcMarkSeen(){tcSeenId=Math.max(tcSeenId,tcLastId);try{localStorage.setItem('tc_seen',String(tcSeenId));}catch(e){}tcBadge();}
@@ -9076,7 +9082,7 @@ async function tcPoll(){
     const list=(data||[]).reverse();const newest=list.length?list[list.length-1].id:0;const me=tcMe();
     const fresh=list.filter(m=>m.id>tcLastId&&m.sender_name!==me);
     tcMsgs=list;
-    if(tcBooted&&fresh.length){tcBeep();if(!tcOpen)showToast(`💬 ${fresh[fresh.length-1].sender_name}: ${String(fresh[fresh.length-1].body).slice(0,60)}`,6000);}
+    if(tcBooted&&fresh.length){tcRingStart();if(!tcOpen)showToast(`💬 ${fresh[fresh.length-1].sender_name}: ${String(fresh[fresh.length-1].body).slice(0,60)}`,6000);}
     tcLastId=Math.max(tcLastId,newest);tcBooted=true;
     if(tcOpen){tcRender();tcMarkSeen();}else tcBadge();
   }catch(e){}
