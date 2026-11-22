@@ -9229,8 +9229,9 @@ async function ooAccept(id,reload){
   document.getElementById('onlineModal').classList.remove('open');
   renderOrderPanel();
   const a=document.querySelector('.screen.active');
-  if(a&&a.id==='posScreen'){showToast('✅ Nasa cart na ang online order. Pindutin ang CHARGE.',5000);}
-  else if(a&&a.id==='adminScreen'){goScreen('posScreen');renderMenu();renderOrderPanel();showToast('✅ Nasa cart na ang online order. Pindutin ang CHARGE.',5000);}
+  // Accepting goes straight to CHARGE (payment proof and method are pre-filled), so the order reaches the kitchen right away.
+  if(a&&a.id==='posScreen'){showToast('✅ Tinanggap. I-confirm ang CHARGE para pumasok sa kitchen.',5000);setTimeout(()=>{try{openCharge();}catch(e){}},350);}
+  else if(a&&a.id==='adminScreen'){goScreen('posScreen');renderMenu();renderOrderPanel();showToast('✅ Tinanggap. I-confirm ang CHARGE para pumasok sa kitchen.',5000);setTimeout(()=>{try{openCharge();}catch(e){}},450);}
   else{openPosOrAdmin();showToast('✅ Order loaded. Buksan ang POS at i-CHARGE.',5000);}
   ooPoll();
 }

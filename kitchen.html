@@ -279,7 +279,7 @@ async function loadOrders(){
   // NOT select('*'): this runs every 15 seconds, and '*' would also download every GCash-proof / discount-ID photo
   // of the day (base64) each time. The kitchen never uses photos.
   const{data,error}=await sb.from('transactions')
-    .select('id,created_at,or_num,ts,table_name,items,subtotal,discount,discount_amount,total,payment_method,branch,card_last4,card_type,discount_name,discount_id_num,is_voided,voided_at,cash_tendered,change_given,cashier_name,vatable_sales,vat_amount,vat_exempt,kitchen_status,kitchen_started_at,kitchen_done_at,voided_by,void_reason,void_device')
+    .select('id,created_at,or_num,ts,table_name,items,subtotal,discount,discount_amount,total,payment_method,branch,card_last4,card_type,discount_name,discount_id_num,is_voided,voided_at,cash_tendered,change_given,cashier_name,vatable_sales,vat_amount,vat_exempt,kitchen_status,kitchen_started_at,kitchen_done_at,voided_by,void_reason,void_device,channel')
     .eq('is_voided',false)
     .gte('ts',today+'T00:00:00.000Z')
     .lte('ts',today+'T23:59:59.999Z')
@@ -288,6 +288,15 @@ async function loadOrders(){
   if(error){console.error(error);return;}
 
   const orders=data||[];
+  // Online (Facebook) orders: attach order code, delivery/pickup and the time the cashier ACCEPTED it (the kitchen timer starts there).
+  const onl=orders.filter(o=>o.channel==='online'&&o.or_num).map(o=>o.or_num);
+  if(onl.length){
+    try{
+      const{data:oo}=await sb.from('online_orders').select('order_code,order_type,handled_at,customer_name,txn_or_num,status').in('txn_or_num',onl);
+      const by={};(oo||[]).forEach(r=>{by[r.txn_or_num]=r;});
+      orders.forEach(o=>{if(by[o.or_num])o.online=by[o.or_num];});
+    }catch(e){}
+  }
 
   // Detect new orders
   let hasNew=false;
@@ -360,8 +369,8 @@ function renderGrid(){
 
   grid.innerHTML=filtered.map(o=>{
     const status=o.kitchen_status||'new';
-    const elapsed=getElapsed(o.ts);
-    const items=o.items||[];
+    const elapsed=getElapsed(o.online&&o.online.handled_at?o.online.handled_at:o.ts);
+    const items=(o.items||[]).filter(i=>i.id!=='online-fee'&&i.name!=='Delivery Fee'); // delivery fee is not food
     const timeStr=new Date(o.ts).toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit'});
 
     const footBtn=status==='new'
@@ -375,7 +384,8 @@ function renderGrid(){
     return `<div class="ticket ${status}" id="ticket-${o.id}">
       <div class="ticket-head ${status}">
         <div>
-          <div class="ticket-table">${o.table_name||'Table ?'}</div>
+          ${o.channel==='online'?`<div style="display:inline-block;background:#eb6834;color:#fff;font-size:11px;font-weight:900;padding:3px 9px;border-radius:12px;margin-bottom:4px;letter-spacing:.5px">🛵 ONLINE ORDER${o.online?' · '+o.online.order_code:''}</div>`:''}
+          <div class="ticket-table">${o.channel==='online'&&o.online?(o.online.order_type==='delivery'?'🛵 DELIVERY':'🏪 PICKUP')+' — '+String(o.online.customer_name||'').replace(/^\[TEST\]\s*/,''):(o.table_name||'Table ?')}</div>
           <div class="ticket-or">${o.or_num||''} · ${timeStr}</div>
         </div>
         <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
@@ -468,6 +478,16 @@ async function bumpStatus(id,newStatus){
 
   const{error}=await sb.from('transactions').update(updateData).eq('id',id);
 
+  // Online order: kitchen DONE -> customer sees "Handa na"; recalled -> back to "Inihahanda".
+  if(!error){
+    const oo=allOrders.find(x=>x.id===id);
+    if(oo&&oo.channel==='online'&&oo.or_num){
+      try{
+        if(newStatus==='done')await sb.from('online_orders').update({status:'ready',updated_at:new Date().toISOString()}).eq('txn_or_num',oo.or_num).eq('status','accepted');
+        else await sb.from('online_orders').update({status:'accepted',updated_at:new Date().toISOString()}).eq('txn_or_num',oo.or_num).eq('status','ready');
+      }catch(e){}
+    }
+  }
   if(!error){
     const o=allOrders.find(x=>x.id===id);
     if(o){
@@ -541,6 +561,7 @@ async function autoCompleteOldOrders(){
     }).eq('id',o.id);
     o.kitchen_status='done';
     o.kitchen_done_at=new Date().toISOString();
+    if(o.channel==='online'&&o.or_num){try{await sb.from('online_orders').update({status:'ready',updated_at:new Date().toISOString()}).eq('txn_or_num',o.or_num).eq('status','accepted');}catch(e){}}
   }
   showKitchenToast('⏰ '+oldActive.length+' order(s) auto-completed ('+TIMEOUT_MINS+' min timeout)');
   updateStats();
