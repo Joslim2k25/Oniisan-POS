@@ -2688,7 +2688,8 @@ async function refreshCashierSales(){
   const salesEl=document.getElementById('cashierTotalSales');
   const txnsEl=document.getElementById('cashierTotalTxns');
   const bdEl=document.getElementById('cashierSalesBreakdown');
-  if(bdEl) bdEl.textContent=disc>0?('Discount −'+fmt(disc)+' · Nabayaran '+fmt(paid)):'';
+  // No discount line on the cashier closing screen: gross−paid also includes the PWD/Senior VAT exemption, so it never matched the Monthly Report's discount and confused the closing. Discounts are checked in Admin reports.
+  if(bdEl) bdEl.textContent='';
   if(salesEl) salesEl.textContent=fmt(gross);
   if(txnsEl) txnsEl.textContent=count;
 }
