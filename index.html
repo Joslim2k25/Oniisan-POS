@@ -685,7 +685,7 @@ button{cursor:pointer;font-family:inherit}
           <div style="font-size:10px;color:#856404;line-height:1.5">This discount applies to <strong>1 person, 1 ID, 1 food item only</strong>. Tap "Pick as 1 food" on the ID-holder's single item — the rest of the order stays at regular price.</div>
           <label style="display:flex;align-items:center;gap:6px;margin-top:6px;cursor:pointer">
             <input type="checkbox" id="discountConfirmCheck" onchange="checkDiscountConfirm()" style="width:14px;height:14px;accent-color:var(--red)"/>
-            <span style="font-size:10px;font-weight:800;color:#856404">I confirm this is a valid PWD/Senior discount</span>
+            <span style="font-size:10px;font-weight:800;color:#856404">I confirm this is a valid ID discount (PWD / Senior / SM or Oniisan employee)</span>
           </label>
         </div>
         <div class="sel-row" style="align-items:flex-start">
@@ -1037,7 +1037,7 @@ button{cursor:pointer;font-family:inherit}
       <!-- STEP 3: Customer Signature -->
       <div>
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
-          <div style="font-size:10px;font-weight:800;color:#555">STEP 3 — Customer Signature ✍️ <span style="color:var(--muted);font-weight:600">(optional)</span></div>
+          <div style="font-size:10px;font-weight:800;color:#555">STEP 3 — Customer Signature ✍️ <span style="color:var(--red)">(required)</span></div>
           <button type="button" onclick="clearSignature()" style="font-size:10px;color:var(--red);background:none;border:none;cursor:pointer;font-weight:700">Clear</button>
         </div>
         <div style="background:#fff;border:2px solid #f9e29a;border-radius:10px;position:relative">
@@ -3440,6 +3440,11 @@ window.addEventListener('online',checkForAppUpdate);
 const roundCents=n=>Math.round((n+Number.EPSILON)*100)/100;
 const CASHLESS_METHODS=['gcash','maya','gotyme','card','grabfood','foodpanda'];
 const cashlessTotalOf=txns=>txns.filter(t=>CASHLESS_METHODS.includes(t.payment_method)).reduce((s,t)=>s+(t.total||0),0);
+// ID discounts: same process as PWD/Senior (1 person, 1 ID, 1 food item, ID photo, name, ID number,
+// customer signature, manager PIN). Only PWD/Senior get the VAT exemption; employees get a plain 20% discount.
+const ID_DISCS=['pwd','senior','sm_emp','oniisan_emp'];
+const isIdDisc=d=>ID_DISCS.includes(d);
+const isVatExemptDisc=d=>d==='pwd'||d==='senior';
 const DISC_NAMES={pwd:'PWD',senior:'Senior',staff:'Staff Meal 20%',sm_emp:'SM Employee 20%',oniisan_emp:'Oniisan Employee 20%',online:'Online promo 30%'};
 const discName=d=>DISC_NAMES[d]||String(d||'').toUpperCase();
 function discountSplit(t){
@@ -3492,6 +3497,7 @@ async function sbSaveTxn(txn){
     discount_name:txn.discountName||null,
     discount_id_num:txn.discountIdNum||null,
     discount_id_photo:txn.discountIdPhoto||null,
+    discount_signature:txn.discountSignature||null,
     cashless_proof_photo:txn.cashlessProofPhoto||null,
     total:txn.total,
     ...vatBreakdown({total:txn.total,discount:txn.discount,discount_amount:txn.discountAmount}),
@@ -7809,7 +7815,7 @@ const NO_DISCOUNT_CATS=['svm','super_value_meal','family_set_meals','teishoku_se
 let discItemKey=null;
 const getDisc=()=>{
   const disc=document.getElementById('discountSelect')?.value||'none';
-  if(disc==='pwd'||disc==='senior'){
+  if(isIdDisc(disc)){
     const confirmed=document.getElementById('discountConfirmCheck')?.checked;
     if(!confirmed) return 'none';
   }
@@ -7828,20 +7834,24 @@ function calcDisc(items,discType){
     const eligibleSubtotal=item.price; // one (1) piece only, regardless of qty ordered
     const vatExclusive=eligibleSubtotal/1.12;const discountAmt=vatExclusive*0.20;const vatRemoved=eligibleSubtotal-vatExclusive;return discountAmt+vatRemoved;
   }
+  if(discType==='sm_emp'||discType==='oniisan_emp'){
+    // Same 1-person / 1-ID / 1-food rule as PWD/Senior, but NO VAT exemption: plain 20% of one piece's price.
+    const item=items.find(i=>String(i.id)===String(discItemKey));
+    if(!item||!isDiscountEligible(item))return 0;
+    return item.price*0.20;
+  }
   const eligibleSubtotal=items.filter(i=>isDiscountEligible(i)).reduce((s,i)=>s+(i.price*i.qty),0);
   if(discType==='staff'){return eligibleSubtotal*0.20;} // Staff Meal: 20% (was 15% until 2026-11-22)
-  // SM / Oniisan employee: 20% off discount-eligible items (no VAT exemption, like Staff Meal). Needs manager PIN like every discount.
-  if(discType==='sm_emp'||discType==='oniisan_emp'){return eligibleSubtotal*0.20;}
   return 0;
 }
 function getEligibleItems(items,discType){
   if(discType==='none'||!discType)return[];
-  if(discType==='pwd'||discType==='senior')return items.filter(i=>String(i.id)===String(discItemKey)&&isDiscountEligible(i));
+  if(isIdDisc(discType))return items.filter(i=>String(i.id)===String(discItemKey)&&isDiscountEligible(i));
   return items.filter(i=>isDiscountEligible(i));
 }
 function getIneligibleItems(items,discType){
   if(discType==='none'||!discType)return[];
-  if(discType==='pwd'||discType==='senior')return items.filter(i=>!(String(i.id)===String(discItemKey)&&isDiscountEligible(i)));
+  if(isIdDisc(discType))return items.filter(i=>!(String(i.id)===String(discItemKey)&&isDiscountEligible(i)));
   return items.filter(i=>!isDiscountEligible(i));
 }
 // Cashier taps this to mark which single order line the ID-holder's 1 food item is.
@@ -7866,7 +7876,7 @@ function renderOrderPanel(){
   const eligibleSub=eligibleItems.reduce((s,i)=>s+i.price*i.qty,0);
   document.getElementById('orderItemsWrap').innerHTML=items.length?items.map(i=>{
     const eligibleCat=isDiscountEligible(i);
-    const isPwdSel=disc==='pwd'||disc==='senior';
+    const isPwdSel=isIdDisc(disc);
     const isChosen=isPwdSel&&String(i.id)===String(discItemKey);
     const isDiscounted=disc==='online'?false:(isPwdSel?isChosen:(disc!=='none'&&eligibleCat));
     const itemDisc=isDiscounted?(isPwdSel?discAmt:calcDisc([i],disc)):0;
@@ -7878,12 +7888,12 @@ function renderOrderPanel(){
     <span class="oitem-del" onclick="deleteItem('${i.id}')">×</span></div>`;
   }).join(''):'<div class="order-empty">No items yet</div>';
   let subtotalHtml='';
-  if(disc==='pwd'||disc==='senior'){
+  if(isIdDisc(disc)){
     subtotalHtml=`<div class="subtotal-row"><span>Subtotal</span><span>${fmt(sub)}</span></div>`;
     if(!discItemKey||discAmt<=0){
       subtotalHtml+=`<div class="subtotal-row" style="font-size:10.5px;color:var(--gold);font-weight:700">👆 Tap "Pick as 1 food" on the ID-holder's ONE item above</div>`;
     } else {
-      subtotalHtml+=`<div class="subtotal-row" style="font-size:10px;color:var(--green)">1 item selected for discount (1 pc only)</div><div class="subtotal-row disc"><span>Discount (${disc.toUpperCase()} VAT-Exempt 20%, 1 pc)</span><span>-${fmt(discAmt)}</span></div>`;
+      subtotalHtml+=`<div class="subtotal-row" style="font-size:10px;color:var(--green)">1 item selected for discount (1 pc only)</div><div class="subtotal-row disc"><span>Discount (${isVatExemptDisc(disc)?disc.toUpperCase()+' VAT-Exempt 20%':discName(disc)}, 1 pc)</span><span>-${fmt(discAmt)}</span></div>`;
     }
   } else if(disc==='online'&&discAmt>0){
     subtotalHtml=`<div class="subtotal-row"><span>Subtotal</span><span>${fmt(sub)}</span></div><div class="subtotal-row disc"><span>🎉 Online promo 30% (unang order)</span><span>-${fmt(discAmt)}</span></div>`;
@@ -7940,11 +7950,11 @@ function updateConfirmBtn(){
     if(!cashlessProofPhotoData)ok=false;   // require payment screenshot proof
   }
   const disc=getDisc();
-  if(disc==='pwd'||disc==='senior'){
+  if(isIdDisc(disc)){
     if(!discountIdPhotoData)ok=false;   // ID photo required
     if(!document.getElementById('discountName')?.value?.trim())ok=false;   // name required
     if(!document.getElementById('discountIdNum')?.value?.trim())ok=false;  // ID number required
-    // Signature stays optional — no longer blocks charging, to keep checkout fast.
+    if(!signatureData)ok=false;         // customer signature required (owner policy, 2026-11-22)
   }
   btn.disabled=!ok;btn.style.opacity=ok?'1':'.4';
 }
@@ -8015,7 +8025,7 @@ async function openCharge(){
   if(window._openingCharge)return;
   const items=Object.values(order);if(!items.length){alert('No items in order.');return;}
   const disc=getDisc();
-  if((disc==='pwd'||disc==='senior')&&!discItemKey){alert('Policy: 1 customer, 1 ID, 1 food only.\nTap "Pick as 1 food" on the ID-holder\'s single item before charging.');return;}
+  if(isIdDisc(disc)&&!discItemKey){alert('Policy: 1 customer, 1 ID, 1 food only.\nTap "Pick as 1 food" on the ID-holder\'s single item before charging.');return;}
   const sub=items.reduce((s,i)=>s+i.price*i.qty,0);
   const discAmt=calcDisc(items,disc);
   const afterDisc=sub-discAmt;
@@ -8033,9 +8043,9 @@ async function openCharge(){
   let receiptSubHtml='';
   if(discAmt>0||rebateApplied>0){
     receiptSubHtml+=`<div style="display:flex;justify-content:space-between;margin-bottom:2px"><span>Subtotal</span><span>${fmt(sub)}</span></div>`;
-    if(disc==='pwd'||disc==='senior') receiptSubHtml+=`<div style="display:flex;justify-content:space-between;font-size:10px;color:var(--gold);margin-bottom:2px"><span>⚠️ Discount applies to 1 pc only — rest at regular price</span><span></span></div>`;
+    if(isIdDisc(disc)) receiptSubHtml+=`<div style="display:flex;justify-content:space-between;font-size:10px;color:var(--gold);margin-bottom:2px"><span>⚠️ Discount applies to 1 pc only — rest at regular price</span><span></span></div>`;
     else if(getIneligibleItems(items,disc).length>0) receiptSubHtml+=`<div style="display:flex;justify-content:space-between;font-size:10px;color:var(--gold);margin-bottom:2px"><span>⚠️ SVM/Set Meals at regular price</span><span></span></div>`;
-    if(discAmt>0) receiptSubHtml+=`<div style="display:flex;justify-content:space-between;color:var(--red)"><span>Discount (${disc==='pwd'||disc==='senior'?disc.toUpperCase()+' 20%, 1pc':discName(disc)})</span><span>-${fmt(discAmt)}</span></div>`;
+    if(discAmt>0) receiptSubHtml+=`<div style="display:flex;justify-content:space-between;color:var(--red)"><span>Discount (${isVatExemptDisc(disc)?disc.toUpperCase()+' 20%, 1pc':discName(disc)+(isIdDisc(disc)?', 1pc':'')})</span><span>-${fmt(discAmt)}</span></div>`;
     if(rebateApplied>0) receiptSubHtml+=`<div style="display:flex;justify-content:space-between;color:var(--blue);font-weight:700"><span>💰 Loyalty Rebate</span><span>-${fmt(rebateApplied)}</span></div>`;
   }
   document.getElementById('receiptSubtotals').innerHTML=receiptSubHtml;
@@ -8054,10 +8064,12 @@ async function openCharge(){
   if(aiStatus)aiStatus.style.display='none';
   clearSignature();
   setTimeout(()=>initSignaturePad(),100);
-  const showDiscount=disc==='pwd'||disc==='senior';
+  const showDiscount=isIdDisc(disc);
   document.getElementById('discountIdSection').style.display=showDiscount?'block':'none';
   if(disc==='pwd'){document.getElementById('discountIdLabel').textContent='PWD DETAILS';document.getElementById('discountIdNumLabel').textContent='PWD ID Number';document.getElementById('discountIdNum').placeholder='e.g. PWD-2024-XXXXX';}
   else if(disc==='senior'){document.getElementById('discountIdLabel').textContent='SENIOR CITIZEN DETAILS';document.getElementById('discountIdNumLabel').textContent='OSCA Number';document.getElementById('discountIdNum').placeholder='e.g. OSCA-XXXXX';}
+  else if(disc==='sm_emp'){document.getElementById('discountIdLabel').textContent='SM EMPLOYEE DETAILS';document.getElementById('discountIdNumLabel').textContent='SM Employee ID Number';document.getElementById('discountIdNum').placeholder='Employee ID no.';}
+  else if(disc==='oniisan_emp'){document.getElementById('discountIdLabel').textContent='ONIISAN EMPLOYEE DETAILS';document.getElementById('discountIdNumLabel').textContent='Employee ID Number';document.getElementById('discountIdNum').placeholder='Employee ID no.';}
   document.getElementById('discountName').oninput=updateConfirmBtn;
   document.getElementById('discountIdNum').oninput=updateConfirmBtn;
   resetDenom();selectPayMethod(selectedPM);
@@ -8401,7 +8413,7 @@ function onDiscountChange(){
     return;
   }
 
-  if(disc==='pwd'||disc==='senior'){
+  if(isIdDisc(disc)){
     warningBox.style.display='block';
     check.checked=false;
   } else {
@@ -8471,7 +8483,7 @@ function checkDiscountConfirm(){
 const _origGetDisc=getDisc;
 function getDiscWithConfirm(){
   const disc=document.getElementById('discountSelect')?.value||'none';
-  if((disc==='pwd'||disc==='senior')){
+  if(isIdDisc(disc)){
     const confirmed=document.getElementById('discountConfirmCheck')?.checked;
     if(!confirmed) return 'none'; // don't apply discount until confirmed
   }
@@ -8516,7 +8528,7 @@ async function confirmCharge(){
   const cardType=currentPayMethod==='card'?document.getElementById('cardType').value:'';
   const discountName=document.getElementById('discountName').value.trim();
   const discountIdNum=document.getElementById('discountIdNum').value.trim();
-  const txn={channel:window._onlineOrder?'online':'store',orNum,ts:tsNow(),table,orderType:txnOrderType,items:[...items],subtotal:sub,discount:disc,discountAmount:discAmt,total,paymentMethod:currentPayMethod,cashTendered:currentPayMethod==='cash'?cashTendered:total,change:currentPayMethod==='cash'?Math.max(0,cashTendered-total):0,cardLast4,cardType,discountName,discountIdNum,discountIdPhoto:(discountIdPhotoData&&discountIdPhotoData!=='NO_CAMERA')?discountIdPhotoData:null,cashlessProofPhoto:(cashlessProofPhotoData&&cashlessProofPhotoData!=='NO_CAMERA')?cashlessProofPhotoData:null,discountApprovedBy:(disc!=='none'?approvedByName:null)};
+  const txn={channel:window._onlineOrder?'online':'store',orNum,ts:tsNow(),table,orderType:txnOrderType,items:[...items],subtotal:sub,discount:disc,discountAmount:discAmt,total,paymentMethod:currentPayMethod,cashTendered:currentPayMethod==='cash'?cashTendered:total,change:currentPayMethod==='cash'?Math.max(0,cashTendered-total):0,cardLast4,cardType,discountName,discountIdNum,discountIdPhoto:(discountIdPhotoData&&discountIdPhotoData!=='NO_CAMERA')?discountIdPhotoData:null,discountSignature:isIdDisc(disc)?signatureData:null,cashlessProofPhoto:(cashlessProofPhotoData&&cashlessProofPhotoData!=='NO_CAMERA')?cashlessProofPhotoData:null,discountApprovedBy:(disc!=='none'?approvedByName:null)};
   kitchenTickets.unshift({id:kitchenTickets.length+1,table,items:[...items],time:timeStr(txn.ts),status:'new'});
   LS.set('kitchen_tickets',kitchenTickets);
   const loyaltyPhone=document.getElementById('loyaltyPhoneInput')?document.getElementById('loyaltyPhoneInput').value.trim():'';
