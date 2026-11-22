@@ -3325,7 +3325,7 @@ document.getElementById('adminTabs').addEventListener('click',e=>{
   else renderTabContent(id);
 });
 function renderTabContent(tab){
-  if(tab==='dashboard')renderDashboard().then(()=>renderChannelDash()).catch(()=>{});
+  if(tab==='dashboard')renderDashboard().then(()=>{renderChannelDash();renderHourDash();}).catch(()=>{});
   else if(tab==='sales'){renderSalesLog();startSalesLogAutoRefresh();}
   else if(tab==='daily')renderDailyReportForm();
   else if(tab==='expenses')renderExpenses();
@@ -3831,6 +3831,103 @@ async function deleteExpense(id,dateKey){
 const CH_COL={store:'#2a78d6',online:'#eb6834'};
 let chanDays=14;
 function chanSetDays(n){chanDays=n;renderChannelDash();}
+// ══════ BENTA BAWAT ORAS: which hours are slow (no customers), for action plans ══════
+let hourDays=30,hourCache=null,hourDaily=false,hourDate=null; // hourDaily: one day's actual hours vs the 30-day normal
+const HR_LIST=[10,11,12,13,14,15,16,17,18,19,20,21];
+const hrLbl=h=>(h%12||12)+(h<12?'AM':'PM');
+const manilaHour=ts=>Number(new Date(ts).toLocaleString('en-US',{hour:'numeric',hour12:false,timeZone:'Asia/Manila'}))%24;
+const manilaDow=dk=>new Date(dk+'T00:00:00Z').getUTCDay(); // 0=Sun
+function hourSetDays(n){hourDaily=false;hourDays=n;renderHourDash(true);}
+function hourSetDaily(dk){hourDaily=true;hourDate=dk||getTodayKey();renderHourDash(true);}
+async function renderHourDash(useCache){
+  const host=document.getElementById('hourDash');if(!host)return;
+  const today=getTodayKey();
+  const start=new Date(today+'T00:00:00Z');start.setUTCDate(start.getUTCDate()-31);const fromKey=start.toISOString().slice(0,10);
+  if(!useCache||!hourCache||hourCache.today!==today){
+    host.innerHTML='<div class="card" style="text-align:center;color:#bbb;padding:30px">Loading benta bawat oras…</div>';
+    try{
+      const rows=await sbPaginateAll((f,t)=>sb.from('transactions').select('ts,total,channel').eq('is_voided',false).gte('ts',fromKey+'T00:00:00+08:00').lte('ts',today+'T23:59:59.999+08:00').order('ts').order('id').range(f,t));
+      hourCache={today,rows:rows.filter(t=>t.channel!=='online').map(t=>({dk:manilaDateKey(t.ts),h:manilaHour(t.ts),v:Number(t.total)||0}))};
+    }catch(e){host.innerHTML='<div class="card" style="color:#c0392b;font-weight:700">⚠️ Hindi ma-load ang benta bawat oras. I-refresh.</div>';return;}
+  }
+  const all=hourCache.rows;
+  const nowH=Number(new Date().toLocaleString('en-US',{hour:'numeric',hour12:false,timeZone:'Asia/Manila'}))%24;
+  const selDk=hourDaily?(hourDate||today):today, isToday=selDk===today;
+  // "Normal" = average of past full days (today is excluded, it isn't finished). Daily view compares to the 30-day normal.
+  const avgDays=hourDaily?30:hourDays;
+  const cut=new Date(today+'T00:00:00Z');cut.setUTCDate(cut.getUTCDate()-avgDays);const cutKey=cut.toISOString().slice(0,10);
+  const past=all.filter(r=>r.dk<today&&r.dk>=cutKey);
+  const dayKeys=[...new Set(past.map(r=>r.dk))];const nDays=Math.max(1,dayKeys.length);
+  const agg=HR_LIST.map(h=>{const a=past.filter(r=>r.h===h);return{h,avg:a.reduce((s,r)=>s+r.v,0)/nDays,cust:a.length/nDays};});
+  const selRows=all.filter(r=>r.dk===selDk);
+  const day=HR_LIST.map(h=>{const a=selRows.filter(r=>r.h===h);return{h,v:a.reduce((s,r)=>s+r.v,0),n:a.length};});
+  const done=h=>!hourDaily||!isToday||h<nowH; // hours already over (for the daily view of today)
+  const barV=i=>hourDaily?day[i].v:agg[i].avg, tickV=i=>hourDaily?agg[i].avg:day[i].v;
+  // Slow hours: 3 lowest bars while fully open (10AM–8PM; 9PM is closing time)
+  const elig=HR_LIST.map((h,i)=>({h,i,v:barV(i)})).filter(r=>r.h<=20&&done(r.h));
+  const slowSet=new Set(elig.slice().sort((a,b)=>a.v-b.v).slice(0,3).map(r=>r.h));
+  const peak=elig.slice().sort((a,b)=>b.v-a.v)[0]||{h:12,v:0};
+  const C_BAR='#2a78d6',C_SLOW='#eb6834',C_TICK='#1a1a1a';
+  const dLbl=dk=>new Date(dk+'T00:00:00Z').toLocaleDateString('en-PH',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'});
+  const maxV=Math.max(1,...HR_LIST.map((_,i)=>Math.max(barV(i),tickV(i))));
+  const step=Math.pow(10,Math.floor(Math.log10(maxV)));const niceMax=Math.ceil(maxV/step)*step;
+  const W=760,H=250,pl=56,pr=10,pt=14,pb=34,cw=W-pl-pr,n=HR_LIST.length,chh=H-pt-pb,slot=cw/n,bw=Math.min(40,slot*0.6);
+  const y=v=>pt+chh-(v/niceMax)*chh;
+  let svg=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Sales per hour" style="display:block;font-family:inherit">`;
+  for(let g=0;g<=4;g++){const v=niceMax*g/4,yy=y(v);svg+=`<line x1="${pl}" x2="${W-pr}" y1="${yy}" y2="${yy}" stroke="#ececec"/><text x="${pl-6}" y="${yy+4}" text-anchor="end" font-size="10" fill="#888">₱${v>=1000?(v/1000).toFixed(v%1000?1:0)+'k':Math.round(v)}</text>`;}
+  HR_LIST.forEach((h,i)=>{
+    const cx=pl+slot*(i+.5),bv=barV(i),tv=tickV(i),hb=(bv/niceMax)*chh,slow=slowSet.has(h),a=agg[i],d=day[i];
+    const tip=`${hrLbl(h)}–${hrLbl((h+1)%24)}: ${hourDaily?dLbl(selDk):'Avg'} ${fmt(hourDaily?d.v:a.avg)}${hourDaily?' ('+d.n+' resibo)':' · ~'+a.cust.toFixed(1)+' customer/araw'} | ${hourDaily?'Normal '+fmt(a.avg):'Ngayon '+fmt(d.v)+' ('+d.n+' resibo)'}${slow?' · MATUMAL':''}`;
+    svg+=`<g><title>${tip}</title><rect x="${cx-slot/2}" y="${pt}" width="${slot}" height="${chh}" fill="transparent"/>`;
+    if(hb>0)svg+=`<rect x="${cx-bw/2}" y="${pt+chh-hb}" width="${bw}" height="${hb}" fill="${slow?C_SLOW:C_BAR}" rx="4" ${hourDaily&&!done(h)?'opacity=".35"':''}/>`;
+    const showTick=hourDaily?true:(h<=nowH||d.v>0);
+    if(showTick)svg+=`<line x1="${cx-bw/2-3}" x2="${cx+bw/2+3}" y1="${y(tv)}" y2="${y(tv)}" stroke="${C_TICK}" stroke-width="2.5" stroke-linecap="round"/>`;
+    svg+=`</g><text x="${cx}" y="${H-14}" text-anchor="middle" font-size="10" fill="${slow?C_SLOW:'#888'}" font-weight="${slow?800:400}">${hrLbl(h)}</text>`;
+  });
+  svg+=`<line x1="${pl}" x2="${W-pr}" y1="${pt+chh}" y2="${pt+chh}" stroke="#ccc"/></svg>`;
+  // Heatmap: day of week × hour (average sales), one hue light→dark
+  const DOW=['Lun','Mar','Miy','Huw','Biy','Sab','Lin'],dowIdx=d=>(d+6)%7;
+  const hm=DOW.map((_,di)=>HR_LIST.map(h=>{const ds=dayKeys.filter(k=>dowIdx(manilaDow(k))===di);if(!ds.length)return null;const s=past.filter(r=>r.h===h&&dowIdx(manilaDow(r.dk))===di).reduce((a,r)=>a+r.v,0);return s/ds.length;}));
+  const hmVals=hm.flat().filter(v=>v!=null),hmMax=Math.max(1,...hmVals);
+  const RAMP=['#f1f6fd','#d4e4f8','#a9c9f1','#6fa3e6','#2a78d6','#1b5aa8','#123f78'];
+  const cellCol=v=>v==null?'#fafafa':RAMP[Math.min(RAMP.length-1,Math.floor(v/hmMax*(RAMP.length-.001)))];
+  const heat=`<div style="overflow-x:auto"><table style="border-collapse:separate;border-spacing:2px;font-size:10px;width:100%;min-width:520px"><tr><th></th>${HR_LIST.map(h=>`<th style="color:#888;font-weight:600">${hrLbl(h)}</th>`).join('')}</tr>${hm.map((row,di)=>`<tr><td style="color:#888;font-weight:700;padding-right:4px">${DOW[di]}</td>${row.map((v,j)=>{const c=cellCol(v),dark=v!=null&&v/hmMax>0.55;return `<td title="${DOW[di]} ${hrLbl(HR_LIST[j])}: avg ${v==null?'–':fmt(v)}" style="background:${c};height:26px;border-radius:4px;text-align:center;color:${dark?'#fff':'#555'}">${v==null?'':(v>=1000?(v/1000).toFixed(1)+'k':Math.round(v))}</td>`;}).join('')}</tr>`).join('')}</table></div>`;
+  const slowList=[...slowSet].sort((a,b)=>a-b).map(h=>{const i=HR_LIST.indexOf(h);return `<b>${hrLbl(h)}–${hrLbl(h+1)}</b> (${hourDaily?fmt(day[i].v)+', '+day[i].n+' resibo; normal '+fmt(agg[i].avg):'avg '+fmt(agg[i].avg)+', ~'+agg[i].cust.toFixed(1)+' customer'})`;}).join('<br>');
+  const daySum=day.reduce((s,r)=>s+r.v,0),normSoFar=agg.filter(r=>isToday?r.h<nowH:true).reduce((s,r)=>s+r.avg,0);
+  const zeroHrs=HR_LIST.filter((h,i)=>h<=20&&done(h)&&day[i].n===0);
+  const tile=(label,val,sub,col)=>`<div class="metric" style="border-top:3px solid ${col}"><div class="metric-val" style="font-size:20px">${val}</div><div class="metric-lbl">${label}</div>${sub?`<div style="font-size:10px;color:var(--muted);margin-top:2px">${sub}</div>`:''}</div>`;
+  const B=(txt,on,fn)=>`<button onclick="${fn}" style="padding:5px 11px;border-radius:7px;border:1px solid ${on?'var(--red)':'var(--border)'};background:${on?'var(--red-light)':'#fff'};color:${on?'var(--red)':'var(--text)'};font-weight:800;font-size:11px;cursor:pointer">${txt}</button>`;
+  const minDk=new Date(today+'T00:00:00Z');minDk.setUTCDate(minDk.getUTCDate()-30);
+  const controls=`<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${B('Daily',hourDaily,"hourSetDaily(document.getElementById('hourPick')?document.getElementById('hourPick').value:'')")}${B('Weekly',!hourDaily&&hourDays===7,'hourSetDays(7)')}${B('Monthly',!hourDaily&&hourDays===30,'hourSetDays(30)')}${hourDaily?`<input type="date" id="hourPick" value="${selDk}" min="${minDk.toISOString().slice(0,10)}" max="${today}" onchange="hourSetDaily(this.value)" style="padding:4px 6px;border:1px solid var(--border);border-radius:7px;font-size:11px">`:''}</div>`;
+  const title=hourDaily?`Benta bawat oras: ${dLbl(selDk)}${isToday?' (ngayon)':''}`:`Karaniwang benta bawat oras: ${hourDays===7?'Weekly':'Monthly'} (${nDays} araw)`;
+  const tiles=hourDaily
+    ?tile('📅 '+(isToday?'Ngayon hanggang '+hrLbl(nowH):'Buong araw'),fmt(daySum),'Normal: '+fmt(normSoFar)+(normSoFar>0?` (${daySum>=normSoFar?'+':''}${Math.round((daySum-normSoFar)/normSoFar*100)}%)`:''),C_TICK)
+     +tile('🔥 Pinakamalakas',hrLbl(peak.h)+'–'+hrLbl(peak.h+1),fmt(peak.v),C_BAR)
+     +tile('🚫 Walang benta',zeroHrs.length?zeroHrs.map(hrLbl).join(', '):'Wala','Mga oras na 0 resibo (10AM–9PM)',C_SLOW)
+    :tile('🔥 Pinakamalakas na oras',hrLbl(peak.h)+'–'+hrLbl(peak.h+1),'avg '+fmt(peak.v)+' bawat araw',C_BAR)
+     +tile('🐢 Matumal na oras',[...slowSet].sort((a,b)=>a-b).map(hrLbl).join(', '),'3 pinakamababa (10AM–9PM)',C_SLOW)
+     +tile('📅 Ngayon hanggang '+hrLbl(nowH),fmt(daySum),'Normal sa ganitong oras: '+fmt(normSoFar)+(normSoFar>0?` (${daySum>=normSoFar?'+':''}${Math.round((daySum-normSoFar)/normSoFar*100)}%)`:''),C_TICK);
+  host.innerHTML=`
+  <div style="font-size:10px;font-weight:800;letter-spacing:1.5px;color:var(--muted);margin:6px 0 8px">⏰ HOURLY SALES TRACKER (STORE LANG): KAILAN MATUMAL</div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:10px">${tiles}</div>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px">
+      <div class="card-title" style="margin:0">${title}</div>${controls}
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11px;margin-bottom:4px"><span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${C_BAR};vertical-align:-1px"></span> ${hourDaily?'Benta sa oras na iyon':'Karaniwan'}</span><span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${C_SLOW};vertical-align:-1px"></span> Matumal (3 pinakamababa)</span><span><span style="display:inline-block;width:12px;height:3px;background:${C_TICK};vertical-align:3px"></span> ${hourDaily?'Normal (30-araw avg)':'Ngayon'}</span><span style="color:var(--muted)">Itapat o pindutin ang bar para sa detalye</span></div>
+    ${svg}
+    <div style="font-size:12px;margin-top:8px;padding:8px 10px;background:#fff7f0;border-radius:8px;border:1px solid #f5cba7">🐢 <b>Matumal na oras</b> (dito mag-promo, mag-post sa FB, o mag-adjust ng staff):<br>${slowList||'Wala pang datos.'}</div>
+    <details style="margin-top:6px"><summary style="font-size:11px;color:var(--muted);cursor:pointer">Ipakita bilang table</summary>
+      <table style="width:100%;font-size:11px;border-collapse:collapse;margin-top:6px"><tr style="text-align:right;color:var(--muted)"><th style="text-align:left">Oras</th><th>${hourDaily?dLbl(selDk):'Avg benta'}</th><th>${hourDaily?'Resibo':'Avg customer'}</th><th>Normal (30 araw)</th></tr>
+      ${HR_LIST.map((h,i)=>`<tr style="text-align:right;border-top:1px solid #f0f0f0;${slowSet.has(h)?'color:'+C_SLOW+';font-weight:800':''}"><td style="text-align:left">${hrLbl(h)}–${hrLbl((h+1)%24)}</td><td>${fmt(hourDaily?day[i].v:agg[i].avg)}</td><td>${hourDaily?day[i].n:agg[i].cust.toFixed(1)}</td><td>${hourDaily?fmt(agg[i].avg):'–'}</td></tr>`).join('')}</table>
+    </details>
+  </div>
+  <div class="card">
+    <div class="card-title">Araw × Oras (karaniwang benta, ${nDays} araw)</div>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:6px">Mas madilim = mas malakas. Maputla = matumal.</div>
+    ${heat}
+  </div>`;
+}
 async function renderChannelDash(){
   const host=document.getElementById('chanDash');if(!host)return;
   host.innerHTML='<div class="card" style="text-align:center;color:#bbb;padding:30px">Loading Store vs Online…</div>';
@@ -4014,9 +4111,10 @@ async function renderDashboard(){
       <div class="red-bar"></div>Power Dashboard
       <span style="font-size:12px;color:var(--muted);font-weight:400">${getManilaNow().toLocaleDateString('en-PH',{weekday:'long',year:'numeric',month:'long',day:'numeric'})}</span>
     </div>
-    <button onclick="renderDashboard().then(renderChannelDash)" style="padding:6px 14px;border:1px solid var(--border);border-radius:8px;background:#fff;font-size:12px;font-weight:700;cursor:pointer">🔄 Refresh</button>
+    <button onclick="renderDashboard().then(()=>{renderChannelDash();renderHourDash();})"style="padding:6px 14px;border:1px solid var(--border);border-radius:8px;background:#fff;font-size:12px;font-weight:700;cursor:pointer">🔄 Refresh</button>
   </div>
   <div id="chanDash"></div>
+  <div id="hourDash"></div>
 
   <!-- WHO'S ON DUTY (live, from actual time_records) -->
   <div style="font-size:10px;font-weight:800;letter-spacing:1.5px;color:var(--muted);margin-bottom:8px">WHO'S ON DUTY NGAYON</div>
