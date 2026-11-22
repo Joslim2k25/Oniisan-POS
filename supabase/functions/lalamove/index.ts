@@ -12,7 +12,9 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const env = (k: string, d = "") => (Deno.env.get(k) ?? d).trim();
 const KEY = env("LALAMOVE_API_KEY");
 const SECRET = env("LALAMOVE_API_SECRET");
-const LL_ENV = env("LALAMOVE_ENV", "sandbox") === "production" ? "production" : "sandbox";
+// The key itself says which server it belongs to (pk_prod_… / pk_test_…), so a missing or mistyped LALAMOVE_ENV can't send production keys to the sandbox.
+const LL_ENV = KEY.startsWith("pk_prod_") ? "production" : KEY.startsWith("pk_test_") ? "sandbox"
+  : (env("LALAMOVE_ENV", "sandbox").toLowerCase() === "production" ? "production" : "sandbox");
 const BASE = LL_ENV === "production" ? "https://rest.lalamove.com" : "https://rest.sandbox.lalamove.com";
 const SENDER_PHONE = env("LALAMOVE_SENDER_PHONE");
 const SENDER_NAME = env("LALAMOVE_SENDER_NAME", "Oniisan Tempura");
