@@ -169,7 +169,7 @@ function payReady(m){if(TEST)return true;const c=CFG[m];return !!(c&&c.number&&c
 function banners(){
   let h='';
   if(TEST)h+='<div class="banner warn">🧪 TEST MODE — hindi totoong order. Mag-upload ng kahit anong larawan bilang screenshot. I-reject sa POS pagkatapos.</div>';
-  h+='<div class="banner" style="background:#e8f8ee;color:#1e8449;border-bottom:1px solid #b7e4c7">🎉 30% OFF sa pagkain para sa UNANG direct order mo!</div>';
+  if(promoLive())h+='<div class="banner" style="background:#e8f8ee;color:#1e8449;border-bottom:1px solid #b7e4c7">🎉 LAUNCH PROMO: 30% OFF sa pagkain sa UNANG order mo, hanggang Lunes, Nov 30!</div>';
   if(!isOpen())h+=`<div class="banner err">Sarado muna ang online order. Bukas ${CFG.open} hanggang ${CFG.lastOrder} (huling order).</div>`;
   if(!payReady('gcash')&&!payReady('maya'))h+='<div class="banner warn">Hindi pa handa ang online na bayad. Subukan mamaya.</div>';
   document.getElementById('banner').innerHTML=h;
@@ -222,19 +222,22 @@ function chg(id,d){
 function sub(){return Object.values(cart).reduce((s,i)=>s+i.price*i.qty,0);}
 // 30% OFF sa PAGKAIN (hindi kasama ang delivery fee) para sa unang direct order ng isang mobile number. Sa database din tinitingnan.
 const PROMO_PCT=0.30;
+// Launch promo ends after Monday Nov 30, 2026 (Manila). The database enforces the same date.
+const PROMO_END=new Date('2026-12-01T00:00:00+08:00');
+function promoLive(){return Date.now()<PROMO_END.getTime();}
 let promo={ok:false,phone:null};
 function promoDisc(){return promo.ok?Math.round(sub()*PROMO_PCT*100)/100:0;}
 function totalDue(){return Math.round((sub()-promoDisc()+fee())*100)/100;}
 async function checkPromo(){
   const ph=normPhone((document.getElementById('fPhone')||{}).value);
   const hint=document.getElementById('promoHint');
-  if(!/^(09|\+639)\d{9}$/.test(ph)){promo={ok:false,phone:null};if(hint)hint.textContent='';renderCart();return false;}
+  if(!promoLive()||!/^(09|\+639)\d{9}$/.test(ph)){promo={ok:false,phone:null};if(hint)hint.textContent='';renderCart();return false;}
   if(promo.phone===ph){renderCart();return promo.ok;}
   try{
     const{data,error}=await sb.rpc('online_promo_eligible',{p_phone:ph});
     promo={ok:!error&&data===true,phone:ph};
   }catch(e){promo={ok:false,phone:ph};}
-  if(hint)hint.innerHTML=promo.ok?'🎉 <b>30% OFF</b> sa pagkain para sa unang order mo!':'';
+  if(hint)hint.innerHTML=promo.ok?'🎉 <b>30% OFF</b> sa pagkain para sa unang order mo! (hanggang Nov 30)':'';
   renderCart();return promo.ok;
 }
 // Tantiyang road km = tuwid na layo × 1.3. Fee = ₱50 + ₱6.50/km + ₱10, i-round up sa ₱5 (rate ng Lalamove na may palugit).
@@ -367,6 +370,7 @@ async function placeOrder(){
     showTrackLink();openTrack();
   }catch(err){
     const m=String(err.message||err);
+    if(/promo ended/i.test(m)){promo={ok:false,phone:null};renderCart();document.getElementById('payAmt').textContent=peso(totalDue());e.textContent='Tapos na ang 30% OFF launch promo. Bumalik at tingnan ang bagong total.';placing=false;b.disabled=false;b.textContent='Ipadala ang order';return;}
     if(/promo already used|invalid promo/i.test(m)){promo={ok:false,phone:null};renderCart();document.getElementById('payAmt').textContent=peso(totalDue());e.textContent='Nagamit na ang 30% OFF para sa numerong ito. Bumalik at tingnan ang bagong total.';placing=false;b.disabled=false;b.textContent='Ipadala ang order';return;}
     e.textContent=/minimum delivery/i.test(m)?'Minimum order sa delivery ay '+peso(minNeeded())+' (pagkain lang).':/outside delivery/i.test(m)?'Lampas sa delivery area. Pumili ng Pickup.':/delivery fee changed|pin required/i.test(m)?'I-pin ulit ang lokasyon mo at subukan ulit.':/price changed|not available/i.test(m)?'May nagbago sa menu o presyo. I-refresh ang pahina at ulitin ang order.':'Hindi naipadala ang order. I-check ang internet at subukan ulit.';
   }
