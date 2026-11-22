@@ -9123,8 +9123,8 @@ async function loadOnlineOrders(){
     const items=(o.items||[]).map(i=>`${i.qty} × ${ooEsc(i.name)}`).join('<br>');
     let btns='';
     const B=(txt,fn,bg)=>`<button class="mbtn primary" style="flex:1;padding:10px;${bg?'background:'+bg:''}" onclick="${fn}">${txt}</button>`;
-    if(o.status==='new')btns=B('✅ Accept → POS',`ooAccept('${o.id}')`,'var(--green)')+B('❌ Reject',`ooReject('${o.id}')`,'#c0392b');
-    else if(o.status==='accepted')btns=(o.txn_or_num?'':B('💳 Load sa POS',`ooAccept('${o.id}',true)`,'var(--green)'))+B('✅ Ready na',`ooSet('${o.id}','ready')`);
+    if(o.status==='new')btns=B(ooIsTest(o)?'🧪 Accept (TEST, walang sales)':'✅ Accept → POS',`ooAccept('${o.id}')`,'var(--green)')+B('❌ Reject',`ooReject('${o.id}')`,'#c0392b');
+    else if(o.status==='accepted')btns=(o.txn_or_num||ooIsTest(o)?'':B('💳 Load sa POS',`ooAccept('${o.id}',true)`,'var(--green)'))+B('✅ Ready na',`ooSet('${o.id}','ready')`);
     else if(o.status==='ready')btns=o.order_type==='delivery'?B('🛵 Out for delivery (manual)',`ooRider('${o.id}')`,'#7d3c98'):B('🎉 Nakuha na (Complete)',`ooSet('${o.id}','completed')`);
     else if(o.status==='out_for_delivery')btns=B('🎉 Delivered (Complete)',`ooSet('${o.id}','completed')`);
     return `<div style="border:2px solid ${l[1]};border-radius:12px;padding:12px;margin-bottom:10px">
@@ -9207,11 +9207,18 @@ async function ooProof(id){
   if(!data||!data.payment_proof){showToast('Walang proof');return;}
   document.getElementById('onlineProofImg').src=data.payment_proof;document.getElementById('onlineProofModal').classList.add('open');
 }
+const ooIsTest=o=>String((o&&o.customer_name)||'').startsWith('[TEST]');
 async function ooAccept(id,reload){
-  if(Object.keys(order).length&&!confirm('May laman pa ang cart. Buburahin ito at papalitan ng online order. Tuloy?'))return;
   const{data:o,error}=await sb.from('online_orders').select('*').eq('id',id).single();
   if(error||!o){showToast('Hindi ma-load ang order');return;}
   if(o.status!=='new'&&!reload){showToast('Naproseso na ang order na ito');loadOnlineOrders();return;}
+  // TEST orders (/order?test=1) never go to the POS cart or CHARGE, so they never become a sale, use an OR number, or touch the Z/X reading.
+  if(ooIsTest(o)){
+    if(o.status==='new')await sb.from('online_orders').update({status:'accepted',handled_by:ooWho(),handled_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',id);
+    showToast('🧪 TEST order tinanggap. HINDI ito papasok sa sales. Gamitin ang mga button dito para i-update ang status.',6000);
+    loadOnlineOrders();ooPoll();return;
+  }
+  if(Object.keys(order).length&&!confirm('May laman pa ang cart. Buburahin ito at papalitan ng online order. Tuloy?'))return;
   order={};discItemKey=null;
   let missing=[];
   (o.items||[]).forEach(it=>{
