@@ -82,8 +82,16 @@ a{color:inherit}
 .status i{width:9px;height:9px;border-radius:50%;background:#2f9e5b;flex:none}
 .status.off i{background:var(--shu)}
 .plate{position:relative;justify-self:end;width:min(100%,480px)}
-.plate img{width:100%;aspect-ratio:382/306;object-fit:cover;border-radius:2px;box-shadow:0 0 0 1px var(--washi-2),14px 14px 0 var(--ai)}
-.plate .hanko{position:absolute;left:-26px;bottom:-20px;background:var(--shu);color:#fff;font-family:var(--mincho);font-weight:800;writing-mode:vertical-rl;font-size:19px;letter-spacing:.22em;padding:14px 9px;border-radius:3px;box-shadow:0 0 0 4px var(--washi),0 0 0 5.5px var(--shu)}
+.plate .tv{position:relative;aspect-ratio:16/11;background:#000;border:10px solid #111;border-bottom-width:14px;border-radius:6px;overflow:hidden;box-shadow:14px 14px 0 var(--ai)}
+.plate .tv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1s ease}
+.plate .tv img.on{opacity:1}
+@media(prefers-reduced-motion:no-preference){.plate .tv img.on{animation:kb 4.2s ease-out both}}
+@keyframes kb{from{transform:scale(1.02)}to{transform:scale(1.12)}}
+.plate .cap{position:absolute;left:10px;right:10px;bottom:14px;display:flex;align-items:baseline;gap:12px;padding:10px 14px;background:linear-gradient(transparent,rgba(0,0,0,.75));color:#fff}
+.plate .cap .jn{font-family:var(--mincho);font-weight:800;font-size:22px}
+.plate .cap .en{font-size:14px;opacity:.9}
+.plate .cap .pr{margin-left:auto;font-weight:700;color:var(--gold)}
+.plate .hanko{position:absolute;left:-26px;top:-18px;bottom:auto;background:var(--shu);color:#fff;font-family:var(--mincho);font-weight:800;writing-mode:vertical-rl;font-size:19px;letter-spacing:.22em;padding:14px 9px;border-radius:3px;box-shadow:0 0 0 4px var(--washi),0 0 0 5.5px var(--shu)}
 @media(max-width:940px){.hero .wrap{grid-template-columns:auto 1fr;gap:26px}.plate{grid-column:1/-1;justify-self:center;max-width:480px}}
 @media(max-width:560px){.hero{padding-top:28px}.vert{font-size:40px;padding-left:10px}.hero .wrap{gap:18px}.plate .hanko{left:-10px}}
 
@@ -178,7 +186,7 @@ section{padding:84px 0}
 .story .word{font-family:var(--mincho);font-weight:800;font-size:clamp(60px,9vw,120px);line-height:1;color:var(--ai);letter-spacing:.05em}
 .story .word small{display:block;font-family:var(--gothic);font-weight:500;font-size:15px;letter-spacing:0;color:var(--sumi-soft);margin-top:10px}
 .story .pic{position:relative;max-width:400px;justify-self:center}
-.story .pic img{width:100%;aspect-ratio:382/306;object-fit:cover;border-radius:2px;box-shadow:12px 12px 0 var(--ai)}
+.story .pic img{width:100%;aspect-ratio:860/912;object-fit:cover;border-radius:2px;box-shadow:12px 12px 0 var(--ai)}
 .story .pic .since{position:absolute;right:-12px;top:-12px;background:var(--gold);color:var(--ai-deep);font-weight:700;padding:10px 14px;border-radius:2px}
 @media(max-width:820px){.story .wrap{grid-template-columns:1fr;gap:30px}}
 
@@ -259,8 +267,11 @@ footer a{text-decoration:none}footer a:hover{text-decoration:underline}
         </div>
         <p class="status" id="status"><i></i><span>Open daily from 10 AM</span></p>
       </div>
-      <div class="plate">
-        <img src="/img/dish-hd/feast3.jpg" alt="Family Feast with tonkatsu, ebi tempura, gyoza, rice and miso soup" width="764" height="612" fetchpriority="high">
+      <div class="plate screen" aria-label="Food from our kitchen">
+        <div class="tv" id="tv">
+          <img class="on" src="/img/dish-hd/feast3.jpg" alt="Family Feast with tonkatsu, ebi tempura and gyoza" fetchpriority="high">
+        </div>
+        <div class="cap" id="tvCap" aria-live="off"><span class="jn" lang="ja">家族御膳</span><span class="en">Family Feast</span></div>
         <div class="hanko" aria-hidden="true">兄さんの店</div>
       </div>
     </div>
@@ -351,7 +362,7 @@ footer a{text-decoration:none}footer a:hover{text-decoration:underline}
         <p>In Japanese, oniisan means big brother. It is also how you would call out to a young man behind a counter. We picked the name because eating with us should feel that easy.</p>
         <p>We opened in April 2022 in the SM City Bicutan food court. Since then we have fried tempura, katsu and karaage to order, every day. Now the same food comes to your door.</p>
       </div>
-      <div class="pic"><img loading="lazy" src="/img/dish-hd/feast1.jpg" alt="Family Feast 1 with chicken tonkatsu, yakisoba and ebi tempura" width="382" height="306"><span class="since">Since 2022</span></div>
+      <div class="pic"><img loading="lazy" src="/img/storefront.jpg" alt="The Oniisan counter at the SM City Bicutan food court, with red lanterns and lucky-cat noren" width="860" height="912"><span class="since">Since 2022</span></div>
     </div>
   </section>
 
@@ -372,7 +383,7 @@ footer a{text-decoration:none}footer a:hover{text-decoration:underline}
       <div>
         <div class="head"><span class="tag" aria-hidden="true">店舗</span><div><h2 id="visitH">Visit us</h2></div></div>
         <dl class="info">
-          <dt>Where</dt><dd>2nd Level Food Court, Building B, SM City Bicutan, Doña Soledad Ave., Parañaque</dd>
+          <dt>Where</dt><dd>2nd Level Food Court, Building B, SM City Bicutan, Doña Soledad Ave., Parañaque. Look for the red lanterns and the lucky-cat noren.</dd>
           <dt>Hours</dt><dd>Every day, 10 AM to <span class="closeLbl">9 PM</span></dd>
           <dt>Delivery</dt><dd>Up to 15 km: Parañaque, Las Piñas, BGC and Taguig, Pasay, Muntinlupa. Minimum food order ₱300 within 8 km, ₱600 beyond.</dd>
           <dt>Payment</dt><dd>QR Ph (GCash, Maya or any bank app) for online orders. Cash, cards and e-wallets at the counter.</dd>
@@ -472,6 +483,19 @@ document.getElementById('chkBtn').onclick=()=>{
   },()=>{out.textContent='We could not get your location. Allow location access, or pin your address on the order page.';},{timeout:10000,maximumAge:60000});
 };
 
+// ===== Hero menu screen: plays food photos like the TV menus in Japanese shops =====
+(function(){
+  const SLIDES=[['feast3','家族御膳','Family Feast',/family feast 3/i],['ebi-set','海老天ぷら','Ebi Tempura Set',/ebi tempura svm|ebi tempura set/i],['pork-tonkatsu','豚かつ','Pork Tonkatsu Set',/pork tonkatsu set/i],['takoyaki','たこ焼き','Takoyaki',/^takoyaki$/i],['karaage-yakisoba','唐揚げ焼そば','Karaage Yakisoba',/karaage/i],['gyoza','餃子','Gyoza',/^gyoza$/i],['chukadon','中華丼','Chukadon',/chukadon/i],['kakiage','かき揚げ','Kakiage Tempura',/kakiage/i],['maki','カリフォルニア巻き','California Maki',/california maki/i],['spam','スパム結び','Spam Musubi',/spam/i]];
+  const tv=document.getElementById('tv'),cap=document.getElementById('tvCap');
+  SLIDES.slice(1).forEach(([f,,en])=>{const im=document.createElement('img');im.src='/img/dish-hd/'+f+'.jpg';im.alt=en;im.loading='lazy';tv.appendChild(im);});
+  const imgs=[...tv.querySelectorAll('img')];let i=0;
+  function caption(){const[,jn,en,re]=SLIDES[i];const p=typeof items!=='undefined'&&items.find(x=>re.test(x.name));
+    cap.innerHTML=`<span class="jn" lang="ja">${jn}</span><span class="en">${en}</span>${p?`<span class="pr">${peso(p.price)}</span>`:''}`;}
+  window.__tvCaption=caption;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  setInterval(()=>{if(document.hidden)return;imgs[i].classList.remove('on');i=(i+1)%imgs.length;imgs[i].classList.add('on');caption();},4200);
+})();
+
 // ===== Promo of the week: edit here to change it =====
 const PROMO={
   big:'20%',
@@ -567,7 +591,7 @@ function buildJazz(ctx,dest){
     cats=(c.data||[]).filter(x=>!SKIP.includes(x.slug)&&!seen.has(x.slug)&&seen.add(x.slug)&&items.some(i=>i.category===x.slug));
     if(!cats.length)throw new Error('empty');
     cur=(cats.find(x=>x.slug==='tempura')||cats[0]).slug;
-    renderTabs();renderList();renderWall();renderBest();
+    renderTabs();renderList();renderWall();renderBest();window.__tvCaption&&window.__tvCaption();
   }catch(e){renderBest();el.className='state';el.innerHTML='The menu did not load. Refresh the page, or <a href="/order">open the order page</a>.';}
 })();
 </script>
