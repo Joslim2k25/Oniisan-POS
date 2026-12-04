@@ -947,6 +947,7 @@ button{cursor:pointer;font-family:inherit}
       <button class="pay-method-btn" data-pm="card" onclick="selectPayMethod('card')">Credit/Debit Card</button>
       <button class="pay-method-btn" data-pm="grabfood" onclick="selectPayMethod('grabfood')">GrabFood</button>
       <button class="pay-method-btn" data-pm="foodpanda" onclick="selectPayMethod('foodpanda')">FoodPanda</button>
+      <button type="button" class="pay-method-btn" id="grabDinePmBtn" style="border-color:#27ae60;color:#1e8449;font-weight:900" onclick="if(!grabDineOn)toggleGrabDine();document.getElementById('grabDineBox').scrollIntoView({behavior:'smooth',block:'start'})">🟢 Grab Dine Out / Voucher</button>
     </div>
     <div id="grabFullNote" style="display:none;background:#e9f7ef;border:1px solid #a9dfbf;border-radius:10px;padding:14px;text-align:center;color:#1e8449;font-weight:900;margin-bottom:10px">✅ Buong bill ay bayad na sa Grab Dine Out. Walang babayaran sa tindahan.</div>
     <div id="cashSection">
