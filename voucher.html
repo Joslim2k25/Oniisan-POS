@@ -176,7 +176,7 @@ const VALUES=[500,1000,2000,5000],RATE=0.8;
 const peso=n=>'₱'+Number(n).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
 const peso0=n=>'₱'+Number(n).toLocaleString('en-PH');
 const $=id=>document.getElementById(id);
-const mail=code=>fetch(SB_URL+'/functions/v1/voucher-email',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code})}).catch(()=>{});
+const mail=track=>fetch(SB_URL+'/functions/v1/voucher-email',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({track})}).catch(()=>{});
 let face=1000,proof=null,busy=false;
 
 // ---------- buy ----------
@@ -211,28 +211,29 @@ $('submitBtn').onclick=async()=>{
     const{data,error}=await sb.rpc('voucher_buy',{p_name:$('fName').value.trim(),p_phone:$('fPhone').value.trim(),p_email:$('fEmail').value.trim(),p_face:face,p_method:'qrph',p_ref:$('fRef').value.trim(),p_proof:proof});
     if(error)throw error;
     if(!data.ok){$('err').textContent=ERR[data.error]||'Something went wrong. Please try again.';return;}
-    await mail(data.code); // confirmation email
-    history.replaceState(null,'','/voucher?c='+encodeURIComponent(data.code)+'&new=1');
-    showView(data.code,true);
+    await mail(data.track); // confirmation email (no voucher code yet)
+    history.replaceState(null,'','/voucher?t='+encodeURIComponent(data.track)+'&new=1');
+    showView(data.track,true);
   }catch(e){$('err').textContent='We could not send your order. Check your internet connection and try again.';}
   finally{busy=false;$('submitBtn').lastChild.textContent='Confirm and buy voucher';refresh();}
 };
 
 // ---------- view ----------
 let timer=null;
-async function showView(code,fresh){
+async function showView(track,fresh){
   $('buy').hidden=true;$('view').hidden=false;window.scrollTo(0,0);
-  let v;try{const{data}=await sb.rpc('voucher_view',{p_code:code});v=data;}catch(e){}
+  let v;try{const{data}=await sb.rpc('voucher_track',{p_track:track});v=data;}catch(e){}
   if(!v||!v.ok){$('vTitle').textContent='Voucher not found';$('vLead').textContent='Please check the link in your email.';$('vTicket').hidden=true;return;}
   $('vTicket').hidden=false;
-  $('vFace').textContent=peso0(v.face_value);$('vCode').textContent=v.code;
+  $('vFace').textContent=peso0(v.face_value);$('vCode').textContent=v.code||'Shown once your payment is confirmed';
+  $('vCode').style.fontSize=v.code?'':'16px';$('vCode').style.fontFamily=v.code?'':'inherit';
   const st=$('vStatus');st.className='status '+v.status;
   $('vQr').innerHTML='';
   if(v.status==='pending'){
     $('vTitle').textContent=fresh?'Thank you! We received your order.':'We are checking your payment';
     $('vLead').textContent=`We are checking your payment of ${peso(v.price)}. We emailed a confirmation, and we will email your voucher once your payment is confirmed. This page updates by itself.`;
-    st.textContent='Checking payment';$('vBal').textContent='';$('vNote').textContent='Save this page or keep our email. The code works once your payment is confirmed.';
-    clearTimeout(timer);timer=setTimeout(()=>showView(code,false),20000);
+    st.textContent='Checking payment';$('vBal').innerHTML='Payment ref: <b>'+esc(v.pay_ref)+'</b>';$('vNote').textContent='Your voucher code appears here and in your email once we confirm your payment.';
+    clearTimeout(timer);timer=setTimeout(()=>showView(track,false),20000);
   }else if(v.status==='active'){
     $('vTitle').textContent='Your voucher is ready';
     $('vLead').textContent=`Hi ${v.name}! Show this code to our cashier when you pay at the counter.`;
@@ -240,14 +241,14 @@ async function showView(code,fresh){
     $('vNote').textContent='Keep this code private: anyone who has it can use the balance. No expiry.';
     try{const q=qrcode(0,'M');q.addData(v.code);q.make();$('vQr').innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true});}catch(e){}
   }else{
-    $('vTitle').textContent='We could not confirm your payment';
+    $('vTitle').textContent='We could not confirm your payment';$('vCode').textContent='—';
     $('vLead').textContent=(v.reject_reason?v.reject_reason+' ':'')+'If you did pay, please message our Facebook page with your payment screenshot.';
     st.textContent='Not confirmed';$('vBal').textContent='';$('vNote').textContent='';
   }
 }
 
-const c=new URLSearchParams(location.search).get('c');
-if(c)showView(c,new URLSearchParams(location.search).get('new')==='1');
+const t=new URLSearchParams(location.search).get('t');
+if(t)showView(t,new URLSearchParams(location.search).get('new')==='1');
 else{$('buy').hidden=false;renderVals();refresh();}
 </script>
 </body>

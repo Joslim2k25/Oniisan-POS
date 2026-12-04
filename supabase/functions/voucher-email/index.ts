@@ -1,4 +1,4 @@
-// Sends the Oniisan digital-voucher emails. Called with {code} (after a purchase) or {id} (after staff approve/reject).
+// Sends the Oniisan digital-voucher emails. Called with {track} (after a purchase) or {id} (after staff approve/reject).
 // It reads the voucher itself and only sends the email that matches its current status, once:
 //   pending  -> "We received your order" (confirmation)
 //   active   -> the voucher itself (code, value, link)
@@ -23,13 +23,13 @@ function shell(title: string, body: string) {
 }
 
 function build(v: any) {
-  const link = `${SITE}/voucher?c=${encodeURIComponent(v.code)}`;
+  const link = `${SITE}/voucher?t=${encodeURIComponent(v.track)}`;
   const name = esc(String(v.buyer_name).split(" ")[0]);
   if (v.status === "pending") {
     return { subject: `We received your Oniisan voucher order (${peso(v.face_value)})`, html: shell("Thank you! We received your order.", `
-<p>Hi ${name}, we received your payment of <b>${peso(v.price)}</b> for a <b>${peso(v.face_value)}</b> Oniisan digital voucher.</p>
+<p>Hi ${name}, we received your order for a <b>${peso(v.face_value)}</b> Oniisan digital voucher and your payment details (<b>${peso(v.price)}</b>).</p>
 <p>Payment reference: <b>${esc(v.pay_ref)}</b></p>
-<p>We are checking your payment now. Once it is confirmed, we will email your voucher to you. You can also check its status anytime:</p>
+<p>We are checking that your payment came in. Your voucher code is released only after your payment is confirmed, and we will email it to you then. You can also check its status anytime:</p>
 <p><a href="${link}" style="display:inline-block;background:#c8361f;color:#fff;padding:12px 18px;text-decoration:none;font-weight:bold">Check my voucher</a></p>`) };
   }
   if (v.status === "active") {
@@ -70,8 +70,8 @@ Deno.serve(async (req) => {
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   let body: any = {};
   try { body = await req.json(); } catch { /* empty */ }
-  let q = db.from("gift_vouchers").select("id,code,status,face_value,price,buyer_name,buyer_email,pay_ref,reject_reason,mail_received_at,mail_decided_at");
-  if (body.code) q = q.eq("code", String(body.code).toUpperCase().trim());
+  let q = db.from("gift_vouchers").select("id,code,track,status,face_value,price,buyer_name,buyer_email,pay_ref,reject_reason,mail_received_at,mail_decided_at");
+  if (body.track) q = q.eq("track", String(body.track).trim());
   else if (body.id) q = q.eq("id", Number(body.id));
   else return json({ ok: false, error: "missing" }, 400);
   const { data: v } = await q.maybeSingle();
