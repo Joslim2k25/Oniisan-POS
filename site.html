@@ -295,7 +295,7 @@ footer .mark{color:#fff;font-size:18px}
 
   <div class="facts"><div class="wrap">
     <div class="fact"><b>SM City Bicutan</b><span>Food court, Building B, Parañaque</span></div>
-    <div class="fact"><b class="live" id="openNow"><i></i><span>Open daily, 10 AM to 9 PM</span></b><span>Last online order at 9 PM</span></div>
+    <div class="fact"><b class="live" id="openNow"><i></i><span>Open daily, 10 AM to <span class="closeLbl">9 PM</span></span></b><span>Last online order at <span class="closeLbl">9 PM</span></span></div>
     <div class="fact"><b>Pay with GCash or Maya</b><span>Delivery within 8 km, or pickup</span></div>
   </div></div>
 
@@ -435,7 +435,7 @@ footer .mark{color:#fff;font-size:18px}
         <h2 id="visitH">Visit us</h2>
         <dl>
           <dt>Where</dt><dd>SM Food Court, SM City Bicutan (Building B), Doña Soledad Ave, Parañaque</dd>
-          <dt>Hours</dt><dd>Every day, 10 AM to 9 PM</dd>
+          <dt>Hours</dt><dd>Every day, 10 AM to <span class="closeLbl">9 PM</span></dd>
           <dt>Facebook</dt><dd><a href="https://www.facebook.com/oniisan.ph" target="_blank" rel="noopener">facebook.com/oniisan.ph</a></dd>
         </dl>
         <iframe class="map" title="Map of Oniisan Tempura at SM City Bicutan" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=14.4870683,121.0440722&z=17&output=embed"></iframe>
@@ -526,8 +526,11 @@ document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.cl
 (function(){
   const el=document.getElementById('openNow');
   const t=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date());
-  const open=t>='10:00'&&t<='21:00';el.classList.toggle('off',!open);
-  el.querySelector('span').textContent=open?'Open now, until 9 PM':'Closed now. Opens at 10 AM';
+  const late=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Manila'})<='2026-12-31'; // December 2026: open until 10 PM
+  const close=late?'22:00':'21:00',closeLbl=late?'10 PM':'9 PM';
+  document.querySelectorAll('.closeLbl').forEach(s=>s.textContent=closeLbl);
+  const open=t>='10:00'&&t<=close;el.classList.toggle('off',!open);
+  el.querySelector('span').textContent=open?'Open now, until '+closeLbl:'Closed now. Opens at 10 AM';
 })();
 
 // what should I eat

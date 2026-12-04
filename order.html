@@ -142,7 +142,7 @@ input:focus,textarea:focus{outline:2px solid #e8593a;border-color:#e8593a}
 <script>
 // ═══ SETTINGS NG SHOP — palitan dito (kailangan i-deploy ulit pagkatapos) ═══
 const CFG={
-  open:'10:00', lastOrder:'21:00',          // oras ng order (Philippines)
+  open:'10:00', lastOrder:(new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Manila'})<='2026-12-31'?'22:00':'21:00'), // oras ng order (Philippines); December 2026: open until 10 PM
   // Delivery fee ayon sa layo mula sa tindahan (SM City Bicutan). DAPAT kapareho ng oniisan_delivery_quote() sa database.
   store:{lat:14.4870683,lng:121.0440722},
   maxKm:15,                                   // pinakamalayong delivery (road km): Parañaque, Las Piñas, BGC/Taguig, Pasay, Muntinlupa. DAPAT kapareho ng online_orders_validate() sa database.
