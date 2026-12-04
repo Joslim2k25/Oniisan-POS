@@ -162,6 +162,8 @@ section{padding:84px 0}
 .ticket h2{font-family:var(--mincho);font-weight:800;font-size:clamp(26px,3vw,36px);line-height:1.15;margin:4px 0 8px}
 .ticket .until{color:var(--sumi-soft);font-size:15px;margin-top:6px}
 .ticket .cta{margin-top:16px}
+.vsteps{margin:12px 0 4px 20px;display:grid;gap:4px;color:var(--sumi-soft)}
+.vsteps b{color:var(--sumi)}
 @media(max-width:620px){.ticket{grid-template-columns:1fr}.ticket .pct{flex-direction:row;gap:10px;align-items:baseline;border-right:0;border-bottom:2px dashed rgba(255,255,255,.7);padding:18px}}
 
 /* ===== best sellers ===== */
@@ -306,8 +308,13 @@ footer a{text-decoration:none}footer a:hover{text-decoration:underline}
           <p class="kicker" aria-hidden="true">今週の特典</p>
           <h2 id="promoH">Promo of the week</h2>
           <p id="promoText"></p>
+          <ol class="vsteps">
+            <li>Choose ₱500, ₱1,000, ₱2,000 or ₱5,000 and pay 20% less by QR.</li>
+            <li>We confirm your payment and email your voucher with its own code.</li>
+            <li>Show the code at our counter. Use it on one or several visits, no expiry.</li>
+          </ol>
           <p class="until" id="promoUntil"></p>
-          <div class="cta"><a class="btn quiet" id="promoBtn" href="#visit">Find our counter</a></div>
+          <div class="cta"><a class="btn order" id="promoBtn" href="/voucher">Buy a voucher</a></div>
         </div>
       </div>
     </div>
@@ -445,6 +452,7 @@ footer a{text-decoration:none}footer a:hover{text-decoration:underline}
     <div class="wrap">
       <div class="head"><span class="tag" aria-hidden="true">質問</span><div><h2 id="faqH">Questions</h2></div></div>
       <details><summary>How do I pay for an online order?</summary><p>Scan our QR Ph code with GCash, Maya or your bank app and send the exact amount. Then upload the screenshot and enter the reference number on the order page. We check your payment before we start cooking.</p></details>
+      <details><summary>How does the digital voucher work?</summary><p>Buy it on our <a href="/voucher">voucher page</a>: pay ₱800 by QR and get a ₱1,000 voucher (also ₱500, ₱2,000 and ₱5,000). Once we confirm your payment, we email your voucher with its own code. Show the code at our counter when you pay. You can use it over several visits until the balance runs out, and it does not expire.</p></details>
       <details><summary>How far do you deliver, and is there a minimum?</summary><p>Up to 15 km from SM City Bicutan. The minimum food order is ₱300 within 8 km and ₱600 beyond 8 km. The delivery fee is calculated from your pinned location and shown before you pay.</p></details>
       <details><summary>Can I follow my order?</summary><p>Yes. You get an order code after ordering. Open the order page and tap "Order ko" to see if it is received, being prepared, ready or on its way, with the rider's tracking link once it is booked.</p></details>
       <details><summary>Can I pick it up instead?</summary><p>Yes. Choose pickup on the order page and collect it at our counter on the 2nd Level Food Court, Building B. There is no minimum for pickup.</p></details>
@@ -546,16 +554,18 @@ document.getElementById('chkBtn').onclick=()=>{
 // ===== Promo of the week: edit here to change it =====
 const PROMO={
   big:'20%',
-  text:'20% off your whole bill when you dine in at our counter and pay with a Grab Dine Out deal from the Grab app.',
+  title:'Pay ₱800, get a ₱1,000 voucher',
+  text:'Buy an Oniisan digital voucher here on our website and get 20% more to spend at our counter.',
   until:'2026-12-31',            // last day (Manila time); the section hides itself after this
-  link:'#visit',
-  linkText:'Find our counter'
+  link:'/voucher',
+  linkText:'Buy a voucher'
 };
 (function(){
   const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Manila'});
   if(!PROMO.until||today>PROMO.until)return;
   document.getElementById('promoBig').textContent=PROMO.big;
   document.getElementById('promoText').textContent=PROMO.text;
+  if(PROMO.title)document.getElementById('promoH').textContent=PROMO.title;
   document.getElementById('promoUntil').textContent='Until '+new Date(PROMO.until+'T00:00:00').toLocaleDateString('en-PH',{month:'long',day:'numeric',year:'numeric'})+'.';
   document.getElementById('promoBtn').href=PROMO.link;document.getElementById('promoBtn').textContent=PROMO.linkText;
   document.getElementById('promo').hidden=false;

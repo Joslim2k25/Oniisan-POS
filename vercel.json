@@ -28,6 +28,10 @@
       "dest": "/loyalty.html"
     },
     {
+      "src": "/voucher",
+      "dest": "/voucher.html"
+    },
+    {
       "src": "/",
       "has": [
         {

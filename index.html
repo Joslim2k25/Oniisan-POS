@@ -621,6 +621,7 @@ button{cursor:pointer;font-family:inherit}
       <div class="tab" data-tab="itemsreport">Items Report</div>
       <div class="tab" data-tab="bestsellers">🏆 Best Sellers</div>
       <div class="tab" data-tab="grabdine">🟢 Grab Dine Out</div>
+      <div class="tab" data-tab="vouchers">🎟️ Vouchers<span id="vchBadge" style="display:none;margin-left:6px;background:#c8361f;color:#fff;border-radius:10px;padding:0 7px;font-size:11px"></span></div>
       <div class="tab" data-tab="shortages">Cashier Shortages</div>
       <div class="tab" data-tab="xread">X Reading</div>
       <div class="tab" data-tab="zread">Z Reading</div>
@@ -946,6 +947,20 @@ button{cursor:pointer;font-family:inherit}
         <div id="grabBalanceLine" style="font-size:13px;font-weight:900;color:#1e8449;margin-top:8px"></div>
       </div>
     </div>
+    <!-- ONIISAN DIGITAL VOUCHER: bought on the website (/voucher). The code is checked online and the amount is deducted from its balance. -->
+    <div id="vchBox" style="margin-bottom:12px">
+      <button type="button" id="vchToggle" onclick="toggleVoucher()" style="width:100%;padding:10px;border-radius:10px;border:2px dashed #c8361f;background:#fff;color:#a32a17;font-weight:900;font-size:13px;cursor:pointer">🎟️ May Oniisan digital voucher?</button>
+      <div id="vchSection" style="display:none;margin-top:8px;background:#fdf0ed;border:2px solid #f3c2b8;border-radius:12px;padding:12px">
+        <div style="font-size:10px;font-weight:800;color:#a32a17;letter-spacing:1px;margin-bottom:6px">ONIISAN DIGITAL VOUCHER</div>
+        <div class="input-group" style="margin-bottom:8px"><div class="input-label">Voucher code (nasa email o phone ng customer)</div>
+          <div style="display:flex;gap:6px"><input class="inp" id="vchCode" type="text" maxlength="20" placeholder="ONI-XXXX-XXXX" autocomplete="off" oninput="this.value=this.value.toUpperCase();vchChecked=null;refreshVoucher()" style="font-weight:800;letter-spacing:1px;flex:1"/>
+          <button type="button" class="btn-sm" onclick="checkVoucher()" style="white-space:nowrap">🔎 I-check</button></div></div>
+        <div id="vchInfo" style="font-size:12px;font-weight:800;margin-bottom:8px"></div>
+        <div class="input-group" id="vchAmtWrap" style="margin-bottom:4px;display:none"><div class="input-label">Gagamitin sa voucher (₱)</div>
+          <input class="inp" id="vchAmt" type="number" min="0" step="0.01" inputmode="decimal" oninput="refreshVoucher()" style="font-weight:800;font-size:16px"/></div>
+        <div id="vchBalanceLine" style="font-size:13px;font-weight:900;color:#a32a17;margin-top:6px"></div>
+      </div>
+    </div>
     <div id="payMethodHead"><div style="font-size:10px;font-weight:800;color:var(--muted);letter-spacing:1px;margin-bottom:8px">PAYMENT METHOD</div></div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px" id="payModalMethods">
       <button class="pay-method-btn active" data-pm="cash" onclick="selectPayMethod('cash')">Cash</button>
@@ -957,7 +972,7 @@ button{cursor:pointer;font-family:inherit}
       <button class="pay-method-btn" data-pm="foodpanda" onclick="selectPayMethod('foodpanda')">FoodPanda</button>
       <button type="button" class="pay-method-btn" id="grabDinePmBtn" style="border-color:#27ae60;color:#1e8449;font-weight:900" onclick="if(!grabDineOn)toggleGrabDine();document.getElementById('grabDineBox').scrollIntoView({behavior:'smooth',block:'start'})">🟢 Grab Dine Out / Voucher</button>
     </div>
-    <div id="grabFullNote" style="display:none;background:#e9f7ef;border:1px solid #a9dfbf;border-radius:10px;padding:14px;text-align:center;color:#1e8449;font-weight:900;margin-bottom:10px">✅ Buong bill ay bayad na sa Grab Dine Out. Walang babayaran sa tindahan.</div>
+    <div id="grabFullNote" style="display:none;background:#e9f7ef;border:1px solid #a9dfbf;border-radius:10px;padding:14px;text-align:center;color:#1e8449;font-weight:900;margin-bottom:10px">✅ Buong bill ay bayad na. Walang babayaran sa tindahan.</div>
     <div id="cashSection">
       <div style="font-size:10px;font-weight:800;color:var(--muted);letter-spacing:1px;margin-bottom:8px">CUSTOMER CASH</div>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px">
@@ -3362,6 +3377,7 @@ function renderTabContent(tab){
   else if(tab==='itemsreport')renderItemsReport();
   else if(tab==='bestsellers')renderBestSellers();
   else if(tab==='grabdine')renderGrabDineLog();
+  else if(tab==='vouchers')renderVouchers();
   else if(tab==='shortages')renderShortagesReport();
   else if(tab==='proofaudit')renderProofAudit();
   else if(tab==='xread')renderXReading();
@@ -3421,7 +3437,7 @@ async function sbPaginateAll(buildQuery){
 // (the real sales data is ~1 MB). Bulk loads must never select them: with the public key's 3-second query limit,
 // select('*') over a week (~22 MB) was timing out -> HTTP 500 errors in the Dashboard/Sales. Photos are fetched
 // only for ONE day, when a detail popup is opened.
-const TXN_LIGHT_COLS='grab_ref,grab_amount,id,created_at,or_num,ts,table_name,items,subtotal,discount,discount_amount,total,payment_method,branch,card_last4,card_type,discount_name,discount_id_num,is_voided,voided_at,cash_tendered,change_given,cashier_name,vatable_sales,vat_amount,vat_exempt,kitchen_status,kitchen_started_at,kitchen_done_at,voided_by,void_reason,void_device,channel';
+const TXN_LIGHT_COLS='voucher_amount,grab_ref,grab_amount,id,created_at,or_num,ts,table_name,items,subtotal,discount,discount_amount,total,payment_method,branch,card_last4,card_type,discount_name,discount_id_num,is_voided,voided_at,cash_tendered,change_given,cashier_name,vatable_sales,vat_amount,vat_exempt,kitchen_status,kitchen_started_at,kitchen_done_at,voided_by,void_reason,void_device,channel';
 // ══════ AUTO-UPDATE NOTICE ══════
 // The Admin / POS pages stay open for days and the browser never re-downloads the app by itself, so a tab kept open keeps
 // running OLD code (a 23-hour-old Monthly Report was still on screen long after the fix was deployed). At load we remember
@@ -3468,22 +3484,24 @@ window.addEventListener('online',checkForAppUpdate);
 // Sale totals carry sub-centavo decimals (20% PWD/Senior math), so a day can be short/over by 0.004. Round the variance to
 // whole centavos before deciding EXACT / OVER / SHORT, otherwise a perfectly counted day shows "SHORT ₱0.00".
 const roundCents=n=>Math.round((n+Number.EPSILON)*100)/100;
-const CASHLESS_METHODS=['gcash','maya','gotyme','card','grabfood','foodpanda','grabdineout'];
+const CASHLESS_METHODS=['gcash','maya','gotyme','card','grabfood','foodpanda','grabdineout','voucher'];
 // Grab Dine Out: part of a bill (t.grab_amount) can be settled through Grab (voucher or Pay Bill) while the rest is paid
 // with t.payment_method. So a method's share of a receipt is its total minus the Grab part, and the Grab part is its own
 // cashless channel 'grabdineout'. A receipt fully settled by Grab has payment_method 'grabdineout'.
 const grabPart=t=>Math.max(0,+t.grab_amount||0);
-const pmAmt=(t,pm)=>pm==='grabdineout'?grabPart(t)+(t.payment_method==='grabdineout'?Math.max(0,(+t.total||0)-grabPart(t)):0):(t.payment_method===pm?(+t.total||0)-grabPart(t):0);
+// Oniisan digital voucher (t.voucher_amount) works the same way: its part is the cashless channel 'voucher'
+// (the money came in earlier when the voucher was bought). A receipt fully paid by voucher has payment_method 'voucher'.
+const vchPart=t=>Math.max(0,+t.voucher_amount||0);
+const pmAmt=(t,pm)=>{const g=grabPart(t),v=vchPart(t),m=t.payment_method||'cash',rest=Math.max(0,(+t.total||0)-g-v);
+  return (m===pm?rest:0)+(pm==='grabdineout'?g:0)+(pm==='voucher'?v:0);};
 const sumPM=(arr,pm)=>(arr||[]).reduce((s,t)=>s+pmAmt(t,pm),0);
 function addPM(obj,t){ // adds one receipt to a {method: amount} breakdown
-  const g=grabPart(t),m=t.payment_method;
-  if(m!=='grabdineout'&&obj[m]!==undefined)obj[m]+=(+t.total||0)-g;
-  if((g>0||m==='grabdineout')&&obj.grabdineout!==undefined)obj.grabdineout+=pmAmt(t,'grabdineout');
+  const m=t.payment_method||'cash';
+  new Set([m,'grabdineout','voucher']).forEach(pm=>{if(obj[pm]!==undefined)obj[pm]+=pmAmt(t,pm);});
 }
 function addPMLoose(obj,t){ // same, for breakdowns that list whatever methods appear
-  const g=grabPart(t),m=t.payment_method||'cash';
-  if(m!=='grabdineout')obj[m]=(obj[m]||0)+(+t.total||0)-g;
-  if(g>0||m==='grabdineout')obj.grabdineout=(obj.grabdineout||0)+pmAmt(t,'grabdineout');
+  const m=t.payment_method||'cash';
+  new Set([m,'grabdineout','voucher']).forEach(pm=>{const a=pmAmt(t,pm);if(a>0||pm===m)obj[pm]=(obj[pm]||0)+a;});
 }
 const cashlessTotalOf=txns=>(txns||[]).reduce((s,t)=>s+(+t.total||0)-pmAmt(t,'cash'),0);
 // ID discounts: same process as PWD/Senior (1 person, 1 ID, 1 food item, ID photo, name, ID number,
@@ -3552,6 +3570,9 @@ async function sbSaveTxn(txn){
     grab_amount:txn.grabAmount||null,
     grab_proof:txn.grabProof||null,
     grab_signature:txn.grabSignature||null,
+    voucher_code:txn.voucherCode||null,
+    voucher_amount:txn.voucherAmount||null,
+    voucher_use_id:txn.voucherUseId||null,
     card_last4:txn.cardLast4||null,
     card_type:txn.cardType||null,
     cash_tendered:txn.cashTendered||null,
@@ -4130,7 +4151,7 @@ async function renderDashboard(){
   const mTxns=txnsMon.length;
 
   // Payment breakdown today
-  const pmDay={cash:0,gcash:0,maya:0,gotyme:0,card:0,grabfood:0,foodpanda:0,grabdineout:0};
+  const pmDay={cash:0,gcash:0,maya:0,gotyme:0,card:0,grabfood:0,foodpanda:0,grabdineout:0,voucher:0};
   txnsDay.forEach(t=>addPM(pmDay,t));
 
   // Top 8 items TODAY
@@ -4276,7 +4297,7 @@ async function renderDashboard(){
       ${Object.entries(pmDay).filter(([,v])=>v>0).map(([pm,amt])=>`
         <div style="cursor:pointer" onclick="showPaymentDetail('${pm}','${today}')" title="Click to view ${pm} transactions">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
-            <span style="font-size:11px;font-weight:700;text-transform:capitalize;color:var(--blue);text-decoration:underline dotted">${pm==='card'?'💳 Card':pm==='gcash'?'💚 GCash':pm==='maya'?'💙 Maya':pm==='gotyme'?'🏦 GoTyme':pm==='grabfood'?'🥦 GrabFood':pm==='grabdineout'?'🟢 Grab Dine Out':pm==='foodpanda'?'🐼 FoodPanda':'💵 Cash'}</span>
+            <span style="font-size:11px;font-weight:700;text-transform:capitalize;color:var(--blue);text-decoration:underline dotted">${pm==='card'?'💳 Card':pm==='gcash'?'💚 GCash':pm==='maya'?'💙 Maya':pm==='gotyme'?'🏦 GoTyme':pm==='grabfood'?'🥦 GrabFood':pm==='grabdineout'?'🟢 Grab Dine Out':pm==='voucher'?'🎟️ Oniisan Voucher':pm==='foodpanda'?'🐼 FoodPanda':'💵 Cash'}</span>
             <span style="font-size:12px;font-weight:800;color:var(--blue)">${fmt(amt)}</span>
           </div>
           <div style="height:4px;background:#f0f0f0;border-radius:2px;margin-bottom:10px">
@@ -4444,7 +4465,7 @@ async function renderSalesLog(dateKey,silent){
   const totalQty=itemSummary.reduce((s,i)=>s+i.qty,0);
 
   // Payment breakdown
-  const pmBreak={cash:0,gcash:0,maya:0,gotyme:0,card:0,grabfood:0,foodpanda:0,grabdineout:0};
+  const pmBreak={cash:0,gcash:0,maya:0,gotyme:0,card:0,grabfood:0,foodpanda:0,grabdineout:0,voucher:0};
   txns.forEach(t=>addPM(pmBreak,t));
 
   // Discount breakdown
@@ -4610,7 +4631,7 @@ async function renderSalesLog(dateKey,silent){
     <div class="sum-row gross-row"><span class="sum-label">Gross Sales (before discount)</span><span class="sum-val">${fmt(grossPreDay)}</span></div>
     ${dedRow('Discount (PWD / Senior / Staff / Employee)',splitDay.discount)}
     ${dedRow('VAT (exempted on PWD / Senior)',splitDay.vat)}
-    ${dedRow('GCash',pmBreak.gcash)}${dedRow('Maya',pmBreak.maya)}${dedRow('GoTyme',pmBreak.gotyme)}${dedRow('Card',pmBreak.card)}${dedRow('GrabFood',pmBreak.grabfood)}${dedRow('Grab Dine Out',pmBreak.grabdineout)}${dedRow('FoodPanda',pmBreak.foodpanda)}
+    ${dedRow('GCash',pmBreak.gcash)}${dedRow('Maya',pmBreak.maya)}${dedRow('GoTyme',pmBreak.gotyme)}${dedRow('Card',pmBreak.card)}${dedRow('GrabFood',pmBreak.grabfood)}${dedRow('Grab Dine Out',pmBreak.grabdineout)}${dedRow('Oniisan Voucher',pmBreak.voucher)}${dedRow('FoodPanda',pmBreak.foodpanda)}
     ${dedRow('Total Expenses',expTotal)}
     ${dedRow('SM Rental',smRentalDay)}
     <div style="border-top:1px dashed var(--border);margin:8px 0"></div>
@@ -4753,7 +4774,7 @@ async function renderDailyReportForm(dateKey){
   const exps=await sbGetExpenses(key);
   const gross=txns.reduce((s,t)=>s+(t.total||0),0);
   const expTotal=exps.reduce((s,e)=>s+(e.amount||0),0);
-  const pmSales={cash:0,gcash:0,maya:0,gotyme:0,card:0,grabfood:0,foodpanda:0,grabdineout:0};
+  const pmSales={cash:0,gcash:0,maya:0,gotyme:0,card:0,grabfood:0,foodpanda:0,grabdineout:0,voucher:0};
   txns.forEach(t=>addPM(pmSales,t));
   const smRentalDay=await sbGetSmRentalTotal(key);
   const splitDay=splitTotals(txns);
@@ -4811,13 +4832,13 @@ async function renderDailyReportForm(dateKey){
 // from the actual transaction records, so they cannot be altered by hand.
 function buildNetSummary(gross,rep,expTotal,pmSales,smRental,split){
   pmSales=pmSales||{};split=split||{discount:0,vat:0};smRental=smRental||0;
-  const cashlessTotal=(pmSales.gcash||0)+(pmSales.maya||0)+(pmSales.gotyme||0)+(pmSales.card||0)+(pmSales.grabfood||0)+(pmSales.foodpanda||0)+(pmSales.grabdineout||0);
+  const cashlessTotal=(pmSales.gcash||0)+(pmSales.maya||0)+(pmSales.gotyme||0)+(pmSales.card||0)+(pmSales.grabfood||0)+(pmSales.foodpanda||0)+(pmSales.grabdineout||0)+(pmSales.voucher||0);
   const net=computeNetSales({gross,discount:split.discount,vat:split.vat,cashless:cashlessTotal,expenses:expTotal||0,smRental,other:rep.other_deductions||0});
   const row=(label,val)=>val>0?`<div class="sum-row deduct"><span class="sum-label">— ${label}</span><span class="sum-val">-${fmt(val)}</span></div>`:'';
   return `<div class="sum-row gross-row"><span class="sum-label">Gross Sales (before discount)</span><span class="sum-val">${fmt(gross)}</span></div>
   ${row('Discount (PWD / Senior / Staff / Employee)',split.discount)}
   ${row('VAT (exempted on PWD / Senior)',split.vat)}
-  ${row('GCash Sales',pmSales.gcash||0)}${row('Maya Sales',pmSales.maya||0)}${row('GoTyme Sales',pmSales.gotyme||0)}${row('Card Sales',pmSales.card||0)}${row('GrabFood Sales',pmSales.grabfood||0)}${row('Grab Dine Out',pmSales.grabdineout||0)}${row('FoodPanda Sales',pmSales.foodpanda||0)}
+  ${row('GCash Sales',pmSales.gcash||0)}${row('Maya Sales',pmSales.maya||0)}${row('GoTyme Sales',pmSales.gotyme||0)}${row('Card Sales',pmSales.card||0)}${row('GrabFood Sales',pmSales.grabfood||0)}${row('Grab Dine Out',pmSales.grabdineout||0)}${row('Oniisan Voucher',pmSales.voucher||0)}${row('FoodPanda Sales',pmSales.foodpanda||0)}
   ${row('Store Expenses',expTotal||0)}
   ${row('SM Rental',smRental)}
   ${row('Other',rep.other_deductions||0)}
@@ -5321,7 +5342,7 @@ async function renderMonthly(monthKey){
   const days=Object.keys(dayMap).sort();
 
   let mVoidN=0,mVoidAmt=0;
-  let mGross=0,mGcash=0,mMaya=0,mGotyme=0,mFoodpanda=0,mGrabfood=0,mGrabdine=0,mCard=0,mDiscount=0,mExpenses=0,mSmRental=0,mNet=0,mTxns=0;
+  let mGross=0,mGcash=0,mMaya=0,mGotyme=0,mFoodpanda=0,mGrabfood=0,mGrabdine=0,mVoucher=0,mCard=0,mDiscount=0,mExpenses=0,mSmRental=0,mNet=0,mTxns=0;
 
   const rows=days.map(dk=>{
     const g=dayMap[dk].gross;
@@ -5338,7 +5359,7 @@ async function renderMonthly(monthKey){
     const maya=sumPM(dayTxns,'maya');
     const gotyme=sumPM(dayTxns,'gotyme');
     const foodpanda=sumPM(dayTxns,'foodpanda');
-    const grabfood=sumPM(dayTxns,'grabfood');const grabdineout=sumPM(dayTxns,'grabdineout');
+    const grabfood=sumPM(dayTxns,'grabfood');const grabdineout=sumPM(dayTxns,'grabdineout');const voucher=sumPM(dayTxns,'voucher');
     const card=sumPM(dayTxns,'card');
     // discount_amount is the TOTAL reduction (VAT exemption + discount). Split it so Gross − Discount − VAT = the sales total.
     const dSplit=splitTotals(dayTxns);
@@ -5346,7 +5367,7 @@ async function renderMonthly(monthKey){
     const vat=dSplit.vat;                        // VAT exempted on PWD/Senior sales
     const grossPre=grossBeforeDiscount(dayTxns); // gross BEFORE discount and VAT exemption (g stays the after-discount total used for the cash check)
     // Cash on Hand = Gross − Expenses − SM Rental − full cashless sales (gcash/maya/gotyme/card/grabfood/foodpanda) − PWD/Senior discount − VAT − other manual deductions
-    const cashlessTotal=gcash+maya+gotyme+card+grabfood+foodpanda+grabdineout;
+    const cashlessTotal=gcash+maya+gotyme+card+grabfood+foodpanda+grabdineout+voucher;
     const otherDed=(rep.other_deductions||0);
     const net=g-dayExps-smRentalAmt-cashlessTotal-otherDed; // g (gross) is already net of discount — don't subtract it again
     // cash declaration — recalculate variance using NET SALES formula
@@ -5355,8 +5376,8 @@ async function renderMonthly(monthKey){
     const expectedCash=g-cashlessTotal-dayExps-smRentalDrawer;
     const variance=cashDecl?roundCents(cashDecl.declared_amount-expectedCash):null;
     const voidN=(voidMap[dk]||{}).n||0,voidAmt=(voidMap[dk]||{}).amt||0,voidCashiers=(voidMap[dk]||{}).cashiers||[];mVoidN+=voidN;mVoidAmt+=voidAmt;
-    mGross+=grossPre;mGcash+=gcash;mMaya+=maya;mGotyme+=gotyme;mFoodpanda+=foodpanda;mGrabfood+=grabfood;mGrabdine+=grabdineout;mCard+=card;mDiscount+=discount;mExpenses+=dayExps;mSmRental+=smRentalAmt;mNet+=net;mTxns+=dayTxns.length;
-    return{dk,gross:grossPre,voidN,voidAmt,voidCashiers,txns:dayTxns.length,gcash,maya,gotyme,foodpanda,grabfood,grabdineout,card,discount,vat,expenses:dayExps,expensesList:dayExpsList,smRental,net,cashDecl,variance,dayTxns};
+    mGross+=grossPre;mGcash+=gcash;mMaya+=maya;mGotyme+=gotyme;mFoodpanda+=foodpanda;mGrabfood+=grabfood;mGrabdine+=grabdineout;mVoucher+=voucher;mCard+=card;mDiscount+=discount;mExpenses+=dayExps;mSmRental+=smRentalAmt;mNet+=net;mTxns+=dayTxns.length;
+    return{dk,gross:grossPre,voidN,voidAmt,voidCashiers,txns:dayTxns.length,gcash,maya,gotyme,foodpanda,grabfood,grabdineout,voucher,card,discount,vat,expenses:dayExps,expensesList:dayExpsList,smRental,net,cashDecl,variance,dayTxns};
   });
 
   const months=[];
@@ -5402,6 +5423,7 @@ async function renderMonthly(monthKey){
           <th style="padding:12px 8px;text-align:right;color:#fb923c">🐼 FoodPanda</th>
           <th style="padding:12px 8px;text-align:right;color:#4ade80">🥦 GrabFood</th>
           <th style="padding:12px 8px;text-align:right;color:#4ade80">🟢 Grab Dine Out</th>
+          <th style="padding:12px 8px;text-align:right;color:#fca5a5">🎟️ Voucher</th>
           <th style="padding:12px 8px;text-align:right;color:#60a5fa">💳 Card</th>
           <th style="padding:12px 8px;text-align:right;color:#f87171">Discount</th>
           <th style="padding:12px 8px;text-align:right;color:#f87171">VAT</th>
@@ -5449,6 +5471,7 @@ async function renderMonthly(monthKey){
             <td style="padding:10px;text-align:right">${clickCell(r.foodpanda,fmtCell(r.foodpanda),null,'foodpanda')}</td>
             <td style="padding:10px;text-align:right">${clickCell(r.grabfood,fmtCell(r.grabfood),null,'grabfood')}</td>
             <td style="padding:10px;text-align:right">${clickCell(r.grabdineout,fmtCell(r.grabdineout),null,'grabdineout')}</td>
+            <td style="padding:10px;text-align:right">${clickCell(r.voucher,fmtCell(r.voucher),null,'voucher')}</td>
             <td style="padding:10px;text-align:right">${clickCell(r.card,fmtCell(r.card),null,'card')}</td>
             <td style="padding:10px;text-align:right">${clickCell(r.discount,fmtDisc(r.discount),null,'discount')}</td>
             <td style="padding:10px;text-align:right"><span style="color:#f87171;font-weight:700">${vat>0?'-'+fmt(vat):'—'}</span></td>
@@ -5472,6 +5495,7 @@ async function renderMonthly(monthKey){
           <td style="padding:12px 8px;text-align:right">${fmt(mFoodpanda)}</td>
           <td style="padding:12px 8px;text-align:right">${fmt(mGrabfood)}</td>
           <td style="padding:12px 8px;text-align:right">${fmt(mGrabdine)}</td>
+          <td style="padding:12px 8px;text-align:right">${fmt(mVoucher)}</td>
           <td style="padding:12px 8px;text-align:right">${fmt(mCard)}</td>
           <td style="padding:12px 8px;text-align:right">-${fmt(mDiscount)}</td>
           <td style="padding:12px 8px;text-align:right">-${fmt(mVAT)}</td>
@@ -5488,7 +5512,7 @@ async function renderMonthly(monthKey){
 }
 
 // Click-to-detail: shows every transaction behind a GCash/Maya/GoTyme/FoodPanda/GrabFood/Card/Discount total
-const PAYMENT_LABELS={gcash:'GCash',maya:'Maya',gotyme:'GoTyme',foodpanda:'FoodPanda',grabfood:'GrabFood',grabdineout:'Grab Dine Out',card:'Card',discount:'PWD/Senior/Staff/Employee Discount'};
+const PAYMENT_LABELS={gcash:'GCash',maya:'Maya',gotyme:'GoTyme',foodpanda:'FoodPanda',grabfood:'GrabFood',grabdineout:'Grab Dine Out',voucher:'Oniisan Voucher',card:'Card',discount:'PWD/Senior/Staff/Employee Discount'};
 async function showMonthlyPaymentDetail(dk,type){
   const row=(window.__monthlyRows||[]).find(r=>r.dk===dk);
   if(!row){showToast('No data available.');return;}
@@ -6309,7 +6333,7 @@ async function downloadMonthlyExcel(mk){
   const voidMapX={};
   (allVoids||[]).forEach(t=>{const d=manilaDateKey(t.ts);if(!voidMapX[d]){voidMapX[d]={n:0,amt:0,cashiers:[]};}if(t.cashier_name&&voidMapX[d].cashiers.indexOf(t.cashier_name)<0)voidMapX[d].cashiers.push(t.cashier_name);voidMapX[d].n+=1;voidMapX[d].amt+=grossBeforeDiscount([t]);if(!dayMap[d]){dayMap[d]=[];}});
   const csvText=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"'; // quoted so names with commas can't shift columns
-  const headers=['Date','Orders','Gross','Cash','GCash','Maya','GoTyme','FoodPanda','GrabFood','Grab Dine Out','Card','Discount','VAT','Expenses','SM Rental','NET SALES','Cash Declared','Variance','Status','Voids','Void Amount','Closed By','Edited By','Void Cashiers'];
+  const headers=['Date','Orders','Gross','Cash','GCash','Maya','GoTyme','FoodPanda','GrabFood','Grab Dine Out','Oniisan Voucher','Card','Discount','VAT','Expenses','SM Rental','NET SALES','Cash Declared','Variance','Status','Voids','Void Amount','Closed By','Edited By','Void Cashiers'];
   const csvRows=[headers.join(',')];
   Object.keys(dayMap).sort().forEach(dk=>{
     const dayTxns=dayMap[dk];
@@ -6319,17 +6343,17 @@ async function downloadMonthlyExcel(mk){
     const maya=sumPM(dayTxns,'maya');
     const gotyme=sumPM(dayTxns,'gotyme');
     const foodpanda=sumPM(dayTxns,'foodpanda');
-    const grabfood=sumPM(dayTxns,'grabfood');const grabdineout=sumPM(dayTxns,'grabdineout');
+    const grabfood=sumPM(dayTxns,'grabfood');const grabdineout=sumPM(dayTxns,'grabdineout');const voucher=sumPM(dayTxns,'voucher');
     const card=sumPM(dayTxns,'card');
     const dSplit=splitTotals(dayTxns);const discount=dSplit.discount;const vatEx=dSplit.vat;const grossPre=grossBeforeDiscount(dayTxns);
     const dayExps=exps.filter(e=>e.date_key===dk).reduce((s,e)=>s+(e.amount||0),0);
     const daySm=smRows.filter(s=>String(s.date_key).slice(0,10)===dk).reduce((s,r)=>s+(r.amount||0),0);
-    const net=computeNetSales({gross:grossPre,discount,vat:vatEx,cashless:gcash+maya+gotyme+foodpanda+grabfood+grabdineout+card,expenses:dayExps,smRental:daySm}); // gross (t.total) is already net of discount — don't subtract it again
+    const net=computeNetSales({gross:grossPre,discount,vat:vatEx,cashless:gcash+maya+gotyme+foodpanda+grabfood+grabdineout+voucher+card,expenses:dayExps,smRental:daySm}); // gross (t.total) is already net of discount — don't subtract it again
     const cashDecl=cashDecls.find(c=>c.date_key===dk);
     const declared=cashDecl?cashDecl.declared_amount:'';
     const variance=cashDecl?roundCents(cashDecl.variance):'';
     const status=cashDecl?(variance===0?'EXACT':variance>0?'OVER':'SHORT'):'';
-    csvRows.push([dk,dayTxns.length,grossPre,cash,gcash,maya,gotyme,foodpanda,grabfood,grabdineout,card,-discount,-vatEx,-dayExps,-daySm,net,declared,variance,status,(voidMapX[dk]||{}).n||0,(voidMapX[dk]||{}).amt||0,csvText(cashDecl?cashDecl.declared_by:''),csvText(cashDecl?cashDecl.edited_by:''),csvText(((voidMapX[dk]||{}).cashiers||[]).join('; '))].join(','));
+    csvRows.push([dk,dayTxns.length,grossPre,cash,gcash,maya,gotyme,foodpanda,grabfood,grabdineout,voucher,card,-discount,-vatEx,-dayExps,-daySm,net,declared,variance,status,(voidMapX[dk]||{}).n||0,(voidMapX[dk]||{}).amt||0,csvText(cashDecl?cashDecl.declared_by:''),csvText(cashDecl?cashDecl.edited_by:''),csvText(((voidMapX[dk]||{}).cashiers||[]).join('; '))].join(','));
   });
   const blob=new Blob(['\ufeff'+csvRows.join('\n')],{type:'text/csv;charset=utf-8'}); // BOM so Ñ/accents open correctly in Excel
   const url=URL.createObjectURL(blob);
@@ -6545,9 +6569,9 @@ async function renderZReading(dateKey){
 
 function buildReadingContent(txns,now,type,exps,smRental,cashInfo){
   const gross=txns.reduce((s,t)=>s+(t.total||0),0);
-  const pmBreak={cash:0,gcash:0,maya:0,gotyme:0,card:0,grabfood:0,foodpanda:0,grabdineout:0};
+  const pmBreak={cash:0,gcash:0,maya:0,gotyme:0,card:0,grabfood:0,foodpanda:0,grabdineout:0,voucher:0};
   txns.forEach(t=>addPM(pmBreak,t));
-  const nonCash=pmBreak.gcash+pmBreak.maya+pmBreak.gotyme+pmBreak.card+pmBreak.grabfood+pmBreak.foodpanda+pmBreak.grabdineout;
+  const nonCash=pmBreak.gcash+pmBreak.maya+pmBreak.gotyme+pmBreak.card+pmBreak.grabfood+pmBreak.foodpanda+pmBreak.grabdineout+pmBreak.voucher;
   const catMap={};
   txns.forEach(t=>(t.items||[]).forEach(i=>{
     const cat=i.cat||'Others';
@@ -6696,6 +6720,7 @@ function buildReadingContent(txns,now,type,exps,smRental,cashInfo){
     ${line(`${txns.filter(t=>t.payment_method==='foodpanda').length} Food Panda`,fmtn(pmBreak.foodpanda))}
     ${line(`${txns.filter(t=>t.payment_method==='grabfood').length} Grab Food`,fmtn(pmBreak.grabfood))}
     ${line(`${txns.filter(t=>pmAmt(t,'grabdineout')>0).length} Grab Dine Out`,fmtn(pmBreak.grabdineout))}
+    ${line(`${txns.filter(t=>pmAmt(t,'voucher')>0).length} Oniisan Voucher`,fmtn(pmBreak.voucher))}
     ${line(`${txns.filter(t=>t.payment_method==='gotyme').length} GoTyme`,fmtn(pmBreak.gotyme))}
     ${line('0 SM Online','0.00')}
     ${line('0 Complimentary','0.00')}
@@ -8132,6 +8157,70 @@ function gdExport(){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+out.join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='oniisan-grab-dine-out-'+gdFrom+'-to-'+gdTo+'.csv';a.click();
 }
 
+// ══════ DIGITAL VOUCHERS (sold on the website: pay 80%, get 100%) ══════
+// Customers buy on /voucher and upload their QR payment. A manager checks the payment here and approves with a PIN;
+// the voucher is then emailed automatically. Codes are never listed in full here (they work like cash).
+let vchRows=[],vchFilter='pending';
+const VCH_MAIL=id=>fetch(SUPA_URL+'/functions/v1/voucher-email',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id})}).then(r=>r.json()).catch(()=>({ok:false}));
+async function renderVouchers(filter){
+  if(filter!==undefined)vchFilter=filter;
+  const body=document.getElementById('adminBody');
+  body.innerHTML='<div style="text-align:center;padding:40px;color:#ccc">Loading...</div>';
+  try{const{data,error}=await sb.rpc('voucher_admin_list',{p_status:vchFilter||null});if(error)throw error;vchRows=data||[];}
+  catch(e){body.innerHTML='<div class="card" style="color:var(--red);font-weight:700;text-align:center">Hindi ma-load. I-check ang internet.</div>';return;}
+  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const stLbl={pending:'⏳ Iche-check',active:'✅ Active',rejected:'❌ Rejected'};
+  const tSold=vchRows.filter(r=>r.status==='active').reduce((s,r)=>s+(+r.price||0),0),tFace=vchRows.filter(r=>r.status==='active').reduce((s,r)=>s+(+r.face_value||0),0),tBal=vchRows.filter(r=>r.status==='active').reduce((s,r)=>s+(+r.balance||0),0);
+  const rowsHtml=vchRows.map((r,i)=>{const d=new Date(r.created_at);
+    const mailInfo=r.mail_error?`<div style="color:var(--red);font-size:11px">⚠️ Hindi na-email: ${esc(r.mail_error).slice(0,80)} <button class="btn-sm" onclick="vchResend(${r.id})">Ulitin</button></div>`:(r.status!=='pending'&&r.mail_decided_at?'<div style="color:var(--muted);font-size:11px">📧 Na-email</div>':'');
+    return `<tr><td>${manilaDateKey(r.created_at)}<br><span style="color:var(--muted)">${d.toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Manila'})}</span></td>
+    <td><b>${esc(r.buyer_name)}</b><br><span style="color:var(--muted);font-size:12px">${esc(r.buyer_phone)}<br>${esc(r.buyer_email||'')}</span></td>
+    <td class="num"><b>${fmt(r.face_value)}</b><br><span style="color:var(--muted);font-size:12px">bayad ${fmt(r.price)}</span></td>
+    <td style="font-weight:800">${esc(r.pay_ref)}<br><button class="btn-sm" onclick="vchProof(${r.id})">🖼️ Screenshot</button></td>
+    <td>${stLbl[r.status]||r.status}<br><span style="font-size:12px;color:var(--muted)">${esc(r.code_masked)}</span>${r.status==='active'?`<br><span style="font-size:12px">Balance ${fmt(r.balance)}</span>`:''}${r.handled_by?`<br><span style="font-size:11px;color:var(--muted)">ni ${esc(r.handled_by)}</span>`:''}${r.reject_reason?`<br><span style="font-size:11px">${esc(r.reject_reason)}</span>`:''}${mailInfo}</td>
+    <td>${r.status==='pending'?`<button class="btn-sm" style="background:#1e8449;color:#fff;border-color:#1e8449" onclick="vchDecide(${r.id},true)">✅ Natanggap ang bayad</button><br><button class="btn-sm" style="margin-top:6px" onclick="vchDecide(${r.id},false)">❌ Reject</button>`:''}</td></tr>`;}).join('');
+  body.innerHTML=`
+  <div class="card">
+    <div class="card-title"><div class="red-bar"></div>🎟️ Digital Vouchers</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:10px">Binili sa website (bayad 80%, voucher 100%). <b>I-check muna sa Netbank / First Circle na pumasok ang eksaktong halaga at reference no.</b> bago i-approve. Pag na-approve, automatic na ie-email ang voucher sa customer.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+      ${[['pending','⏳ Iche-check'],['active','✅ Active'],['rejected','❌ Rejected'],['','Lahat']].map(([k,l])=>`<button class="btn-sm" style="${vchFilter===k?'background:var(--blue);color:#fff':''}" onclick="renderVouchers('${k}')">${l}</button>`).join('')}
+    </div>
+    ${vchFilter==='active'?`<div class="metric-grid" style="grid-template-columns:repeat(3,1fr)">
+      <div class="metric"><div class="metric-val">${fmt(tSold)}</div><div class="metric-lbl">Natanggap na bayad</div></div>
+      <div class="metric"><div class="metric-val">${fmt(tFace)}</div><div class="metric-lbl">Halaga ng vouchers</div></div>
+      <div class="metric"><div class="metric-val">${fmt(tBal)}</div><div class="metric-lbl">Hindi pa nagagamit</div></div></div>`:''}
+    ${vchRows.length?`<div style="overflow-x:auto"><table class="tbl"><tr><th>Petsa</th><th>Customer</th><th class="num">Voucher</th><th>Ref no.</th><th>Status</th><th></th></tr>${rowsHtml}</table></div>`:'<div style="text-align:center;color:#bbb;padding:20px">Wala dito.</div>'}
+  </div>`;
+}
+async function vchProof(id){
+  const w=window.open('');if(!w)return;w.document.write('Loading...');
+  try{const{data}=await sb.rpc('voucher_admin_proof',{p_id:id});w.document.body.innerHTML=data?'<img src="'+data+'" style="max-width:100%">':'Walang screenshot.';}catch(e){w.document.body.textContent='Hindi ma-load.';}
+}
+async function vchDecide(id,approve){
+  const r=vchRows.find(x=>x.id===id);if(!r)return;
+  let reason=null;
+  if(approve){if(!confirm(`I-approve ang ${fmt(r.face_value)} voucher ni ${r.buyer_name}?\n\nSigurado ka bang pumasok sa account ang ${fmt(r.price)} na may ref no. ${r.pay_ref}?`))return;}
+  else{reason=prompt('Bakit ire-reject? (makikita ito ng customer)','Hindi namin nakita ang bayad na may ganitong reference number.');if(reason===null)return;}
+  const pin=prompt('PIN ng manager:');if(!pin)return;
+  try{
+    const{data,error}=await sb.rpc('voucher_decide',{p_id:id,p_pin:pin,p_approve:approve,p_reason:reason});
+    if(error)throw error;
+    if(!data.ok){showToast(data.error==='wrong_pin'?'❌ Maling PIN.':'Na-handle na ito ng iba.');renderVouchers();return;}
+    const m=await VCH_MAIL(id);
+    showToast(approve?(m.ok?'✅ Approved. Na-email na ang voucher.':'✅ Approved. ⚠️ Hindi na-email, pindutin ang Ulitin.'):'Na-reject.'+(m.ok?' Na-email ang customer.':''));
+  }catch(e){showToast('Hindi ma-save. I-check ang internet.');}
+  renderVouchers();checkVoucherBadge();
+}
+async function vchResend(id){const m=await VCH_MAIL(id);showToast(m.ok?'📧 Na-email na.':'⚠️ Hindi pa rin ma-email.');renderVouchers();}
+async function checkVoucherBadge(){
+  try{const{data}=await sb.rpc('voucher_admin_list',{p_status:'pending'});const n=(data||[]).length,b=document.getElementById('vchBadge');
+    if(b){b.style.display=n?'inline-block':'none';b.textContent=n;}
+    if(n>(window._vchLastN||0)&&window._vchLastN!==undefined)showToast('🎟️ May bagong voucher na bibilhin. I-check sa Admin › Vouchers.');
+    window._vchLastN=n;}catch(e){}
+}
+setTimeout(checkVoucherBadge,4000);setInterval(checkVoucherBadge,60000);
+
 // ══════ PAYMENT ══════
 // Grab Dine Out state (see the GRAB DINE OUT box in the pay modal)
 let grabDineOn=false,grabProofData=null,grabSigData=null,grabSigInit=false;
@@ -8148,8 +8237,40 @@ function initGrabSig(){
 }
 function clearGrabSig(){const c=document.getElementById('grabSigCanvas');if(c){c.getContext('2d').clearRect(0,0,c.width,c.height);c._reset&&c._reset();}grabSigData=null;const ph=document.getElementById('grabSigPh');if(ph)ph.style.display='';updateConfirmBtn();}
 function grabAmtVal(){if(!grabDineOn)return 0;const v=+(document.getElementById('grabAmt')?.value)||0;return Math.min(Math.max(0,roundCents(v)),currentOrderTotal);}
-function payDue(){return roundCents(Math.max(0,currentOrderTotal-grabAmtVal()));} // what is paid at the counter
-function grabCoversAll(){return grabDineOn&&grabAmtVal()>0&&payDue()<=0;}
+function payDue(){return roundCents(Math.max(0,currentOrderTotal-grabAmtVal()-vchAmtVal()));} // what is paid at the counter
+// true when Grab Dine Out and/or the Oniisan voucher settle the whole bill
+function grabCoversAll(){return ((grabDineOn&&grabAmtVal()>0)||(vchOn&&vchAmtVal()>0))&&payDue()<=0;}
+// ---- Oniisan digital voucher ----
+let vchOn=false,vchChecked=null; // vchChecked: {code,balance,name} after a successful online check
+function vchAmtVal(){if(!vchOn||!vchChecked)return 0;const v=+(document.getElementById('vchAmt')?.value)||0;
+  return Math.min(Math.max(0,roundCents(v)),vchChecked.balance,roundCents(Math.max(0,currentOrderTotal-grabAmtVal())));}
+function resetVoucher(){vchOn=false;vchChecked=null;['vchCode','vchAmt'].forEach(k=>{const e=document.getElementById(k);if(e)e.value='';});
+  const box=document.getElementById('vchBox');if(box)box.style.display=window._onlineOrder?'none':'block';refreshVoucher(true);}
+function toggleVoucher(){vchOn=!vchOn;if(!vchOn){vchChecked=null;['vchCode','vchAmt'].forEach(k=>{const e=document.getElementById(k);if(e)e.value='';});}
+  else setTimeout(()=>document.getElementById('vchCode')?.focus(),50);refreshVoucher();}
+async function checkVoucher(){
+  const code=(document.getElementById('vchCode').value||'').trim().toUpperCase();const info=document.getElementById('vchInfo');
+  if(code.length<8){info.style.color='var(--red)';info.textContent='I-type ang buong code.';return;}
+  info.style.color='var(--muted)';info.textContent='Chine-check...';
+  try{const{data,error}=await sb.rpc('voucher_view',{p_code:code});if(error)throw error;
+    if(!data.ok){vchChecked=null;info.style.color='var(--red)';info.textContent='🚫 Walang ganitong voucher. I-check ang code.';}
+    else if(data.status!=='active'){vchChecked=null;info.style.color='var(--red)';info.textContent=data.status==='pending'?'⏳ Hindi pa confirmed ang bayad ng voucher na ito. Hindi pa magagamit.':'🚫 Hindi valid ang voucher na ito.';}
+    else if(+data.balance<=0){vchChecked=null;info.style.color='var(--red)';info.textContent='🚫 Ubos na ang balance ng voucher na ito.';}
+    else{vchChecked={code,balance:+data.balance,name:data.name};info.style.color='#1e8449';info.textContent='✅ Valid. Voucher ni '+data.name+'. Balance: '+fmt(data.balance);
+      document.getElementById('vchAmt').value=Math.min(+data.balance,roundCents(Math.max(0,currentOrderTotal-grabAmtVal()))).toFixed(2);}
+  }catch(e){vchChecked=null;info.style.color='var(--red)';info.textContent='Walang koneksyon. Kailangan ng internet para gamitin ang voucher.';}
+  refreshVoucher();
+}
+function refreshVoucher(quiet){
+  const sec=document.getElementById('vchSection'),tg=document.getElementById('vchToggle');
+  if(sec)sec.style.display=vchOn?'block':'none';
+  if(tg){tg.textContent=vchOn?'✖ Alisin ang Oniisan voucher':'🎟️ May Oniisan digital voucher?';tg.style.borderStyle=vchOn?'solid':'dashed';}
+  const aw=document.getElementById('vchAmtWrap');if(aw)aw.style.display=vchOn&&vchChecked?'block':'none';
+  if(!vchChecked){const i=document.getElementById('vchInfo');if(i&&vchOn&&!i.textContent.startsWith('🚫')&&!i.textContent.startsWith('⏳')&&!i.textContent.startsWith('Walang'))i.textContent='';}
+  const bl=document.getElementById('vchBalanceLine');
+  if(bl)bl.textContent=vchOn&&vchChecked?(payDue()<=0?'Balance sa tindahan: ₱0.00 (buong bill sa voucher)':'Balance na babayaran sa tindahan: '+fmt(payDue())):'';
+  refreshGrabDine(quiet);
+}
 function resetGrabDine(){
   grabDineOn=false;grabProofData=null;clearGrabSig();
   const ids={grabRef:'',grabAmt:''};Object.keys(ids).forEach(k=>{const e=document.getElementById(k);if(e)e.value='';});
@@ -8170,11 +8291,13 @@ function refreshGrabDine(quiet){
   if(tg){tg.textContent=grabDineOn?'✖ Alisin ang Grab Dine Out':'🟢 May Grab Dine Out voucher / Pay Bill?';tg.style.borderStyle=grabDineOn?'solid':'dashed';}
   const full=grabCoversAll();
   const bl=document.getElementById('grabBalanceLine');
-  if(bl)bl.textContent=grabDineOn?(full?'Balance sa tindahan: ₱0.00 (buong bill sa Grab)':'Balance na babayaran sa tindahan: '+fmt(payDue())):'';
+  if(bl)bl.textContent=grabDineOn?(full?'Balance sa tindahan: ₱0.00':'Balance na babayaran sa tindahan: '+fmt(payDue())):'';
+  const vb=document.getElementById('vchBalanceLine');
+  if(vb)vb.textContent=vchOn&&vchChecked?(full?'Balance sa tindahan: ₱0.00 (buong bill bayad na)':'Balance na babayaran sa tindahan: '+fmt(payDue())):'';
   ['payMethodHead','payModalMethods'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display=full?'none':'';});
   const fn=document.getElementById('grabFullNote');if(fn)fn.style.display=full?'block':'none';
   if(full){document.getElementById('cashSection').style.display='none';document.getElementById('cashlessSection').style.display='none';}
-  else if(!quiet){selectPayMethod(currentPayMethod==='grabdineout'?'cash':currentPayMethod);resetDenom();}
+  else if(!quiet){selectPayMethod(['grabdineout','voucher'].includes(currentPayMethod)?'cash':currentPayMethod);resetDenom();}
   updateConfirmBtn();
 }
 function onGrabProof(inp){
@@ -8192,7 +8315,7 @@ function selectPayMethod(pm){
   document.getElementById('cashlessSection').style.display=isCash?'none':'block';
   document.getElementById('cardDetails').style.display=isCard?'block':'none';
   if(isCard)document.getElementById('cardLast4').value='';
-  const labels={gcash:'GCash',maya:'Maya',gotyme:'GoTyme',card:'Credit/Debit Card',grabfood:'GrabFood',foodpanda:'FoodPanda',grabdineout:'Grab Dine Out'};
+  const labels={gcash:'GCash',maya:'Maya',gotyme:'GoTyme',card:'Credit/Debit Card',grabfood:'GrabFood',foodpanda:'FoodPanda',grabdineout:'Grab Dine Out',voucher:'Oniisan Voucher'};
   if(!isCash){document.getElementById('cashlessLabel').textContent=(labels[pm]||pm)+' Payment';document.getElementById('cashlessAmt').textContent=fmt(payDue());}
   const needsProof=['gcash','maya','gotyme','card'].includes(pm);
   const proofSection=document.getElementById('cashlessProofSection');
@@ -8219,6 +8342,7 @@ function updateConfirmBtn(){
     if(!cashlessProofPhotoData)ok=false;   // require payment screenshot proof
   }
   if(getDisc()==='grab'&&!grabDineOn)ok=false; // Grab discount only with a validated Grab Dine Out payment
+  if(vchOn&&(!vchChecked||vchAmtVal()<=0))ok=false; // voucher must be checked online and have an amount
   if(grabDineOn){ // Grab Dine Out needs its reference, amount and the GrabMerchant confirmation photo
     if(!(document.getElementById('grabRef')?.value||'').trim())ok=false;
     if(grabAmtVal()<=0)ok=false;
@@ -8348,7 +8472,7 @@ async function openCharge(){
   else if(disc==='oniisan_emp'){document.getElementById('discountIdLabel').textContent='ONIISAN EMPLOYEE DETAILS';document.getElementById('discountIdNumLabel').textContent='Employee ID Number';document.getElementById('discountIdNum').placeholder='Employee ID no.';}
   document.getElementById('discountName').oninput=updateConfirmBtn;
   document.getElementById('discountIdNum').oninput=updateConfirmBtn;
-  resetDenom();selectPayMethod(selectedPM);resetGrabDine();
+  resetDenom();selectPayMethod(selectedPM);resetVoucher();resetGrabDine();
   document.getElementById('receiptModal').classList.add('open');
 }
 function closeReceipt(){document.getElementById('receiptModal').classList.remove('open');}
@@ -8817,9 +8941,23 @@ async function confirmCharge(){
       if(dup&&dup.length){alert('🚫 NAGAMIT NA ang Grab voucher/ref na ito ('+grabRef+') sa '+dup[0].or_num+'.\nHuwag tanggapin. Tawagin ang manager.');return;}
     }catch(e){alert('Walang koneksyon: hindi ma-check kung nagamit na ang Grab voucher.\nKumonekta muna sa internet bago tanggapin ang Grab Dine Out.');return;}
   }
-  const payMethodFinal=grabAmount>0&&roundCents(total-grabAmount)<=0?'grabdineout':currentPayMethod;
-  const dueHere=roundCents(Math.max(0,total-grabAmount));
-  const txn={channel:window._onlineOrder?'online':'store',orNum,ts:tsNow(),table,orderType:txnOrderType,items:[...items],subtotal:sub,discount:disc,discountAmount:discAmt,total,paymentMethod:payMethodFinal,grabRef:grabRef||null,grabAmount:grabAmount>0?grabAmount:null,grabProof:grabAmount>0?grabProofData:null,grabSignature:grabAmount>0?grabSigData:null,cashTendered:payMethodFinal==='cash'?cashTendered:dueHere,change:payMethodFinal==='cash'?Math.max(0,cashTendered-dueHere):0,cardLast4,cardType,discountName,discountIdNum,discountIdPhoto:(discountIdPhotoData&&discountIdPhotoData!=='NO_CAMERA')?discountIdPhotoData:null,discountSignature:isIdDisc(disc)?signatureData:null,cashlessProofPhoto:(payMethodFinal!=='grabdineout'&&cashlessProofPhotoData&&cashlessProofPhotoData!=='NO_CAMERA')?cashlessProofPhotoData:null,discountApprovedBy:(disc!=='none'?approvedByName:null)};
+  // Oniisan digital voucher: deduct from its balance online first (atomic; the server refuses more than the balance)
+  let voucherAmount=0,voucherUseId=null,voucherMasked=null;
+  if(vchOn){
+    voucherAmount=vchAmtVal();
+    if(!vchChecked||voucherAmount<=0){alert('I-check muna ang voucher code at ilagay ang halaga.');return;}
+    try{
+      const{data,error}=await sb.rpc('voucher_redeem',{p_code:vchChecked.code,p_amount:voucherAmount,p_or:orNum,p_cashier:(currentLoginEmp&&currentLoginEmp.name)||''});
+      if(error)throw error;
+      if(!data.ok){alert(data.error==='insufficient'?('🚫 Kulang ang balance ng voucher. Balance: '+fmt(data.balance)+'. I-check ulit.'):'🚫 Hindi magamit ang voucher ('+data.error+'). I-check ulit ang code.');vchChecked=null;refreshVoucher();return;}
+      voucherUseId=data.use_id;voucherMasked='ONI-••••-'+vchChecked.code.slice(-4);
+      showToast('🎟️ '+fmt(voucherAmount)+' nabawas sa voucher. Natitirang balance: '+fmt(data.balance),5000);
+    }catch(e){alert('Walang koneksyon: hindi magamit ang voucher ngayon.\nKumonekta muna sa internet.');return;}
+  }
+  const splitPaid=roundCents(grabAmount+voucherAmount);
+  const payMethodFinal=splitPaid>0&&roundCents(total-splitPaid)<=0?(grabAmount>0?'grabdineout':'voucher'):currentPayMethod;
+  const dueHere=roundCents(Math.max(0,total-splitPaid));
+  const txn={channel:window._onlineOrder?'online':'store',orNum,ts:tsNow(),table,orderType:txnOrderType,items:[...items],subtotal:sub,discount:disc,discountAmount:discAmt,total,paymentMethod:payMethodFinal,grabRef:grabRef||null,grabAmount:grabAmount>0?grabAmount:null,grabProof:grabAmount>0?grabProofData:null,grabSignature:grabAmount>0?grabSigData:null,voucherCode:voucherMasked,voucherAmount:voucherAmount>0?voucherAmount:null,voucherUseId,cashTendered:payMethodFinal==='cash'?cashTendered:dueHere,change:payMethodFinal==='cash'?Math.max(0,cashTendered-dueHere):0,cardLast4,cardType,discountName,discountIdNum,discountIdPhoto:(discountIdPhotoData&&discountIdPhotoData!=='NO_CAMERA')?discountIdPhotoData:null,discountSignature:isIdDisc(disc)?signatureData:null,cashlessProofPhoto:(payMethodFinal!=='grabdineout'&&cashlessProofPhotoData&&cashlessProofPhotoData!=='NO_CAMERA')?cashlessProofPhotoData:null,discountApprovedBy:(disc!=='none'?approvedByName:null)};
   kitchenTickets.unshift({id:kitchenTickets.length+1,table,items:[...items],time:timeStr(txn.ts),status:'new'});
   LS.set('kitchen_tickets',kitchenTickets);
   const loyaltyPhone=document.getElementById('loyaltyPhoneInput')?document.getElementById('loyaltyPhoneInput').value.trim():'';
@@ -8888,7 +9026,8 @@ function showPrintReceipt(txn){
   <div style="font-size:10px;margin-bottom:4px">
     ${txn.discount&&txn.discount!=='none'?`${line('Subtotal:','₱'+txn.subtotal.toFixed(2))}${(txn.discount==='senior'||txn.discount==='pwd')?`${line('Less: 20% Discount (1 pc):','-₱'+discountSplit({discount:txn.discount,discount_amount:txn.discountAmount||0}).discount.toFixed(2))}${line('Less: VAT Exemption:','-₱'+discountSplit({discount:txn.discount,discount_amount:txn.discountAmount||0}).vat.toFixed(2))}`:line(`Discount (${discName(txn.discount)}):`,'-₱'+(txn.discountAmount||0).toFixed(2))}${txn.discountName?line('Name:',txn.discountName):''}${txn.discountIdNum?line('ID #:',txn.discountIdNum):''}`:'' }
     ${line('TOTAL:','₱'+txn.total.toFixed(2),true)}
-    ${line('Payment:',txn.paymentMethod.toUpperCase())}
+    ${txn.voucherAmount?line('Oniisan Voucher '+(txn.voucherCode||'')+':','₱'+(+txn.voucherAmount).toFixed(2)):''}
+    ${line('Payment:',txn.paymentMethod==='voucher'?'ONIISAN VOUCHER':txn.paymentMethod.toUpperCase())}
     ${txn.paymentMethod==='cash'?`${line('Cash:','₱'+(txn.cashTendered||0).toFixed(2))}${line('Change:','₱'+(txn.change||0).toFixed(2))}`:'' }
     ${txn.cardType?line('Card:',txn.cardType+' *'+txn.cardLast4):'' }
   </div>
@@ -8919,7 +9058,7 @@ function showPrintReceipt(txn){
 
 async function showPaymentDetail(pm,dateKey){
   const dk=dateKey||getTodayKey();
-  const labels={cash:'💵 Cash',gcash:'💚 GCash',maya:'💙 Maya',gotyme:'🏦 GoTyme',card:'💳 Credit/Debit Card',grabfood:'🥦 GrabFood',foodpanda:'🐼 FoodPanda',grabdineout:'🟢 Grab Dine Out'};
+  const labels={cash:'💵 Cash',gcash:'💚 GCash',maya:'💙 Maya',gotyme:'🏦 GoTyme',card:'💳 Credit/Debit Card',grabfood:'🥦 GrabFood',foodpanda:'🐼 FoodPanda',grabdineout:'🟢 Grab Dine Out',voucher:'🎟️ Oniisan Voucher'};
   document.getElementById('paymentDetailTitle').textContent=`${labels[pm]||pm} — ${dateStr(dk+'T12:00:00')}`;
   document.getElementById('paymentDetailContent').innerHTML='<div style="text-align:center;padding:20px;color:#ccc">Loading...</div>';
   document.getElementById('paymentDetailModal').classList.add('open');

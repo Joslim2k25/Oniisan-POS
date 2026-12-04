@@ -1,0 +1,93 @@
+// Sends the Oniisan digital-voucher emails. Called with {code} (after a purchase) or {id} (after staff approve/reject).
+// It reads the voucher itself and only sends the email that matches its current status, once:
+//   pending  -> "We received your order" (confirmation)
+//   active   -> the voucher itself (code, value, link)
+//   rejected -> payment could not be confirmed
+// Mail goes through Brevo (BREVO_API_KEY) or Resend (RESEND_API_KEY). Sender: MAIL_FROM, MAIL_FROM_NAME.
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const SITE = Deno.env.get("SITE_URL") ?? "https://oniisan-pos.vercel.app";
+const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
+const peso = (n: number) => "₱" + Number(n).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const esc = (s: string) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+
+function shell(title: string, body: string) {
+  return `<!doctype html><html><body style="margin:0;background:#f6f4ee;font-family:Arial,Helvetica,sans-serif;color:#1c1c1c">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" style="max-width:520px;background:#fff;border:1px solid #ebe7dc" cellpadding="0" cellspacing="0">
+<tr><td style="background:#1f2f55;color:#fff;padding:18px 24px;font-size:20px;font-weight:bold">Oniisan <span style="font-weight:normal;font-size:13px;color:#d9dce6">House of Premium Tempura</span></td></tr>
+<tr><td style="padding:24px"><h1 style="font-size:22px;margin:0 0 12px">${title}</h1>${body}</td></tr>
+<tr><td style="padding:14px 24px;background:#ebe7dc;font-size:12px;color:#55524c">Oniisan, SM City Bicutan food court. This email was sent because a voucher was bought with this address.</td></tr>
+</table></td></tr></table></body></html>`;
+}
+
+function build(v: any) {
+  const link = `${SITE}/voucher?c=${encodeURIComponent(v.code)}`;
+  const name = esc(String(v.buyer_name).split(" ")[0]);
+  if (v.status === "pending") {
+    return { subject: `We received your Oniisan voucher order (${peso(v.face_value)})`, html: shell("Thank you! We received your order.", `
+<p>Hi ${name}, we received your payment of <b>${peso(v.price)}</b> for a <b>${peso(v.face_value)}</b> Oniisan digital voucher.</p>
+<p>Payment reference: <b>${esc(v.pay_ref)}</b></p>
+<p>We are checking your payment now. Once it is confirmed, we will email your voucher to you. You can also check its status anytime:</p>
+<p><a href="${link}" style="display:inline-block;background:#c8361f;color:#fff;padding:12px 18px;text-decoration:none;font-weight:bold">Check my voucher</a></p>`) };
+  }
+  if (v.status === "active") {
+    return { subject: `Your Oniisan voucher: ${peso(v.face_value)} is ready`, html: shell("Your voucher is ready!", `
+<p>Hi ${name}, your payment is confirmed. Here is your Oniisan digital voucher.</p>
+<table role="presentation" width="100%" style="border:2px solid #1f2f55;margin:12px 0" cellpadding="0" cellspacing="0"><tr>
+<td style="background:#c8361f;color:#fff;text-align:center;padding:16px;font-size:28px;font-weight:bold;width:40%">${peso(v.face_value)}</td>
+<td style="padding:14px 16px"><div style="font-size:12px;color:#55524c">Voucher code</div><div style="font-size:22px;font-weight:bold;letter-spacing:2px;font-family:Courier New,monospace">${esc(v.code)}</div>
+<div style="font-size:12px;color:#55524c;margin-top:4px">You paid ${peso(v.price)}</div></td></tr></table>
+<p><b>How to use:</b> show this code (or the link below) to our cashier when you pay at the counter. You can use it on one or several visits until the balance runs out. No expiry.</p>
+<p><a href="${link}" style="display:inline-block;background:#c8361f;color:#fff;padding:12px 18px;text-decoration:none;font-weight:bold">Open my voucher</a></p>
+<p style="font-size:12px;color:#55524c">Keep this code private. Anyone who has it can use the balance.</p>`) };
+  }
+  return { subject: "About your Oniisan voucher order", html: shell("We could not confirm your payment", `
+<p>Hi ${name}, we could not confirm your payment for the ${peso(v.face_value)} voucher (reference ${esc(v.pay_ref)}).</p>
+${v.reject_reason ? `<p>Reason: ${esc(v.reject_reason)}</p>` : ""}
+<p>If you did pay, please reply to this email or message our Facebook page with your payment screenshot so we can fix it.</p>`) };
+}
+
+async function send(to: string, name: string, subject: string, html: string) {
+  const from = Deno.env.get("MAIL_FROM"), fromName = Deno.env.get("MAIL_FROM_NAME") ?? "Oniisan";
+  if (!from) throw new Error("MAIL_FROM not set");
+  const brevo = Deno.env.get("BREVO_API_KEY"), resend = Deno.env.get("RESEND_API_KEY");
+  let r: Response;
+  if (brevo) {
+    r = await fetch("https://api.brevo.com/v3/smtp/email", { method: "POST", headers: { "api-key": brevo, "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({ sender: { email: from, name: fromName }, to: [{ email: to, name }], replyTo: { email: from, name: fromName }, subject, htmlContent: html }) });
+  } else if (resend) {
+    r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${resend}`, "content-type": "application/json" },
+      body: JSON.stringify({ from: `${fromName} <${from}>`, to: [to], reply_to: from, subject, html }) });
+  } else throw new Error("No email provider key set");
+  if (!r.ok) throw new Error(`mail ${r.status}: ${(await r.text()).slice(0, 200)}`);
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json({ ok: false }, 405);
+  const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  let body: any = {};
+  try { body = await req.json(); } catch { /* empty */ }
+  let q = db.from("gift_vouchers").select("id,code,status,face_value,price,buyer_name,buyer_email,pay_ref,reject_reason,mail_received_at,mail_decided_at");
+  if (body.code) q = q.eq("code", String(body.code).toUpperCase().trim());
+  else if (body.id) q = q.eq("id", Number(body.id));
+  else return json({ ok: false, error: "missing" }, 400);
+  const { data: v } = await q.maybeSingle();
+  if (!v || !v.buyer_email) return json({ ok: false, error: "not_found" }, 404);
+  const col = v.status === "pending" ? "mail_received_at" : "mail_decided_at";
+  if (v[col]) return json({ ok: true, already: true });
+  // claim the send first so two calls can't both send
+  const { data: claimed } = await db.from("gift_vouchers").update({ [col]: new Date().toISOString() }).eq("id", v.id).is(col, null).eq("status", v.status).select("id");
+  if (!claimed?.length) return json({ ok: true, already: true });
+  try {
+    const m = build(v);
+    await send(v.buyer_email, v.buyer_name, m.subject, m.html);
+    await db.from("gift_vouchers").update({ mail_error: null }).eq("id", v.id);
+    return json({ ok: true, sent: v.status });
+  } catch (e) {
+    await db.from("gift_vouchers").update({ [col]: null, mail_error: String(e).slice(0, 300) }).eq("id", v.id);
+    return json({ ok: false, error: "mail_failed" }, 502);
+  }
+});
