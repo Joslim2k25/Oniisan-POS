@@ -207,6 +207,13 @@ section{padding:84px 0}
 .steps span{color:var(--sumi-soft)}
 @media(max-width:760px){.steps{grid-template-columns:1fr}}
 .how .cta{margin-top:32px}
+.payqr{display:grid;grid-template-columns:200px 1fr;gap:28px;align-items:center;margin-top:36px;padding:24px;background:#fff;border:1px solid var(--washi-2);border-left:6px solid var(--ai);max-width:680px}
+.payqr img{width:200px;height:200px;display:block;image-rendering:pixelated}
+.payqr h3{font-size:20px;margin-bottom:6px}
+.payqr .acct{font-weight:700;margin-top:10px}
+.payqr .acct span{display:block;font-weight:400;color:var(--sumi-soft);font-size:14px}
+.payqr .warn{margin-top:12px;font-size:14px;color:var(--shu-deep);font-weight:600}
+@media(max-width:560px){.payqr{grid-template-columns:1fr;justify-items:center;text-align:center}}
 
 /* ===== visit ===== */
 .visit{background:var(--washi-2)}
@@ -400,6 +407,15 @@ footer a{text-decoration:none}footer a:hover{text-decoration:underline}
         <li><span class="k" aria-hidden="true">二</span><b>Pay by QR</b><span>Scan our QR Ph code with GCash, Maya or your bank app, then upload the screenshot and reference number.</span></li>
         <li><span class="k" aria-hidden="true">三</span><b>We cook and send it</b><span>Once we confirm your payment we start cooking. Follow your order code to see it being prepared, ready and on its way.</span></li>
       </ol>
+      <div class="payqr" id="pay">
+        <img src="/img/pay-qrph.png" alt="Oniisan QR Ph payment code" width="200" height="200">
+        <div>
+          <h3>Our payment QR</h3>
+          <p>Scan with GCash, Maya or any bank app that accepts QR Ph.</p>
+          <p class="acct">LIMJOE LEMONY JUICE STATION<span>Netbank ***-***-02064-0. This is Oniisan's official account name.</span></p>
+          <p class="warn">Place your order first so you know the exact amount, then pay and upload your receipt on the order page.</p>
+        </div>
+      </div>
       <div class="cta"><a class="btn order" href="/order"><span class="seal" aria-hidden="true">注文</span>Start your order</a></div>
     </div>
   </section>
