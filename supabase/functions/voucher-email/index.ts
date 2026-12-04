@@ -3,10 +3,13 @@
 //   pending  -> "We received your order" (confirmation)
 //   active   -> the voucher itself (code, value, link)
 //   rejected -> payment could not be confirmed
+// Each new purchase also emails the store (STAFF_EMAIL, default oniisantempura@gmail.com) with the customer's
+// details and the payment screenshot attached, so Aimee or Joann can check the payment and release the voucher.
 // Mail goes through Brevo (BREVO_API_KEY) or Resend (RESEND_API_KEY). Sender: MAIL_FROM, MAIL_FROM_NAME.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SITE = Deno.env.get("SITE_URL") ?? "https://oniisan-pos.vercel.app";
+const STAFF = Deno.env.get("STAFF_EMAIL") ?? "oniisantempura@gmail.com";
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
 const peso = (n: number) => "₱" + Number(n).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -57,17 +60,41 @@ ${v.reject_reason ? `<p>Reason: ${esc(v.reject_reason)}</p>` : ""}
 <p>If you did pay, please reply to this email or message our Facebook page with your payment screenshot so we can fix it.</p>`) };
 }
 
-async function send(to: string, name: string, subject: string, html: string) {
+type Att = { name: string; b64: string };
+function proofAttachment(dataUrl: string | null): Att[] {
+  const m = /^data:image\/(\w+);base64,(.+)$/.exec(dataUrl ?? "");
+  return m ? [{ name: `payment.${m[1] === "jpeg" ? "jpg" : m[1]}`, b64: m[2] }] : [];
+}
+function staffMail(v: any) {
+  const when = new Date(v.created_at).toLocaleString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" });
+  const row = (k: string, val: string) => `<tr><td style="padding:6px 10px;color:#55524c;white-space:nowrap">${k}</td><td style="padding:6px 10px;font-weight:bold">${val}</td></tr>`;
+  return { subject: `🎟️ Bagong voucher: ${peso(v.face_value)} ni ${v.buyer_name} (bayad ${peso(v.price)}, ref ${v.pay_ref})`, html: shell("May bagong bumili ng digital voucher", `
+<table role="presentation" style="border-collapse:collapse;width:100%;background:#f6f4ee;margin-bottom:14px">
+${row("Pangalan", esc(v.buyer_name))}${row("Mobile", esc(v.buyer_phone))}${row("Email", esc(v.buyer_email))}
+${row("Voucher", peso(v.face_value))}${row("Dapat na bayad", `<span style="color:#c8361f">${peso(v.price)}</span>`)}
+${row("Reference no.", esc(v.pay_ref))}${row("Oras", esc(when))}</table>
+<p>Naka-attach ang screenshot ng bayad.</p>
+<ol style="padding-left:20px">
+<li>I-check sa Netbank / First Circle na pumasok ang <b>${peso(v.price)}</b> na may ref <b>${esc(v.pay_ref)}</b>.</li>
+<li>Sa POS: <b>Admin › 🎟️ Vouchers</b> › <b>✅ Natanggap ang bayad</b> › PIN ni Aimee o Joann.</li>
+<li>Automatic nang ma-e-email sa customer ang voucher code.</li>
+</ol>
+<p style="font-size:12px;color:#55524c">Huwag ipadala ang code nang mano-mano bago ma-confirm ang bayad.</p>`) };
+}
+
+async function send(to: string, name: string, subject: string, html: string, atts: Att[] = []) {
   const from = Deno.env.get("MAIL_FROM"), fromName = Deno.env.get("MAIL_FROM_NAME") ?? "Oniisan";
   if (!from) throw new Error("MAIL_FROM not set");
   const brevo = Deno.env.get("BREVO_API_KEY"), resend = Deno.env.get("RESEND_API_KEY");
   let r: Response;
   if (brevo) {
     r = await fetch("https://api.brevo.com/v3/smtp/email", { method: "POST", headers: { "api-key": brevo, "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify({ sender: { email: from, name: fromName }, to: [{ email: to, name }], replyTo: { email: from, name: fromName }, subject, htmlContent: html }) });
+      body: JSON.stringify({ sender: { email: from, name: fromName }, to: [{ email: to, name }], replyTo: { email: from, name: fromName }, subject, htmlContent: html,
+        ...(atts.length ? { attachment: atts.map((a) => ({ name: a.name, content: a.b64 })) } : {}) }) });
   } else if (resend) {
     r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${resend}`, "content-type": "application/json" },
-      body: JSON.stringify({ from: `${fromName} <${from}>`, to: [to], reply_to: from, subject, html }) });
+      body: JSON.stringify({ from: `${fromName} <${from}>`, to: [to], reply_to: from, subject, html,
+        ...(atts.length ? { attachments: atts.map((a) => ({ filename: a.name, content: a.b64 })) } : {}) }) });
   } else throw new Error("No email provider key set");
   if (!r.ok) throw new Error(`mail ${r.status}: ${(await r.text()).slice(0, 200)}`);
 }
@@ -78,14 +105,23 @@ Deno.serve(async (req) => {
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   let body: any = {};
   try { body = await req.json(); } catch { /* empty */ }
-  let q = db.from("gift_vouchers").select("id,code,track,status,face_value,price,buyer_name,buyer_email,pay_ref,reject_reason,mail_received_at,mail_decided_at");
+  let q = db.from("gift_vouchers").select("id,code,track,status,face_value,price,buyer_name,buyer_phone,buyer_email,pay_ref,pay_proof,created_at,reject_reason,mail_received_at,mail_decided_at,mail_staff_at");
   if (body.track) q = q.eq("track", String(body.track).trim());
   else if (body.id) q = q.eq("id", Number(body.id));
   else return json({ ok: false, error: "missing" }, 400);
   const { data: v } = await q.maybeSingle();
   if (!v || !v.buyer_email) return json({ ok: false, error: "not_found" }, 404);
+  // store notification (once per purchase), independent of the customer email
+  let staffSent = false;
+  if (v.status === "pending" && !v.mail_staff_at) {
+    const { data: c } = await db.from("gift_vouchers").update({ mail_staff_at: new Date().toISOString() }).eq("id", v.id).is("mail_staff_at", null).select("id");
+    if (c?.length) {
+      try { const m = staffMail(v); await send(STAFF, "Oniisan", m.subject, m.html, proofAttachment(v.pay_proof)); staffSent = true; }
+      catch (e) { await db.from("gift_vouchers").update({ mail_staff_at: null, mail_error: "staff: " + String(e).slice(0, 290) }).eq("id", v.id); }
+    }
+  }
   const col = v.status === "pending" ? "mail_received_at" : "mail_decided_at";
-  if (v[col]) return json({ ok: true, already: true });
+  if (v[col]) return json({ ok: true, already: true, staffSent });
   // claim the send first so two calls can't both send
   const { data: claimed } = await db.from("gift_vouchers").update({ [col]: new Date().toISOString() }).eq("id", v.id).is(col, null).eq("status", v.status).select("id");
   if (!claimed?.length) return json({ ok: true, already: true });
