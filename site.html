@@ -8,7 +8,7 @@
 <meta name="description" content="Tempura, tonkatsu, ramen and donburi fried to order at the SM City Bicutan food court. Order online for delivery or pickup."/>
 <meta property="og:title" content="Oniisan House of Premium Tempura"/>
 <meta property="og:description" content="Tempura fried the moment you order. Order online for delivery or pickup from SM City Bicutan."/>
-<meta property="og:image" content="/img/dish/ebi-set.jpg"/>
+<meta property="og:image" content="/img/dish-hd/ebi-set.jpg"/>
 <meta property="og:type" content="restaurant"/>
 <meta name="theme-color" content="#1f2f55"/>
 <link rel="icon" href="/img/logo.jpg"/>
@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@500;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet"/>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"Restaurant","name":"Oniisan House of Premium Tempura","servesCuisine":"Japanese","image":"/img/dish/ebi-set.jpg","address":{"@type":"PostalAddress","streetAddress":"2nd Level Food Court, Building B, SM City Bicutan, Doña Soledad Ave.","addressLocality":"Parañaque","addressCountry":"PH"},"geo":{"@type":"GeoCoordinates","latitude":14.4870683,"longitude":121.0440722},"hasMenu":"https://oniisan-pos.vercel.app/order","acceptsReservations":false}
+{"@context":"https://schema.org","@type":"Restaurant","name":"Oniisan House of Premium Tempura","servesCuisine":"Japanese","image":"/img/dish-hd/ebi-set.jpg","address":{"@type":"PostalAddress","streetAddress":"2nd Level Food Court, Building B, SM City Bicutan, Doña Soledad Ave.","addressLocality":"Parañaque","addressCountry":"PH"},"geo":{"@type":"GeoCoordinates","latitude":14.4870683,"longitude":121.0440722},"hasMenu":"https://oniisan-pos.vercel.app/order","acceptsReservations":false}
 </script>
 <style>
 /* Palette: indigo noren cloth (ai), washi paper, sumi ink, vermilion seal (shu), the logo's tempura gold */
@@ -75,15 +75,16 @@ a{color:inherit}
 .vert{writing-mode:vertical-rl;font-family:var(--mincho);font-weight:800;font-size:clamp(44px,6vw,76px);line-height:1.15;letter-spacing:.12em;color:var(--ai);border-left:2px solid var(--ai);padding-left:16px}
 .vert small{display:block;font-size:.32em;letter-spacing:.3em;color:var(--shu);margin-top:.5em}
 .hero h1{font-family:var(--mincho);font-weight:800;font-size:clamp(34px,4.6vw,58px);line-height:1.12;letter-spacing:-.005em;color:var(--sumi);max-width:12ch}
+.hero .tagline{font-family:var(--mincho);font-weight:700;font-size:clamp(20px,2.2vw,26px);color:var(--shu);margin-top:10px}
 .hero .lead{font-size:clamp(17px,1.6vw,19px);color:var(--sumi-soft);max-width:38ch;margin:18px 0 28px}
 .hero .cta{display:flex;flex-wrap:wrap;gap:12px}
 .status{display:flex;align-items:center;gap:8px;margin-top:22px;font-size:15px;color:var(--sumi-soft)}
 .status i{width:9px;height:9px;border-radius:50%;background:#2f9e5b;flex:none}
 .status.off i{background:var(--shu)}
-.plate{position:relative;justify-self:end;width:min(100%,400px)}
+.plate{position:relative;justify-self:end;width:min(100%,480px)}
 .plate img{width:100%;aspect-ratio:382/306;object-fit:cover;border-radius:2px;box-shadow:0 0 0 1px var(--washi-2),14px 14px 0 var(--ai)}
 .plate .hanko{position:absolute;left:-26px;bottom:-20px;background:var(--shu);color:#fff;font-family:var(--mincho);font-weight:800;writing-mode:vertical-rl;font-size:19px;letter-spacing:.22em;padding:14px 9px;border-radius:3px;box-shadow:0 0 0 4px var(--washi),0 0 0 5.5px var(--shu)}
-@media(max-width:940px){.hero .wrap{grid-template-columns:auto 1fr;gap:26px}.plate{grid-column:1/-1;justify-self:center;max-width:400px}}
+@media(max-width:940px){.hero .wrap{grid-template-columns:auto 1fr;gap:26px}.plate{grid-column:1/-1;justify-self:center;max-width:480px}}
 @media(max-width:560px){.hero{padding-top:28px}.vert{font-size:40px;padding-left:10px}.hero .wrap{gap:18px}.plate .hanko{left:-10px}}
 
 /* section headings: a vertical kanji tag beside the English title */
@@ -132,6 +133,44 @@ section{padding:84px 0}
 .mi .p{color:var(--shu);font-weight:700;margin-top:4px}
 .state{padding:30px;text-align:center;color:var(--sumi-soft)}
 .menu-note{font-size:14px;color:var(--sumi-soft);margin-top:16px}
+
+/* ===== promo of the week: a ticket with a vermilion stub ===== */
+.promo{padding:56px 0 0}
+.ticket{display:grid;grid-template-columns:auto 1fr;background:#fff;border:2px solid var(--ai);border-radius:4px;overflow:hidden}
+.ticket .pct{background:var(--shu);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:26px 34px;border-right:2px dashed rgba(255,255,255,.7);font-family:var(--mincho);font-weight:800;line-height:1}
+.ticket .pct span{font-size:clamp(56px,8vw,96px)}
+.ticket .pct small{font-size:22px;letter-spacing:.2em;margin-top:6px}
+.ticket .txt{padding:24px 28px}
+.ticket .kicker{font-family:var(--mincho);font-weight:800;color:var(--shu);letter-spacing:.2em}
+.ticket h2{font-family:var(--mincho);font-weight:800;font-size:clamp(26px,3vw,36px);line-height:1.15;margin:4px 0 8px}
+.ticket .until{color:var(--sumi-soft);font-size:15px;margin-top:6px}
+.ticket .cta{margin-top:16px}
+@media(max-width:620px){.ticket{grid-template-columns:1fr}.ticket .pct{flex-direction:row;gap:10px;align-items:baseline;border-right:0;border-bottom:2px dashed rgba(255,255,255,.7);padding:18px}}
+
+/* ===== best sellers ===== */
+.rank{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;counter-reset:r}
+.rank li{counter-increment:r;position:relative;background:#fff;border:1px solid var(--washi-2);border-radius:3px;overflow:hidden;display:flex;flex-direction:column}
+.rank li::before{content:counter(r);position:absolute;top:8px;left:8px;z-index:1;width:34px;height:34px;display:grid;place-items:center;background:var(--ai);color:#fff;font-family:var(--mincho);font-weight:800;font-size:18px;border-radius:2px}
+.rank li:first-child::before{background:var(--gold);color:var(--ai-deep)}
+.rank .ph{aspect-ratio:16/10;background:var(--ai) center/cover;display:grid;place-items:center;color:var(--washi);font-family:var(--mincho);font-weight:800;font-size:44px}
+.rank .tx{padding:12px 14px 14px;display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.rank b{line-height:1.3}
+.rank .p{color:var(--shu);font-weight:700;white-space:nowrap}
+
+/* ===== donburi history ===== */
+.don-grid{display:grid;grid-template-columns:auto 1fr;gap:48px;align-items:start}
+.don .kanji{font-family:var(--mincho);font-weight:800;font-size:clamp(120px,16vw,200px);line-height:1;color:var(--ai);border:3px solid var(--ai);padding:18px 22px 10px;text-align:center}
+.don .kanji small{display:block;font-family:var(--gothic);font-weight:500;font-size:16px;letter-spacing:.3em;color:var(--sumi-soft);margin-top:8px}
+.don-text p{max-width:62ch;margin-bottom:14px}
+.dons{list-style:none;display:grid;grid-template-columns:repeat(2,1fr);gap:2px;background:var(--washi-2);border:2px solid var(--washi-2);margin:8px 0 22px}
+.dons li{background:var(--washi);padding:12px 14px}
+.dons b{display:block;font-family:var(--mincho);font-weight:800;font-size:18px;color:var(--ai)}
+.dons span{font-size:14px;color:var(--sumi-soft)}
+@media(max-width:760px){.don-grid{grid-template-columns:1fr;gap:20px}.don .kanji{justify-self:start;font-size:110px}.dons{grid-template-columns:1fr}}
+
+/* music toggle */
+.music{display:inline-flex;align-items:center;gap:6px;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:3px;padding:9px 11px;font:500 14px var(--gothic);cursor:pointer}
+.music[aria-pressed="true"]{background:rgba(255,255,255,.15)}
 
 /* ===== story ===== */
 .story .wrap{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
@@ -192,10 +231,12 @@ footer a{text-decoration:none}footer a:hover{text-decoration:underline}
   <div class="top">
     <a class="brand" href="#top"><img src="/img/logo.jpg" alt="" width="46" height="46"><b>Oniisan<small>House of Premium Tempura</small></b></a>
     <nav aria-label="Main">
+      <a class="l" href="#best">Best sellers</a>
       <a class="l" href="#wall">Menu</a>
+      <a class="l" href="#donburi">Donburi</a>
       <a class="l" href="#story">Our story</a>
-      <a class="l" href="#how">How to order</a>
       <a class="l" href="#visit">Visit</a>
+      <button class="music" type="button" id="musicBtn" aria-pressed="false" title="Play Japanese-style background music">♪ <span>Music</span></button>
       <a class="btn order" href="/order">Order online</a>
     </nav>
   </div>
@@ -209,8 +250,9 @@ footer a{text-decoration:none}footer a:hover{text-decoration:underline}
     <div class="wrap">
       <div class="vert" aria-hidden="true">揚げたて<small>天ぷら</small></div>
       <div>
-        <h1 id="heroH">Tempura, fried the moment you order.</h1>
-        <p class="lead">Ebi tempura, tonkatsu, ramen and donburi from our counter at the SM City Bicutan food court. Order online for delivery or pickup.</p>
+        <h1 id="heroH">Freshly cooked cuisine.</h1>
+        <p class="tagline">We cook your food upon order.</p>
+        <p class="lead">Tempura, tonkatsu, ramen and donburi from our counter at the SM City Bicutan food court. Order online for delivery or pickup.</p>
         <div class="cta">
           <a class="btn order" href="/order"><span class="seal" aria-hidden="true">注文</span>Order online</a>
           <a class="btn quiet" href="#wall">See the menu</a>
@@ -218,9 +260,31 @@ footer a{text-decoration:none}footer a:hover{text-decoration:underline}
         <p class="status" id="status"><i></i><span>Open daily from 10 AM</span></p>
       </div>
       <div class="plate">
-        <img src="/img/dish/feast3.jpg" alt="Family Feast with tonkatsu, ebi tempura, gyoza, rice and miso soup" width="382" height="306" fetchpriority="high">
+        <img src="/img/dish-hd/feast3.jpg" alt="Family Feast with tonkatsu, ebi tempura, gyoza, rice and miso soup" width="764" height="612" fetchpriority="high">
         <div class="hanko" aria-hidden="true">兄さんの店</div>
       </div>
+    </div>
+  </section>
+
+  <section class="promo" id="promo" aria-labelledby="promoH" hidden>
+    <div class="wrap">
+      <div class="ticket">
+        <div class="pct" aria-hidden="true"><span id="promoBig">20%</span><small>OFF</small></div>
+        <div class="txt">
+          <p class="kicker" aria-hidden="true">今週の特典</p>
+          <h2 id="promoH">Promo of the week</h2>
+          <p id="promoText"></p>
+          <p class="until" id="promoUntil"></p>
+          <div class="cta"><a class="btn quiet" id="promoBtn" href="#visit">Find our counter</a></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="best" id="best" aria-labelledby="bestH" hidden>
+    <div class="wrap">
+      <div class="head"><span class="tag" aria-hidden="true">人気</span><div><h2 id="bestH">Best sellers</h2><p>What customers ordered most in the last 30 days, straight from our counter.</p></div></div>
+      <ol class="rank" id="rank"></ol>
     </div>
   </section>
 
@@ -237,12 +301,12 @@ footer a{text-decoration:none}footer a:hover{text-decoration:underline}
     <div class="wrap">
       <div class="head"><span class="tag" aria-hidden="true">料理</span><div><h2 id="dishH">From our kitchen</h2><p>Every plate is cooked after you order, never kept warm under a lamp.</p></div></div>
       <div class="dishes">
-        <figure><img loading="lazy" src="/img/dish/ebi-set.jpg" alt="Ebi tempura set"><figcaption>Ebi tempura set</figcaption></figure>
-        <figure><img loading="lazy" src="/img/dish/pork-tonkatsu.jpg" alt="Pork tonkatsu set"><figcaption>Pork tonkatsu</figcaption></figure>
-        <figure><img loading="lazy" src="/img/dish/karaage-yakisoba.jpg" alt="Chicken karaage with yakisoba"><figcaption>Karaage and yakisoba</figcaption></figure>
-        <figure><img loading="lazy" src="/img/dish/takoyaki.jpg" alt="Takoyaki"><figcaption>Takoyaki</figcaption></figure>
-        <figure><img loading="lazy" src="/img/dish/gyoza.jpg" alt="Gyoza"><figcaption>Gyoza</figcaption></figure>
-        <figure><img loading="lazy" src="/img/dish/crabstick.jpg" alt="Crabstick tempura"><figcaption>Crabstick tempura</figcaption></figure>
+        <figure><img loading="lazy" src="/img/dish-hd/ebi-set.jpg" alt="Ebi tempura set"><figcaption>Ebi tempura set</figcaption></figure>
+        <figure><img loading="lazy" src="/img/dish-hd/pork-tonkatsu.jpg" alt="Pork tonkatsu set"><figcaption>Pork tonkatsu</figcaption></figure>
+        <figure><img loading="lazy" src="/img/dish-hd/karaage-yakisoba.jpg" alt="Chicken karaage with yakisoba"><figcaption>Karaage and yakisoba</figcaption></figure>
+        <figure><img loading="lazy" src="/img/dish-hd/takoyaki.jpg" alt="Takoyaki"><figcaption>Takoyaki</figcaption></figure>
+        <figure><img loading="lazy" src="/img/dish-hd/gyoza.jpg" alt="Gyoza"><figcaption>Gyoza</figcaption></figure>
+        <figure><img loading="lazy" src="/img/dish-hd/crabstick.jpg" alt="Crabstick tempura"><figcaption>Crabstick tempura</figcaption></figure>
       </div>
     </div>
   </section>
@@ -256,6 +320,29 @@ footer a{text-decoration:none}footer a:hover{text-decoration:underline}
     </div>
   </section>
 
+  <section class="don" id="donburi" aria-labelledby="donH">
+    <div class="wrap">
+      <div class="head"><span class="tag" aria-hidden="true">丼物</span><div><h2 id="donH">A short history of donburi</h2><p>Why so much of Japan eats from one bowl.</p></div></div>
+      <div class="don-grid">
+        <div class="kanji" aria-hidden="true">丼<small>don</small></div>
+        <div class="don-text">
+          <p><b>Donburi</b> simply means a deep bowl, and a dish of rice with a topping served in it. The name goes back to the Edo period (1603–1867), when shops called <i>kendon-ya</i> sold quick meals in bowls known as <i>kendonburi-bachi</i>. The name was later shortened to <i>donburi</i>.</p>
+          <p>The first donburi is said to be <b>unadon</b>, grilled eel on rice, made in Edo (old Tokyo) during the Bunka era (1804–1818). Bowls topped with tempura, called <b>tendon</b>, became a favorite of ordinary people in Edo's food stalls. It was fast food long before the word existed.</p>
+          <p>Today Japan has dozens of kinds. These are the ones we cook for you:</p>
+          <ul class="dons">
+            <li><b>Tendon</b><span>天丼, tempura on rice, our specialty</span></li>
+            <li><b>Katsudon</b><span>カツ丼, pork cutlet with egg and onion</span></li>
+            <li><b>Oyakodon</b><span>親子丼, "parent and child": chicken and egg</span></li>
+            <li><b>Gyudon</b><span>牛丼, thin beef and onion in a sweet soy broth</span></li>
+            <li><b>Chukadon</b><span>中華丼, Chinese-style vegetables and seafood in a thick sauce</span></li>
+            <li><b>Teriyaki don</b><span>照り焼き丼, glazed chicken, beef or salmon</span></li>
+          </ul>
+          <a class="btn quiet" href="/order">Order a donburi</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section class="story" id="story" aria-labelledby="storyH" style="background:var(--washi-2)">
     <div class="wrap">
       <div>
@@ -264,7 +351,7 @@ footer a{text-decoration:none}footer a:hover{text-decoration:underline}
         <p>In Japanese, oniisan means big brother. It is also how you would call out to a young man behind a counter. We picked the name because eating with us should feel that easy.</p>
         <p>We opened in April 2022 in the SM City Bicutan food court. Since then we have fried tempura, katsu and karaage to order, every day. Now the same food comes to your door.</p>
       </div>
-      <div class="pic"><img loading="lazy" src="/img/dish/feast1.jpg" alt="Family Feast 1 with chicken tonkatsu, yakisoba and ebi tempura" width="382" height="306"><span class="since">Since 2022</span></div>
+      <div class="pic"><img loading="lazy" src="/img/dish-hd/feast1.jpg" alt="Family Feast 1 with chicken tonkatsu, yakisoba and ebi tempura" width="382" height="306"><span class="since">Since 2022</span></div>
     </div>
   </section>
 
@@ -326,13 +413,22 @@ footer a{text-decoration:none}footer a:hover{text-decoration:underline}
 <script>
 const sb=supabase.createClient('https://edbneihfxiwkvczjecei.supabase.co','sb_publishable_OuSaDAf2MbGYBPjBIkkkjg_TQGByWrZ');
 const SKIP=['packaging','take_out'];
+// Visit counter (totals only show in the POS Admin dashboard). One anonymous id per browser, nothing personal.
+(function(){try{
+  if(/[?&]test=1/.test(location.search))return;
+  let v=null;try{v=localStorage.getItem('oni_v');if(!v){v=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2,10));localStorage.setItem('oni_v',v);}}catch(e){v='s-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+  const r=(document.referrer||'')+' '+location.search;
+  const src=/facebook|fbclid|fb\.com|m\.me/i.test(r)?'facebook':/instagram/i.test(r)?'instagram':/google\./i.test(r)?'google':/tiktok/i.test(r)?'tiktok':null;
+  sb.from('site_visits').insert({page:'site',visitor:String(v).slice(0,40),source:src}).then(()=>{},()=>{});
+}catch(e){}})();
+
 const peso=n=>'₱'+Number(n).toLocaleString('en-PH',{maximumFractionDigits:2});
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let cats=[],items=[],cur=null;
 
 // Our own dish photos, matched by name (from the store's menu boards)
 const PH=[[/feast\s*1/i,'feast1'],[/feast\s*2|for 2/i,'feast2'],[/feast\s*3/i,'feast3'],[/chukadon/i,'chukadon'],[/miso soup/i,'miso'],[/iced tea|iced green/i,'icedtea'],[/kakiage/i,'kakiage'],[/chahan|fried rice/i,'chahan'],[/gyoza/i,'gyoza'],[/okonomi/i,'okonomiyaki'],[/kani salad|coslaw|haposai/i,'kani'],[/spam|musubi/i,'spam'],[/onigiri/i,'onigiri'],[/takoyaki/i,'takoyaki'],[/californ?ia|maki/i,'maki'],[/crab|kani tempura/i,'crabstick'],[/ebi|tendon|shrimp/i,'ebi-set'],[/yakisoba/i,'karaage-yakisoba'],[/chicken tonkatsu|tongkatsu/i,'chicken-tonkatsu'],[/tonkatsu|katsu/i,'pork-tonkatsu'],[/leg|\bLQ\b|kaaage/i,'leg-set'],[/karaage/i,'karaage-set'],[/ala cart tempura/i,'ebi']];
-const photo=n=>{if(/ramen|\budon\b|curry/i.test(n))return null;if(/^ebi tempura$/i.test(n.trim()))return '/img/dish/ebi.jpg';for(const[r,f]of PH)if(r.test(n))return '/img/dish/'+f+'.jpg';return null;};
+const photo=n=>{if(/ramen|\budon\b|curry/i.test(n))return null;if(/^ebi tempura$/i.test(n.trim()))return '/img/dish-hd/ebi.jpg';for(const[r,f]of PH)if(r.test(n))return '/img/dish-hd/'+f+'.jpg';return null;};
 const JP={ramen:'麺',donburi:'丼',bento:'弁',svm:'定',drinks:'茶',tempura:'天',alacarte:'品'};
 const find=re=>items.find(p=>re.test(p.name));
 
@@ -376,6 +472,54 @@ document.getElementById('chkBtn').onclick=()=>{
   },()=>{out.textContent='We could not get your location. Allow location access, or pin your address on the order page.';},{timeout:10000,maximumAge:60000});
 };
 
+// ===== Promo of the week: edit here to change it =====
+const PROMO={
+  big:'20%',
+  text:'20% off your whole bill when you dine in at our counter and pay with a Grab Dine Out deal from the Grab app.',
+  until:'2026-12-31',            // last day (Manila time); the section hides itself after this
+  link:'#visit',
+  linkText:'Find our counter'
+};
+(function(){
+  const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Manila'});
+  if(!PROMO.until||today>PROMO.until)return;
+  document.getElementById('promoBig').textContent=PROMO.big;
+  document.getElementById('promoText').textContent=PROMO.text;
+  document.getElementById('promoUntil').textContent='Until '+new Date(PROMO.until+'T00:00:00').toLocaleDateString('en-PH',{month:'long',day:'numeric',year:'numeric'})+'.';
+  document.getElementById('promoBtn').href=PROMO.link;document.getElementById('promoBtn').textContent=PROMO.linkText;
+  document.getElementById('promo').hidden=false;
+})();
+
+// ===== Best sellers (last 30 days of sales, from the POS) =====
+async function renderBest(){
+  try{
+    const{data,error}=await sb.rpc('oniisan_best_sellers',{p_limit:12});
+    if(error||!data||!data.length)return;
+    const seen=new Set(),top=data.filter(p=>{const k=String(p.name).toLowerCase().replace(/[^a-z]/g,'');if(seen.has(k))return false;seen.add(k);return true;}).slice(0,6);
+    document.getElementById('rank').innerHTML=top.map(p=>{const live=items.find(i=>i.name===p.name),pr=live?live.price:p.price,im=photo(p.name);
+      return `<li><div class="ph" style="${im?`background-image:url(${im})`:''}" aria-hidden="true">${im?'':(JP[p.category]||'食')}</div><div class="tx"><b>${esc(p.name)}</b><span class="p">${peso(pr)}</span></div></li>`;}).join('');
+    document.getElementById('best').hidden=false;
+  }catch(e){}
+}
+
+// ===== Background music: an original koto-style melody played in the browser (no recording), off until tapped =====
+(function(){
+  const btn=document.getElementById('musicBtn');let ctx=null,timer=null,on=false,step=0;
+  // Miyako-bushi (in) scale on E: E F A B C, two octaves
+  const SCALE=[164.81,174.61,220,246.94,261.63,329.63,349.23,440,493.88,523.25,659.26];
+  const PHR=[[5,7,8,7,5,4],[2,4,5,4,2,1,0],[7,8,10,8,7,5],[4,5,7,5,4,2]];
+  function pluck(f,t,len){const o=ctx.createOscillator(),o2=ctx.createOscillator(),g=ctx.createGain(),lp=ctx.createBiquadFilter();
+    o.type='triangle';o2.type='sine';o.frequency.value=f;o2.frequency.value=f*2.01;lp.type='lowpass';lp.frequency.value=2400;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.16,t+.008);g.gain.exponentialRampToValueAtTime(.0008,t+len);
+    o.connect(lp);o2.connect(lp);lp.connect(g);g.connect(ctx.destination);o.start(t);o2.start(t);o.stop(t+len);o2.stop(t+len);}
+  function bar(){const ph=PHR[step%PHR.length],t0=ctx.currentTime+.05;
+    ph.forEach((n,i)=>pluck(SCALE[n],t0+i*.55+(i===ph.length-1?.25:0),i===ph.length-1?3.2:1.6));
+    pluck(SCALE[0]/2,t0,4);step++;}
+  btn.onclick=()=>{on=!on;btn.setAttribute('aria-pressed',on);btn.querySelector('span').textContent=on?'Music on':'Music';
+    if(on){ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume();bar();timer=setInterval(bar,4800);}
+    else{clearInterval(timer);ctx&&ctx.suspend();}};
+})();
+
 (async()=>{
   const el=document.getElementById('list');
   renderWall();
@@ -389,8 +533,8 @@ document.getElementById('chkBtn').onclick=()=>{
     cats=(c.data||[]).filter(x=>!SKIP.includes(x.slug)&&!seen.has(x.slug)&&seen.add(x.slug)&&items.some(i=>i.category===x.slug));
     if(!cats.length)throw new Error('empty');
     cur=(cats.find(x=>x.slug==='tempura')||cats[0]).slug;
-    renderTabs();renderList();renderWall();
-  }catch(e){el.className='state';el.innerHTML='The menu did not load. Refresh the page, or <a href="/order">open the order page</a>.';}
+    renderTabs();renderList();renderWall();renderBest();
+  }catch(e){renderBest();el.className='state';el.innerHTML='The menu did not load. Refresh the page, or <a href="/order">open the order page</a>.';}
 })();
 </script>
 </body>

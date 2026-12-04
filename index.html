@@ -3354,7 +3354,7 @@ document.getElementById('adminTabs').addEventListener('click',e=>{
   else renderTabContent(id);
 });
 function renderTabContent(tab){
-  if(tab==='dashboard')renderDashboard().then(()=>{renderChannelDash();renderHourDash();}).catch(()=>{});
+  if(tab==='dashboard')renderDashboard().then(()=>{renderVisitDash();renderChannelDash();renderHourDash();}).catch(()=>{});
   else if(tab==='sales'){renderSalesLog();startSalesLogAutoRefresh();}
   else if(tab==='daily')renderDailyReportForm();
   else if(tab==='expenses')renderExpenses();
@@ -3881,6 +3881,28 @@ async function deleteExpense(id,dateKey){
 const CH_COL={store:'#2a78d6',online:'#eb6834'};
 let chanDays=14;
 function chanSetDays(n){chanDays=n;renderChannelDash();}
+// ══════ WEBSITE VISITORS (official website /site and online store /order) ══════
+async function renderVisitDash(){
+  const host=document.getElementById('visitDash');if(!host)return;
+  let s=null;try{const{data,error}=await sb.rpc('site_visit_stats');if(error)throw error;s=data;}catch(e){host.innerHTML='';return;}
+  if(!s)return;
+  const n=v=>Number(v||0).toLocaleString('en-PH');
+  const days=[];const today=getTodayKey();for(let i=13;i>=0;i--){const d=new Date(today+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-i);days.push(d.toISOString().slice(0,10));}
+  const map={};(s.daily||[]).forEach(r=>map[String(r.d).slice(0,10)]=r.people);
+  const mx=Math.max(1,...days.map(d=>map[d]||0));
+  const bars=days.map(d=>{const v=map[d]||0;return `<div title="${d}: ${v} visitor${v===1?'':'s'}" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:3px"><div style="width:100%;height:60px;display:flex;align-items:flex-end"><div style="width:100%;height:${Math.round(v/mx*60)}px;min-height:${v?3:0}px;background:#2a78d6;border-radius:3px 3px 0 0"></div></div><span style="font-size:9px;color:var(--muted)">${d.slice(8)}</span></div>`;}).join('');
+  const tile=(l,v,sub)=>`<div class="metric"><div class="metric-val" style="font-size:22px">${v}</div><div class="metric-lbl">${l}</div>${sub?`<div style="font-size:10px;color:var(--muted);margin-top:2px">${sub}</div>`:''}</div>`;
+  host.innerHTML=`<div style="font-size:10px;font-weight:800;letter-spacing:1.5px;color:var(--muted);margin:6px 0 8px">👀 WEBSITE VISITORS</div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:10px">
+    ${tile('Bumisita ngayon',n(s.today_people),'iba-ibang tao')}
+    ${tile('Nitong 7 araw',n(s.week_people),'iba-ibang tao')}
+    ${tile('Nitong 30 araw',n(s.month_people),n(s.month_site_views)+' views sa website')}
+    ${tile('Nagbukas ng online store',n(s.month_order_people),'nitong 30 araw')}
+    ${tile('Galing sa Facebook',n(s.month_facebook),'nitong 30 araw')}
+  </div>
+  <div class="card"><div class="card-title" style="margin-bottom:6px">Bisita bawat araw (14 araw)</div><div style="display:flex;gap:4px;align-items:flex-end">${bars}</div>
+  <div style="font-size:11px;color:var(--muted);margin-top:8px">Bilang ng iba-ibang tao na nagbukas ng Oniisan website o online store. Lahat ng panahon: ${n(s.all_time_views)} page views.</div></div>`;
+}
 // ══════ BENTA BAWAT ORAS: which hours are slow (no customers), for action plans ══════
 let hourDays=30,hourCache=null,hourDaily=false,hourDate=null; // hourDaily: one day's actual hours vs the 30-day normal
 const HR_LIST=[10,11,12,13,14,15,16,17,18,19,20,21];
@@ -4161,9 +4183,10 @@ async function renderDashboard(){
       <div class="red-bar"></div>Power Dashboard
       <span style="font-size:12px;color:var(--muted);font-weight:400">${getManilaNow().toLocaleDateString('en-PH',{weekday:'long',year:'numeric',month:'long',day:'numeric'})}</span>
     </div>
-    <button onclick="renderDashboard().then(()=>{renderChannelDash();renderHourDash();})"style="padding:6px 14px;border:1px solid var(--border);border-radius:8px;background:#fff;font-size:12px;font-weight:700;cursor:pointer">🔄 Refresh</button>
+    <button onclick="renderDashboard().then(()=>{renderVisitDash();renderChannelDash();renderHourDash();})" style="padding:6px 14px;border:1px solid var(--border);border-radius:8px;background:#fff;font-size:12px;font-weight:700;cursor:pointer">🔄 Refresh</button>
   </div>
   <div id="chanDash"></div>
+  <div id="visitDash"></div>
   <div id="hourDash"></div>
 
   <!-- WHO'S ON DUTY (live, from actual time_records) -->
