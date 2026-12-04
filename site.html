@@ -53,9 +53,18 @@ a{color:inherit}
 .noren .brand small{display:block;font-weight:500;font-size:12px;opacity:.75;letter-spacing:.02em}
 .noren nav{display:flex;align-items:center;gap:22px;font-size:15px}
 .noren nav a.l{text-decoration:none;opacity:.85}
+.noren .links{display:flex;gap:20px;white-space:nowrap}
+.burger{display:none;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:3px;font-size:18px;line-height:1;padding:8px 11px;cursor:pointer}
 .noren nav a.l:hover{opacity:1;text-decoration:underline;text-underline-offset:5px}
 .noren nav .btn{padding:11px 16px;font-size:14px}
-@media(max-width:760px){.noren nav a.l{display:none}}
+@media(max-width:1100px){
+  .burger{display:inline-block}
+  .noren .links{display:none;position:absolute;left:0;right:0;top:100%;z-index:60;background:var(--ai-deep);flex-direction:column;gap:0;padding:6px 0;box-shadow:0 10px 20px rgba(0,0,0,.25)}
+  .noren .links.open{display:flex}
+  .noren .links a.l{padding:13px 22px;border-top:1px solid rgba(255,255,255,.1);font-size:16px;opacity:1}
+  .noren nav{gap:8px}
+}
+@media(max-width:420px){.music span{display:none}}
 /* four hanging panels with the shop name, split like real noren */
 .panels{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-width:1120px;margin:0 auto;padding:0 22px}
 .panels span{background:var(--ai);height:clamp(96px,13vw,150px);display:grid;place-items:center;border-radius:0 0 4px 4px;transform-origin:top center;
@@ -153,6 +162,8 @@ section{padding:84px 0}
 .ticket h2{font-family:var(--mincho);font-weight:800;font-size:clamp(26px,3vw,36px);line-height:1.15;margin:4px 0 8px}
 .ticket .until{color:var(--sumi-soft);font-size:15px;margin-top:6px}
 .ticket .cta{margin-top:16px}
+.vsteps{margin:12px 0 4px 20px;display:grid;gap:4px;color:var(--sumi-soft)}
+.vsteps b{color:var(--sumi)}
 @media(max-width:620px){.ticket{grid-template-columns:1fr}.ticket .pct{flex-direction:row;gap:10px;align-items:baseline;border-right:0;border-bottom:2px dashed rgba(255,255,255,.7);padding:18px}}
 
 /* ===== best sellers ===== */
@@ -198,6 +209,13 @@ section{padding:84px 0}
 .steps span{color:var(--sumi-soft)}
 @media(max-width:760px){.steps{grid-template-columns:1fr}}
 .how .cta{margin-top:32px}
+.payqr{display:grid;grid-template-columns:200px 1fr;gap:28px;align-items:center;margin-top:36px;padding:24px;background:#fff;border:1px solid var(--washi-2);border-left:6px solid var(--ai);max-width:680px}
+.payqr img{width:200px;height:200px;display:block;image-rendering:pixelated}
+.payqr h3{font-size:20px;margin-bottom:6px}
+.payqr .acct{font-weight:700;margin-top:10px}
+.payqr .acct span{display:block;font-weight:400;color:var(--sumi-soft);font-size:14px}
+.payqr .warn{margin-top:12px;font-size:14px;color:var(--shu-deep);font-weight:600}
+@media(max-width:560px){.payqr{grid-template-columns:1fr;justify-items:center;text-align:center}}
 
 /* ===== visit ===== */
 .visit{background:var(--washi-2)}
@@ -234,16 +252,21 @@ footer a{text-decoration:none}footer a:hover{text-decoration:underline}
 </head>
 <body>
 
-<header class="noren">
+<header class="noren" style="position:relative">
   <div class="rod" aria-hidden="true"></div>
   <div class="top">
     <a class="brand" href="#top"><img src="/img/logo.jpg" alt="" width="46" height="46"><b>Oniisan<small>House of Premium Tempura</small></b></a>
     <nav aria-label="Main">
-      <a class="l" href="#best">Best sellers</a>
-      <a class="l" href="#wall">Menu</a>
-      <a class="l" href="#donburi">Donburi</a>
-      <a class="l" href="#story">Our story</a>
-      <a class="l" href="#visit">Visit</a>
+      <button class="burger" type="button" id="burger" aria-expanded="false" aria-controls="links" aria-label="Open the menu">☰</button>
+      <div class="links" id="links">
+        <a class="l" href="#top">Home</a>
+        <a class="l" href="#story">About</a>
+        <a class="l" href="#menu">Menu</a>
+        <a class="l" href="#best">Best sellers</a>
+        <a class="l" href="#donburi">Donburi</a>
+        <a class="l" href="#loyalty">Loyalty</a>
+        <a class="l" href="#visit">Visit</a>
+      </div>
       <button class="music" type="button" id="musicBtn" aria-pressed="false" title="Play Japanese café jazz">♪ <span>Music</span></button>
       <a class="btn order" href="/order">Order online</a>
     </nav>
@@ -285,8 +308,13 @@ footer a{text-decoration:none}footer a:hover{text-decoration:underline}
           <p class="kicker" aria-hidden="true">今週の特典</p>
           <h2 id="promoH">Promo of the week</h2>
           <p id="promoText"></p>
+          <ol class="vsteps">
+            <li>Choose ₱500, ₱1,000, ₱2,000 or ₱5,000 and pay 20% less by QR.</li>
+            <li>We confirm your payment and email your voucher with its own code.</li>
+            <li>Show the code at our counter. Use it on one or several visits, no expiry.</li>
+          </ol>
           <p class="until" id="promoUntil"></p>
-          <div class="cta"><a class="btn quiet" id="promoBtn" href="#visit">Find our counter</a></div>
+          <div class="cta"><a class="btn order" id="promoBtn" href="/voucher">Buy a voucher</a></div>
         </div>
       </div>
     </div>
@@ -358,11 +386,23 @@ footer a{text-decoration:none}footer a:hover{text-decoration:underline}
     <div class="wrap">
       <div>
         <div class="word" aria-hidden="true">お兄さん<small>oniisan: "big brother"</small></div>
-        <h2 id="storyH" class="jp" style="font-size:clamp(26px,3vw,36px);margin:26px 0 14px">Our story</h2>
+        <h2 id="storyH" class="jp" style="font-size:clamp(26px,3vw,36px);margin:26px 0 14px">About Oniisan</h2>
         <p>In Japanese, oniisan means big brother. It is also how you would call out to a young man behind a counter. We picked the name because eating with us should feel that easy.</p>
         <p>We opened in April 2022 in the SM City Bicutan food court. Since then we have fried tempura, katsu and karaage to order, every day. Now the same food comes to your door.</p>
       </div>
       <div class="pic"><img loading="lazy" src="/img/storefront.jpg" alt="The Oniisan counter at the SM City Bicutan food court, with red lanterns and lucky-cat noren" width="860" height="912"><span class="since">Since 2022</span></div>
+    </div>
+  </section>
+
+  <section class="how" id="loyalty" aria-labelledby="loyH" style="background:var(--washi-2)">
+    <div class="wrap">
+      <div class="head"><span class="tag" aria-hidden="true">会員</span><div><h2 id="loyH">Oniisan Loyalty: earn 2.5% back</h2><p>Every peso you spend at our counter earns rebate you can use as a cash discount next time. Free to join, no expiry.</p></div></div>
+      <ol class="steps">
+        <li><span class="k" aria-hidden="true">一</span><b>Join for free</b><span>Sign up with your name and mobile number. It takes less than a minute.</span></li>
+        <li><span class="k" aria-hidden="true">二</span><b>Earn as you eat</b><span>Give your mobile number to the cashier when you pay. 2.5% of your bill goes to your rebate: spend ₱500, earn ₱12.50.</span></li>
+        <li><span class="k" aria-hidden="true">三</span><b>Use it anytime</b><span>Check your balance online, then ask the cashier to apply your rebate as a discount on any order.</span></li>
+      </ol>
+      <div class="cta"><a class="btn order" href="/loyalty"><span class="seal" aria-hidden="true">会員</span>Join or check my rebate</a></div>
     </div>
   </section>
 
@@ -374,6 +414,15 @@ footer a{text-decoration:none}footer a:hover{text-decoration:underline}
         <li><span class="k" aria-hidden="true">二</span><b>Pay by QR</b><span>Scan our QR Ph code with GCash, Maya or your bank app, then upload the screenshot and reference number.</span></li>
         <li><span class="k" aria-hidden="true">三</span><b>We cook and send it</b><span>Once we confirm your payment we start cooking. Follow your order code to see it being prepared, ready and on its way.</span></li>
       </ol>
+      <div class="payqr" id="pay">
+        <img src="/img/pay-qrph.png" alt="Oniisan QR Ph payment code" width="200" height="200">
+        <div>
+          <h3>Our payment QR</h3>
+          <p>Scan with GCash, Maya or any bank app that accepts QR Ph.</p>
+          <p class="acct">LIMJOE LEMONY JUICE STATION<span>Netbank ***-***-02064-0. This is Oniisan's official account name.</span></p>
+          <p class="warn">Place your order first so you know the exact amount, then pay and upload your receipt on the order page.</p>
+        </div>
+      </div>
       <div class="cta"><a class="btn order" href="/order"><span class="seal" aria-hidden="true">注文</span>Start your order</a></div>
     </div>
   </section>
@@ -403,6 +452,7 @@ footer a{text-decoration:none}footer a:hover{text-decoration:underline}
     <div class="wrap">
       <div class="head"><span class="tag" aria-hidden="true">質問</span><div><h2 id="faqH">Questions</h2></div></div>
       <details><summary>How do I pay for an online order?</summary><p>Scan our QR Ph code with GCash, Maya or your bank app and send the exact amount. Then upload the screenshot and enter the reference number on the order page. We check your payment before we start cooking.</p></details>
+      <details><summary>How does the digital voucher work?</summary><p>Buy it on our <a href="/voucher">voucher page</a>: pay ₱800 by QR and get a ₱1,000 voucher (also ₱500, ₱2,000 and ₱5,000). Once we confirm your payment, we email your voucher with its own code. Show the code at our counter when you pay. You can use it over several visits until the balance runs out, and it does not expire.</p></details>
       <details><summary>How far do you deliver, and is there a minimum?</summary><p>Up to 15 km from SM City Bicutan. The minimum food order is ₱300 within 8 km and ₱600 beyond 8 km. The delivery fee is calculated from your pinned location and shown before you pay.</p></details>
       <details><summary>Can I follow my order?</summary><p>Yes. You get an order code after ordering. Open the order page and tap "Order ko" to see if it is received, being prepared, ready or on its way, with the rider's tracking link once it is booked.</p></details>
       <details><summary>Can I pick it up instead?</summary><p>Yes. Choose pickup on the order page and collect it at our counter on the 2nd Level Food Court, Building B. There is no minimum for pickup.</p></details>
@@ -483,6 +533,11 @@ document.getElementById('chkBtn').onclick=()=>{
   },()=>{out.textContent='We could not get your location. Allow location access, or pin your address on the order page.';},{timeout:10000,maximumAge:60000});
 };
 
+// ===== Phone menu =====
+(function(){const b=document.getElementById('burger'),l=document.getElementById('links');
+  b.onclick=()=>{const o=!l.classList.contains('open');l.classList.toggle('open',o);b.setAttribute('aria-expanded',o);b.textContent=o?'✕':'☰';};
+  l.addEventListener('click',e=>{if(e.target.closest('a')){l.classList.remove('open');b.setAttribute('aria-expanded','false');b.textContent='☰';}});})();
+
 // ===== Hero menu screen: plays food photos like the TV menus in Japanese shops =====
 (function(){
   const SLIDES=[['feast3','家族御膳','Family Feast',/family feast 3/i],['ebi-set','海老天ぷら','Ebi Tempura Set',/ebi tempura svm|ebi tempura set/i],['pork-tonkatsu','豚かつ','Pork Tonkatsu Set',/pork tonkatsu set/i],['takoyaki','たこ焼き','Takoyaki',/^takoyaki$/i],['karaage-yakisoba','唐揚げ焼そば','Karaage Yakisoba',/karaage/i],['gyoza','餃子','Gyoza',/^gyoza$/i],['chukadon','中華丼','Chukadon',/chukadon/i],['kakiage','かき揚げ','Kakiage Tempura',/kakiage/i],['maki','カリフォルニア巻き','California Maki',/california maki/i],['spam','スパム結び','Spam Musubi',/spam/i]];
@@ -499,16 +554,18 @@ document.getElementById('chkBtn').onclick=()=>{
 // ===== Promo of the week: edit here to change it =====
 const PROMO={
   big:'20%',
-  text:'20% off your whole bill when you dine in at our counter and pay with a Grab Dine Out deal from the Grab app.',
+  title:'Pay ₱800, get a ₱1,000 voucher',
+  text:'Buy an Oniisan digital voucher here on our website and get 20% more to spend at our counter.',
   until:'2026-12-31',            // last day (Manila time); the section hides itself after this
-  link:'#visit',
-  linkText:'Find our counter'
+  link:'/voucher',
+  linkText:'Buy a voucher'
 };
 (function(){
   const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Manila'});
   if(!PROMO.until||today>PROMO.until)return;
   document.getElementById('promoBig').textContent=PROMO.big;
   document.getElementById('promoText').textContent=PROMO.text;
+  if(PROMO.title)document.getElementById('promoH').textContent=PROMO.title;
   document.getElementById('promoUntil').textContent='Until '+new Date(PROMO.until+'T00:00:00').toLocaleDateString('en-PH',{month:'long',day:'numeric',year:'numeric'})+'.';
   document.getElementById('promoBtn').href=PROMO.link;document.getElementById('promoBtn').textContent=PROMO.linkText;
   document.getElementById('promo').hidden=false;

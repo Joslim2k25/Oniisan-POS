@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en" translate="no">
+<head>
+<meta charset="UTF-8"/>
+<meta name="google" content="notranslate"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Oniisan digital voucher · 20% off</title>
+<meta name="description" content="Buy an Oniisan digital voucher and get 20% off: pay ₱800, get ₱1,000 to spend at our counter."/>
+<meta property="og:title" content="Oniisan digital voucher: pay ₱800, get ₱1,000"/>
+<meta property="og:image" content="/img/dish-hd/ebi-set.jpg"/>
+<meta name="theme-color" content="#1f2f55"/>
+<link rel="icon" href="/img/logo.jpg"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --ai:#1f2f55; --ai-deep:#15203d; --washi:#f6f4ee; --washi-2:#ebe7dc; --sumi:#1c1c1c; --sumi-soft:#55524c;
+  --shu:#c8361f; --shu-deep:#a32a17; --gold:#f2c230; --wood:#c9a46b; --wood-deep:#8a6a3c; --ok:#1e7a46;
+  --mincho:'Shippori Mincho B1','Hiragino Mincho ProN','Yu Mincho',serif;
+  --gothic:'Zen Kaku Gothic New','Hiragino Sans',system-ui,sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:var(--gothic);font-size:17px;line-height:1.6;color:var(--sumi);background:var(--washi)}
+img{display:block;max-width:100%}
+[hidden]{display:none!important}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.noren{background:var(--ai);color:#fff}
+.noren .rod{height:12px;background:linear-gradient(var(--wood),var(--wood-deep))}
+.noren .top{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:760px;margin:0 auto;padding:10px 20px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none}
+.brand img{width:42px;height:42px;border-radius:50%;background:#fff}
+.brand b{font-family:var(--mincho);font-weight:800;font-size:18px;line-height:1.15}
+.brand small{display:block;font-family:var(--gothic);font-weight:500;font-size:12px;opacity:.75}
+.noren a.back{font-size:14px;opacity:.85;text-decoration:none}
+main{max-width:760px;margin:0 auto;padding:28px 20px 60px}
+h1{font-family:var(--mincho);font-weight:800;font-size:clamp(30px,5vw,44px);line-height:1.15}
+.lead{color:var(--sumi-soft);margin-top:10px;max-width:52ch}
+h2{font-family:var(--mincho);font-weight:800;font-size:22px;margin-bottom:12px;display:flex;align-items:center;gap:10px}
+h2 .n{font-size:15px;background:var(--ai);color:#fff;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.card{background:#fff;border:1px solid var(--washi-2);padding:22px;margin-top:22px}
+.vals{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.val{position:relative;border:2px solid var(--washi-2);background:#fff;padding:14px 16px;cursor:pointer;text-align:left;font:inherit;color:inherit;display:block}
+.val b{display:block;font-family:var(--mincho);font-weight:800;font-size:28px;line-height:1.1}
+.val span{color:var(--sumi-soft);font-size:15px}
+.val span strong{color:var(--shu);font-weight:700}
+.val[aria-pressed="true"]{border-color:var(--shu);box-shadow:inset 0 0 0 1px var(--shu)}
+.val[aria-pressed="true"]::after{content:"✓";position:absolute;top:8px;right:12px;color:var(--shu);font-weight:700}
+label{display:block;font-weight:700;font-size:15px;margin:14px 0 6px}
+label small{font-weight:400;color:var(--sumi-soft)}
+input[type=text],input[type=tel],input[type=email]{width:100%;font:inherit;padding:12px 14px;border:1.5px solid #cfc9b8;background:#fff;border-radius:2px}
+input:focus{border-color:var(--ai);outline:none}
+.pay{display:grid;grid-template-columns:180px 1fr;gap:20px;align-items:center}
+.pay img{width:180px;height:180px;image-rendering:pixelated}
+.amt{font-family:var(--mincho);font-weight:800;font-size:34px;color:var(--shu);line-height:1.1}
+.acct{font-weight:700;margin-top:8px}.acct span{display:block;font-weight:400;font-size:14px;color:var(--sumi-soft)}
+.hint{font-size:14px;color:var(--sumi-soft);margin-top:6px}
+.proof{max-height:220px;margin-top:10px;border:1px solid var(--washi-2)}
+.review{background:var(--washi);padding:14px 16px;font-size:16px}
+.review dt{color:var(--sumi-soft);font-size:13px}.review dd{font-weight:700;margin-bottom:8px}
+.check{display:flex;gap:10px;align-items:flex-start;font-weight:500;margin-top:14px}
+.check input{width:20px;height:20px;margin-top:3px;flex:none}
+.err{color:var(--shu-deep);font-weight:700;font-size:15px;margin-top:12px;min-height:1em}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;font:700 17px/1 var(--gothic);padding:16px 26px;border:0;cursor:pointer;background:var(--shu);color:#fff;border-radius:3px;text-decoration:none;margin-top:16px}
+.btn:hover{background:var(--shu-deep)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn .seal{font-family:var(--mincho);border:1.5px solid rgba(255,255,255,.75);padding:3px 5px;font-size:14px;line-height:1}
+.btn.quiet{background:transparent;color:var(--ai);border:2px solid var(--ai)}
+.terms{font-size:14px;color:var(--sumi-soft);margin-top:26px}
+.terms li{margin-left:18px}
+/* the voucher itself: a kippu-style ticket */
+.ticket{display:grid;grid-template-columns:auto 1fr;background:#fff;border:2px solid var(--ai);margin-top:22px}
+.ticket .pct{background:var(--shu);color:#fff;padding:22px 26px;display:flex;flex-direction:column;justify-content:center;border-right:2px dashed rgba(255,255,255,.75);font-family:var(--mincho);font-weight:800}
+.ticket .pct b{font-size:clamp(34px,7vw,52px);line-height:1}
+.ticket .pct small{font-size:14px;letter-spacing:.15em;margin-top:6px;opacity:.9}
+.ticket .in{padding:18px 22px;display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.code{font-family:'Courier New',monospace;font-weight:700;font-size:clamp(22px,5vw,28px);letter-spacing:.08em}
+.qr svg{width:132px;height:132px;display:block}
+.status{display:inline-block;font-weight:700;font-size:14px;padding:4px 10px;margin-bottom:8px}
+.status.pending{background:#fff3cd;color:#7a5a00}.status.active{background:#e4f3ea;color:var(--ok)}.status.rejected{background:#fde4df;color:var(--shu-deep)}
+.bal{font-size:16px;margin-top:4px}
+@media(max-width:560px){.vals{grid-template-columns:1fr}.pay{grid-template-columns:1fr;justify-items:center;text-align:center}.ticket{grid-template-columns:1fr}.ticket .pct{border-right:0;border-bottom:2px dashed rgba(255,255,255,.75);flex-direction:row;align-items:baseline;gap:12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="noren"><div class="rod" aria-hidden="true"></div>
+  <div class="top">
+    <a class="brand" href="/site"><img src="/img/logo.jpg" alt="" width="42" height="42"><b>Oniisan<small>House of Premium Tempura</small></b></a>
+    <a class="back" href="/site">← Back to website</a>
+  </div>
+</header>
+
+<main>
+  <!-- ===== BUY ===== -->
+  <div id="buy" hidden>
+    <h1>Pay ₱800, get ₱1,000.</h1>
+    <p class="lead">Buy an Oniisan digital voucher and get 20% more to spend at our counter. We email the voucher to you as soon as we confirm your payment.</p>
+
+    <section class="card" aria-labelledby="s1">
+      <h2 id="s1"><span class="n" aria-hidden="true">一</span>Choose your voucher</h2>
+      <div class="vals" id="vals"></div>
+    </section>
+
+    <section class="card" aria-labelledby="s2">
+      <h2 id="s2"><span class="n" aria-hidden="true">二</span>Your details</h2>
+      <label for="fName">Full name</label><input type="text" id="fName" autocomplete="name" maxlength="80"/>
+      <label for="fPhone">Mobile number</label><input type="tel" id="fPhone" autocomplete="tel" inputmode="numeric" placeholder="09XX XXX XXXX" maxlength="16"/>
+      <label for="fEmail">Email <small>(we send your voucher here)</small></label><input type="email" id="fEmail" autocomplete="email" maxlength="120" placeholder="you@email.com"/>
+    </section>
+
+    <section class="card" aria-labelledby="s3">
+      <h2 id="s3"><span class="n" aria-hidden="true">三</span>Pay by QR</h2>
+      <div class="pay">
+        <img src="/img/pay-qrph.png" alt="Oniisan QR Ph payment code" width="180" height="180"/>
+        <div>
+          <div class="hint">Send exactly</div>
+          <div class="amt" id="payAmt">₱800.00</div>
+          <p class="acct">LIMJOE LEMONY JUICE STATION<span>Netbank ***-***-02064-0. This is Oniisan's official account name.</span></p>
+          <p class="hint">Scan with GCash, Maya or any bank app. On your phone? Screenshot the QR, then use “Upload QR” in your app.</p>
+        </div>
+      </div>
+      <label for="fProof">Screenshot of your payment</label>
+      <input type="file" id="fProof" accept="image/*"/>
+      <img class="proof" id="proofImg" alt="Your payment screenshot" hidden/>
+      <label for="fRef">Reference number <small>(from your payment receipt)</small></label>
+      <input type="text" id="fRef" maxlength="60" autocomplete="off"/>
+    </section>
+
+    <section class="card" aria-labelledby="s4">
+      <h2 id="s4"><span class="n" aria-hidden="true">四</span>Confirm</h2>
+      <dl class="review" id="review"></dl>
+      <label class="check"><input type="checkbox" id="fOk"/> <span>I sent the payment above and my details are correct.</span></label>
+      <div class="err" id="err" role="alert"></div>
+      <button class="btn" id="submitBtn" type="button" disabled><span class="seal" aria-hidden="true">確認</span>Confirm and buy voucher</button>
+    </section>
+
+    <div class="terms">
+      <b>Good to know</b>
+      <ul>
+        <li>Use it at our counter in SM City Bicutan, on one or several visits, until the balance runs out.</li>
+        <li>No expiry. Not convertible to cash.</li>
+        <li>Keep your code private: anyone who has it can use the balance.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ===== VIEW ===== -->
+  <div id="view" hidden>
+    <h1 id="vTitle">Your voucher</h1>
+    <p class="lead" id="vLead"></p>
+    <div class="ticket" id="vTicket">
+      <div class="pct"><b id="vFace">₱0</b><small>VOUCHER</small></div>
+      <div class="in">
+        <div>
+          <span class="status" id="vStatus"></span>
+          <div class="hint">Voucher code</div>
+          <div class="code" id="vCode"></div>
+          <div class="bal" id="vBal"></div>
+        </div>
+        <div class="qr" id="vQr" aria-hidden="true"></div>
+      </div>
+    </div>
+    <p class="hint" id="vNote" style="margin-top:14px"></p>
+    <a class="btn quiet" href="/voucher" id="vAgain">Buy another voucher</a>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script>
+const SB_URL='https://edbneihfxiwkvczjecei.supabase.co';
+const sb=supabase.createClient(SB_URL,'sb_publishable_OuSaDAf2MbGYBPjBIkkkjg_TQGByWrZ');
+const VALUES=[500,1000,2000,5000],RATE=0.8;
+const peso=n=>'₱'+Number(n).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
+const peso0=n=>'₱'+Number(n).toLocaleString('en-PH');
+const $=id=>document.getElementById(id);
+const mail=track=>fetch(SB_URL+'/functions/v1/voucher-email',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({track})}).catch(()=>{});
+let face=1000,proof=null,busy=false;
+
+// ---------- buy ----------
+function renderVals(){
+  $('vals').innerHTML=VALUES.map(v=>`<button type="button" class="val" data-v="${v}" aria-pressed="${v===face}"><b>${peso0(v)}</b><span>You pay <strong>${peso0(v*RATE)}</strong></span></button>`).join('');
+  $('vals').querySelectorAll('.val').forEach(b=>b.onclick=()=>{face=+b.dataset.v;renderVals();refresh();});
+}
+const phoneOk=p=>/^(63|0)?9\d{9}$/.test(p.replace(/\D/g,''));
+const emailOk=e=>/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(e.trim());
+function refresh(){
+  $('payAmt').textContent=peso(face*RATE);
+  const name=$('fName').value.trim(),ph=$('fPhone').value.trim(),em=$('fEmail').value.trim(),ref=$('fRef').value.trim();
+  $('review').innerHTML=`<dt>Voucher</dt><dd>${peso0(face)} voucher, you pay ${peso(face*RATE)}</dd><dt>Email</dt><dd>${em?esc(em):'—'}</dd><dt>Reference no.</dt><dd>${ref?esc(ref):'—'}</dd>`;
+  const ok=name.length>=2&&phoneOk(ph)&&emailOk(em)&&ref.length>=4&&proof&&$('fOk').checked;
+  $('submitBtn').disabled=!ok||busy;
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+['fName','fPhone','fEmail','fRef'].forEach(id=>$(id).addEventListener('input',refresh));
+$('fOk').addEventListener('change',refresh);
+$('fProof').addEventListener('change',e=>{
+  const f=e.target.files[0];if(!f)return;const url=URL.createObjectURL(f),img=new Image();
+  img.onload=()=>{const max=1100,s=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);proof=c.toDataURL('image/jpeg',.72);URL.revokeObjectURL(url);$('proofImg').src=proof;$('proofImg').hidden=false;refresh();};
+  img.src=url;
+});
+const ERR={bad_amount:'Please choose a voucher amount.',name:'Please enter your full name.',phone:'Please enter a valid mobile number (09XX XXX XXXX).',email:'Please enter a valid email address.',
+  ref:'Please enter the reference number from your payment.',proof:'Please upload the screenshot of your payment.',ref_used:'This reference number was already used for another voucher. Please check it.',
+  too_many_pending:'You already have orders we are still checking. Please wait for our email first.'};
+$('submitBtn').onclick=async()=>{
+  if(busy)return;busy=true;refresh();$('err').textContent='';$('submitBtn').lastChild.textContent='Sending…';
+  try{
+    const{data,error}=await sb.rpc('voucher_buy',{p_name:$('fName').value.trim(),p_phone:$('fPhone').value.trim(),p_email:$('fEmail').value.trim(),p_face:face,p_method:'qrph',p_ref:$('fRef').value.trim(),p_proof:proof});
+    if(error)throw error;
+    if(!data.ok){$('err').textContent=ERR[data.error]||'Something went wrong. Please try again.';return;}
+    await mail(data.track); // confirmation email (no voucher code yet)
+    history.replaceState(null,'','/voucher?t='+encodeURIComponent(data.track)+'&new=1');
+    showView(data.track,true);
+  }catch(e){$('err').textContent='We could not send your order. Check your internet connection and try again.';}
+  finally{busy=false;$('submitBtn').lastChild.textContent='Confirm and buy voucher';refresh();}
+};
+
+// ---------- view ----------
+let timer=null;
+async function showView(track,fresh){
+  $('buy').hidden=true;$('view').hidden=false;window.scrollTo(0,0);
+  let v;try{const{data}=await sb.rpc('voucher_track',{p_track:track});v=data;}catch(e){}
+  if(!v||!v.ok){$('vTitle').textContent='Voucher not found';$('vLead').textContent='Please check the link in your email.';$('vTicket').hidden=true;return;}
+  $('vTicket').hidden=false;
+  $('vFace').textContent=peso0(v.face_value);$('vCode').textContent=v.code||'Shown once your payment is confirmed';
+  $('vCode').style.fontSize=v.code?'':'16px';$('vCode').style.fontFamily=v.code?'':'inherit';
+  const st=$('vStatus');st.className='status '+v.status;
+  $('vQr').innerHTML='';
+  if(v.status==='pending'){
+    $('vTitle').textContent=fresh?'Thank you! We received your order.':'We are checking your payment';
+    $('vLead').textContent=`We are checking your payment of ${peso(v.price)}. We emailed a confirmation, and we will email your voucher once your payment is confirmed. This page updates by itself.`;
+    st.textContent='Checking payment';$('vBal').innerHTML='Payment ref: <b>'+esc(v.pay_ref)+'</b>';$('vNote').textContent='Your voucher code appears here and in your email once we confirm your payment.';
+    clearTimeout(timer);timer=setTimeout(()=>showView(track,false),20000);
+  }else if(v.status==='active'){
+    $('vTitle').textContent='Your voucher is ready';
+    $('vLead').textContent=`Hi ${v.name}! Show this code to our cashier when you pay at the counter.`;
+    st.textContent='Ready to use';$('vBal').innerHTML=`Balance: <b>${peso(v.balance)}</b>`;
+    $('vNote').textContent='Keep this code private: anyone who has it can use the balance. No expiry.';
+    try{const q=qrcode(0,'M');q.addData(v.code);q.make();$('vQr').innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true});}catch(e){}
+  }else{
+    $('vTitle').textContent='We could not confirm your payment';$('vCode').textContent='—';
+    $('vLead').textContent=(v.reject_reason?v.reject_reason+' ':'')+'If you did pay, please message our Facebook page with your payment screenshot.';
+    st.textContent='Not confirmed';$('vBal').textContent='';$('vNote').textContent='';
+  }
+}
+
+const t=new URLSearchParams(location.search).get('t');
+if(t)showView(t,new URLSearchParams(location.search).get('new')==='1');
+else{$('buy').hidden=false;renderVals();refresh();}
+</script>
+</body>
+</html>
