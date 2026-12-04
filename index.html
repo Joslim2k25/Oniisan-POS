@@ -4697,6 +4697,7 @@ async function submitVoidApproval(id, orNum){
     if(data&&data.ok){
       document.getElementById('voidApprovalOverlay').remove();
       showToast(`${orNum} voided — approved ni ${data.approver||'manager'}`);
+      restoreInventoryForVoid(id,orNum);
       if(isAdminRole(currentRole)){try{renderSalesLog();}catch(e){}} else {try{renderRecentOrders();refreshCashierSales();}catch(e){}}
       checkVoidRequests();
       return;
@@ -9164,111 +9165,162 @@ async function renderLoyalty(){
 
 
 // ══════ RECIPES (Product Ingredients) ══════
+let __recData=null,__recFilter='none',__recSearch='';
 async function renderRecipes(){
   document.getElementById('adminBody').innerHTML='<div style="text-align:center;padding:40px;color:#ccc">Loading recipes...</div>';
-
-  // Load products and inventory
   const[{data:prods},{data:inv},{data:recipes}]=await Promise.all([
     sb.from('products').select('*').eq('is_active',true).order('category').order('name'),
     sb.from('inventory').select('*').eq('is_active',true).eq('branch','SM Bicutan').order('name'),
     sb.from('product_ingredients').select('*')
   ]);
-
-  const products=prods||[];
-  const inventory=inv||[];
-  const allRecipes=recipes||[];
-
-  // Group recipes by product
+  __recData={products:prods||[],inventory:inv||[],recipes:recipes||[]};
+  drawRecipes();
+}
+function setRecipeFilter(f){__recFilter=f;drawRecipes();}
+function setRecipeSearch(v){__recSearch=v;drawRecipes();const el=document.getElementById('recSearch');if(el){el.focus();el.setSelectionRange(v.length,v.length);}}
+function drawRecipes(){
+  if(!__recData)return;
+  const{products,inventory,recipes:allRecipes}=__recData;
+  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const recipeMap={};
-  allRecipes.forEach(r=>{
-    if(!recipeMap[r.product_id])recipeMap[r.product_id]=[];
-    recipeMap[r.product_id].push(r);
-  });
-
+  allRecipes.forEach(r=>{(recipeMap[r.product_id]=recipeMap[r.product_id]||[]).push(r);});
+  const withRec=products.filter(p=>(recipeMap[p.id]||[]).length).length;
+  const missing=products.length-withRec;
+  const q=__recSearch.trim().toLowerCase();
+  const shown=products.filter(p=>{const has=(recipeMap[p.id]||[]).length>0;
+    if(__recFilter==='none'&&has)return false; if(__recFilter==='has'&&!has)return false;
+    return !q||String(p.name).toLowerCase().includes(q)||String(p.category).toLowerCase().includes(q);});
+  const withRecProducts=products.filter(p=>(recipeMap[p.id]||[]).length);
+  const fbtn=(k,l)=>`<button onclick="setRecipeFilter('${k}')" style="padding:7px 14px;border-radius:999px;border:1px solid ${__recFilter===k?'var(--red)':'var(--border)'};background:${__recFilter===k?'var(--red)':'#fff'};color:${__recFilter===k?'#fff':'inherit'};font-size:12px;font-weight:700;cursor:pointer">${l}</button>`;
+  const pct=products.length?Math.round(withRec/products.length*100):0;
   document.getElementById('adminBody').innerHTML=`
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px">
     <div style="font-size:15px;font-weight:800;display:flex;align-items:center;gap:8px"><div class="red-bar"></div>Recipe Management</div>
     <div style="font-size:12px;color:var(--muted)">Set ingredients per product — auto-deducts from inventory when sold</div>
   </div>
-
-  <div class="card" style="margin-bottom:14px;background:var(--blue-light);border-color:#a9cce3">
-    <div style="font-size:12px;color:var(--blue)">
-      <strong>How it works:</strong> For each product, set what inventory items are consumed when 1 piece is sold. 
-      When cashier charges an order, inventory auto-deducts based on quantity sold × recipe quantity.
+  <div class="card" style="margin-bottom:14px">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap">
+      <div style="font-size:13px;font-weight:800">${withRec} sa ${products.length} na products ang may recipe</div>
+      <div style="font-size:12px;font-weight:700;color:${missing?'var(--red)':'var(--green)'}">${missing?missing+' pa ang walang recipe — hindi nagbabawas ng inventory pag na-punch':'Kumpleto na lahat!'}</div>
+    </div>
+    <div style="height:8px;background:#f0f0f0;border-radius:6px;margin-top:8px;overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--green)"></div></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;align-items:center">
+      ${fbtn('none','Walang recipe ('+missing+')')}${fbtn('has','May recipe ('+withRec+')')}${fbtn('all','Lahat')}
+      <input id="recSearch" class="inp" placeholder="Hanapin product…" value="${esc(__recSearch)}" oninput="setRecipeSearch(this.value)" style="flex:1;min-width:160px;max-width:260px;margin-left:auto"/>
     </div>
   </div>
-
+  <div class="card" style="margin-bottom:14px;background:var(--blue-light);border-color:#a9cce3">
+    <div style="font-size:12px;color:var(--blue)">
+      <strong>How it works:</strong> Para sa bawat product, ilagay kung ano at gaano karami ang nagagamit sa 1 order.
+      Pag na-charge ng cashier, kusang mababawas ang inventory (dami ng order × recipe). Pag na-void, ibinabalik ang stock.
+    </div>
+  </div>
   <div id="recipeList">
-  ${products.map(p=>{
+  ${shown.length?shown.map(p=>{
     const pRecipes=recipeMap[p.id]||[];
+    const others=withRecProducts.filter(o=>o.id!==p.id);
     return `
-    <div class="card" style="margin-bottom:10px">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+    <div class="card" style="margin-bottom:10px${pRecipes.length?'':';border-left:4px solid var(--red)'}">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px;flex-wrap:wrap">
         <div>
-          <div style="font-size:14px;font-weight:800">${p.name}</div>
-          <div style="font-size:11px;color:var(--muted)">${p.category} · ₱${p.price}</div>
+          <div style="font-size:14px;font-weight:800">${esc(p.name)}</div>
+          <div style="font-size:11px;color:var(--muted)">${esc(p.category)} · ₱${esc(p.price)}</div>
         </div>
-        <button onclick="openAddIngredient('${p.id}','${p.name.replace(/'/g,"\\'")}',${JSON.stringify(inventory).replace(/"/g,'&quot;')})"
-          style="padding:6px 14px;background:var(--green);color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">
-          + Add Ingredient
-        </button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          ${others.length?`<select onchange="if(this.value)copyRecipe('${p.id}',this.value);this.value=''" style="padding:6px 8px;border:1px solid var(--border);border-radius:8px;font-size:12px;max-width:190px">
+            <option value="">Kopyahin recipe mula sa…</option>${others.map(o=>`<option value="${o.id}">${esc(o.name)}</option>`).join('')}</select>`:''}
+          <button onclick="openAddIngredient('${p.id}')"
+            style="padding:6px 14px;background:var(--green);color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">
+            + Add Ingredient
+          </button>
+        </div>
       </div>
       ${pRecipes.length?`
       <table class="tbl">
         <thead><tr><th>Ingredient</th><th class="num">Qty Used</th><th>Unit</th><th></th></tr></thead>
         <tbody>
           ${pRecipes.map(r=>`<tr>
-            <td style="font-weight:600">${r.inventory_item_name}</td>
-            <td class="num">${r.quantity_used}</td>
-            <td style="color:var(--muted);font-size:11px">${r.unit||''}</td>
+            <td style="font-weight:600">${esc(r.inventory_item_name)}</td>
+            <td class="num">${esc(r.quantity_used)}</td>
+            <td style="color:var(--muted);font-size:11px">${esc(r.unit||'')}</td>
             <td><button onclick="deleteIngredient('${r.id}','${p.id}')" style="background:var(--red-light);color:var(--red);border:none;border-radius:6px;padding:3px 10px;font-size:11px;font-weight:700;cursor:pointer">Remove</button></td>
           </tr>`).join('')}
         </tbody>
       </table>`
-      :`<div style="text-align:center;padding:12px;color:#ccc;font-size:12px;border:2px dashed #f0f0f0;border-radius:8px">No ingredients set — click Add Ingredient</div>`}
+      :`<div style="text-align:center;padding:12px;color:var(--red);font-size:12px;border:2px dashed #f5c6c0;border-radius:8px">Wala pang ingredients — hindi ito nagbabawas ng inventory. Click Add Ingredient.</div>`}
     </div>`;
-  }).join('')}
+  }).join(''):`<div style="text-align:center;padding:30px;color:#aaa">${__recFilter==='none'&&!q?'Lahat ng products ay may recipe na. 🎉':'Walang tugma.'}</div>`}
   </div>`;
 }
 
+async function copyRecipe(toId,fromId){
+  if(!__recData)return;
+  const to=__recData.products.find(p=>p.id===toId),from=__recData.products.find(p=>p.id===fromId);
+  const src=__recData.recipes.filter(r=>r.product_id===fromId);
+  if(!to||!src.length){showToast('Walang recipe na makokopya.');return;}
+  const existing=new Set(__recData.recipes.filter(r=>r.product_id===toId).map(r=>r.inventory_id));
+  const rows=src.filter(r=>!existing.has(r.inventory_id)).map(r=>({product_id:toId,product_name:to.name,inventory_id:r.inventory_id,inventory_item_name:r.inventory_item_name,quantity_used:r.quantity_used,unit:r.unit,branch:'SM Bicutan'}));
+  if(!rows.length){showToast('Nandiyan na lahat ng sangkap.');return;}
+  setLoading(true);
+  const{error}=await sb.from('product_ingredients').insert(rows);
+  setLoading(false);
+  if(error){showToast('Error: '+error.message);return;}
+  showToast(`Nakopya ang ${rows.length} sangkap mula sa ${from?from.name:'recipe'}`);
+  renderRecipes();
+}
+
 // Modal for adding ingredient to product
-function openAddIngredient(productId, productName, inventory){
-  const invItems = typeof inventory === 'string' ? JSON.parse(inventory.replace(/&quot;/g,'"')) : inventory;
-  
+function openAddIngredient(productId){
+  const prod=(__recData?.products||[]).find(p=>p.id===productId);
+  const productName=prod?prod.name:'';
+  const invItems=__recData?.inventory||[];
+  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  window.__addIngProduct={id:productId,name:productName};
+
   const overlay=document.createElement('div');
   overlay.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:500;display:flex;align-items:center;justify-content:center;padding:20px';
   overlay.id='addIngredientOverlay';
 
   overlay.innerHTML=`
-  <div style="background:#fff;border-radius:16px;padding:24px;width:380px;max-width:100%">
+  <div style="background:#fff;border-radius:16px;padding:24px;width:400px;max-width:100%">
     <div style="font-size:15px;font-weight:800;margin-bottom:4px">Add Ingredient</div>
-    <div style="font-size:12px;color:var(--muted);margin-bottom:16px">Product: <strong>${productName}</strong></div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:16px">Product: <strong>${esc(productName)}</strong></div>
     <div class="input-group" style="margin-bottom:12px">
       <div class="input-label">Inventory Item</div>
       <select class="inp" id="addIngredientItem" onchange="updateIngredientUnit()">
         <option value="">— Select ingredient —</option>
-        ${invItems.map(i=>`<option value="${i.id}" data-unit="${i.unit||''}" data-name="${i.name}">${i.name} (${i.quantity} ${i.unit||'pcs'} available)</option>`).join('')}
+        ${invItems.map(i=>`<option value="${i.id}" data-unit="${esc(i.unit||'')}" data-name="${esc(i.name)}">${esc(i.name)} (${esc(i.quantity)} ${esc(i.unit||'pcs')} available)</option>`).join('')}
       </select>
     </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px">
       <div class="input-group" style="margin-bottom:0">
         <div class="input-label">Quantity Used per Sale</div>
-        <input class="inp" type="number" id="addIngredientQty" placeholder="e.g. 1" min="0.01" step="0.01"/>
+        <input class="inp" type="number" id="addIngredientQty" placeholder="e.g. 1" min="0.001" step="any"/>
       </div>
       <div class="input-group" style="margin-bottom:0">
         <div class="input-label">Unit</div>
         <input class="inp" id="addIngredientUnit" placeholder="pcs" readonly style="background:#f5f5f5"/>
       </div>
     </div>
-    <div style="display:flex;gap:8px">
+    <div id="addIngredientGramRow" style="display:none;margin-bottom:12px">
+      <div class="input-label" id="addIngredientGramLabel">O ilagay sa gramo</div>
+      <input class="inp" type="number" id="addIngredientGram" min="0" step="any" placeholder="hal. 100" oninput="ingGramToUnit()"/>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px">Kusang iko-convert sa unit ng inventory (1000 = 1).</div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:8px">
       <button onclick="document.getElementById('addIngredientOverlay').remove()" 
         style="flex:1;padding:10px;border:1px solid var(--border);border-radius:8px;background:#f5f5f5;font-size:13px;font-weight:700;cursor:pointer">Cancel</button>
-      <button onclick="saveIngredient('${productId}','${productName}')"
+      <button onclick="saveIngredient()"
         style="flex:1;padding:10px;background:var(--green);color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">Save</button>
     </div>
   </div>`;
 
   document.body.appendChild(overlay);
+}
+
+function ingGramToUnit(){
+  const g=+document.getElementById('addIngredientGram').value||0;
+  document.getElementById('addIngredientQty').value=g?Math.round(g/1000*100000)/100000:'';
 }
 
 function updateIngredientUnit(){
@@ -9277,9 +9329,13 @@ function updateIngredientUnit(){
   const unit=opt?.dataset?.unit||'';
   const unitEl=document.getElementById('addIngredientUnit');
   if(unitEl) unitEl.value=unit;
+  const big=/^(kilo|kilos|kg|kgs|liter|liters|litre|l)$/i.test(unit.trim());
+  const row=document.getElementById('addIngredientGramRow');
+  if(row){row.style.display=big?'block':'none';document.getElementById('addIngredientGramLabel').textContent=/^l|lit/i.test(unit.trim())?'O ilagay sa ml':'O ilagay sa gramo';}
 }
 
-async function saveIngredient(productId, productName){
+async function saveIngredient(){
+  const productId=window.__addIngProduct?.id, productName=window.__addIngProduct?.name||'';
   const sel=document.getElementById('addIngredientItem');
   const qty=+document.getElementById('addIngredientQty').value||0;
   const inventoryId=sel.value;
@@ -9316,55 +9372,75 @@ async function deleteIngredient(recipeId, productId){
 }
 
 // ══════ AUTO-DEDUCT INVENTORY ══════
+async function recipeDeductions(items){
+  const sold=(items||[]).filter(i=>i&&i.id!=null&&+i.qty>0);
+  if(!sold.length)return{};
+  const productIds=[...new Set(sold.map(i=>String(i.id)))].filter(id=>/^[0-9a-f-]{36}$/i.test(id));
+  if(!productIds.length)return{};
+  const{data:recipes,error}=await sb.from('product_ingredients').select('*').in('product_id',productIds);
+  if(error)throw error;
+  const out={};
+  sold.forEach(item=>{
+    (recipes||[]).filter(r=>String(r.product_id)===String(item.id)).forEach(r=>{
+      if(!r.inventory_id)return;
+      const d=out[r.inventory_id]||(out[r.inventory_id]={qty:0,name:r.inventory_item_name,unit:r.unit||''});
+      d.qty+=Number(r.quantity_used||0)*Number(item.qty||0);
+    });
+  });
+  return out;
+}
+
 async function deductInventoryForOrder(items){
   if(!items||!items.length)return;
-
   try{
-    // Get all recipes for sold products
-    const productIds=items.map(i=>String(i.id));
-    const{data:recipes}=await sb.from('product_ingredients')
-      .select('*')
-      .in('product_id',productIds);
-
-    if(!recipes||!recipes.length)return;
-
-    // Calculate total deductions
-    const deductions={};
-    items.forEach(item=>{
-      const itemRecipes=recipes.filter(r=>String(r.product_id)===String(item.id));
-      itemRecipes.forEach(r=>{
-        if(!deductions[r.inventory_id]){
-          deductions[r.inventory_id]={qty:0,name:r.inventory_item_name};
-        }
-        deductions[r.inventory_id].qty+=r.quantity_used*item.qty;
-      });
-    });
-
-    // Apply deductions
+    const deductions=await recipeDeductions(items);
     for(const [invId,ded] of Object.entries(deductions)){
-      const{data:invItem}=await sb.from('inventory').select('quantity,name').eq('id',invId).single();
+      const{data:invItem}=await sb.from('inventory').select('quantity,name,unit').eq('id',invId).single();
       if(!invItem)continue;
       await captureBeginningSnapshot(invId);
-      const newQty=Math.max(0,invItem.quantity-ded.qty);
+      const newQty=Math.max(0,Math.round((Number(invItem.quantity||0)-ded.qty)*100000)/100000);
       await sb.from('inventory').update({quantity:newQty}).eq('id',invId);
-      
-      // Log the transaction
       await sb.from('inventory_transactions').insert([{
         inventory_id:invId,
-        item_name:ded.name,
+        item_name:ded.name||invItem.name,
         transaction_type:'out',
-        quantity:ded.qty,
-        unit:'',
+        quantity:Math.round(ded.qty*100000)/100000,
+        unit:invItem.unit||ded.unit||'',
         notes:'Auto-deducted from sale',
         performed_by:'POS Auto',
         branch:'SM Bicutan'
       }]);
     }
-
     console.log('Inventory auto-deducted for',Object.keys(deductions).length,'items');
   }catch(e){
     console.error('Inventory deduction error:',e);
   }
+}
+
+// When a sale is voided, put the recipe ingredients back into inventory (once per OR).
+async function restoreInventoryForVoid(txnId,orNum){
+  try{
+    const note='Ibinalik — void '+orNum;
+    const{data:already}=await sb.from('inventory_transactions').select('id').eq('notes',note).eq('branch','SM Bicutan').limit(1);
+    if(already&&already.length)return;
+    const{data:txn}=await sb.from('transactions').select('items').eq('id',txnId).single();
+    if(!txn||!Array.isArray(txn.items))return;
+    const back=await recipeDeductions(txn.items);
+    for(const [invId,d] of Object.entries(back)){
+      const{data:invItem}=await sb.from('inventory').select('quantity,name,unit').eq('id',invId).single();
+      if(!invItem)continue;
+      await captureBeginningSnapshot(invId);
+      const newQty=Math.round((Number(invItem.quantity||0)+d.qty)*100000)/100000;
+      await sb.from('inventory').update({quantity:newQty}).eq('id',invId);
+      // Logged as negative POS usage so the Inventory Summary "Used" column nets the void out.
+      await sb.from('inventory_transactions').insert([{
+        inventory_id:invId,item_name:d.name||invItem.name,transaction_type:'out',
+        quantity:-Math.round(d.qty*100000)/100000,unit:invItem.unit||d.unit||'',
+        notes:note,performed_by:'POS Auto',branch:'SM Bicutan'
+      }]);
+    }
+    if(Object.keys(back).length)showToast('Naibalik sa inventory ang sangkap ng '+orNum);
+  }catch(e){console.error('Inventory restore error:',e);}
 }
 
 function logoutAdmin(){
