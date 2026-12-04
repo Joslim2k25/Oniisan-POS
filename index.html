@@ -927,15 +927,23 @@ button{cursor:pointer;font-family:inherit}
       <button type="button" id="grabDineToggle" onclick="toggleGrabDine()" style="width:100%;padding:10px;border-radius:10px;border:2px dashed #27ae60;background:#fff;color:#1e8449;font-weight:900;font-size:13px;cursor:pointer">🟢 May Grab Dine Out voucher / Pay Bill?</button>
       <div id="grabDineSection" style="display:none;margin-top:8px;background:#e9f7ef;border:2px solid #a9dfbf;border-radius:12px;padding:12px">
         <div style="font-size:10px;font-weight:800;color:#1e8449;letter-spacing:1px;margin-bottom:6px">GRAB DINE OUT</div>
-        <div style="font-size:11px;color:#1e8449;margin-bottom:8px;line-height:1.4">I-validate muna sa <b>GrabMerchant app</b> (i-scan ang QR o tingnan ang successful Pay Bill). Huwag tanggapin ang screenshot lang ng customer. Store price ang gamit.</div>
+        <div style="font-size:11px;color:#1e8449;margin-bottom:8px;line-height:1.4">I-validate muna sa <b>GrabMerchant app</b> (i-scan ang QR o tingnan ang successful Pay Bill). Kunan ng litrato ang digital voucher at papirmahin ang customer. Store price ang gamit.</div>
         <div class="input-group" style="margin-bottom:8px"><div class="input-label">Grab Voucher ID / Transaction Ref</div>
           <input class="inp" id="grabRef" type="text" maxlength="60" placeholder="hal. A1B2C3D4" autocomplete="off" oninput="this.value=this.value.toUpperCase();updateConfirmBtn()" style="font-weight:800;letter-spacing:1px"/></div>
         <div class="input-group" style="margin-bottom:8px"><div class="input-label">Halagang bayad sa Grab (₱)</div>
           <input class="inp" id="grabAmt" type="number" min="0" step="0.01" inputmode="decimal" oninput="refreshGrabDine()" style="font-weight:800;font-size:16px"/></div>
-        <div class="input-label" style="margin-bottom:4px">Litrato ng confirmation sa GrabMerchant app</div>
+        <div class="input-label" style="margin-bottom:4px">📷 Litrato ng digital voucher ng customer (dapat kita ang Reference No.)</div>
         <input id="grabProofInput" type="file" accept="image/*" capture="environment" onchange="onGrabProof(this)" style="font-size:12px;margin-bottom:6px"/>
         <img id="grabProofPreview" alt="" style="display:none;max-width:100%;max-height:160px;border-radius:8px;margin-bottom:6px"/>
-        <div id="grabBalanceLine" style="font-size:13px;font-weight:900;color:#1e8449;margin-top:4px"></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin:6px 0 4px">
+          <div class="input-label">✍️ Pirma ng customer (pag-redeem)</div>
+          <button type="button" onclick="clearGrabSig()" style="font-size:10px;color:var(--red);background:none;border:none;cursor:pointer;font-weight:700">Clear</button>
+        </div>
+        <div style="background:#fff;border:2px solid #a9dfbf;border-radius:10px;position:relative">
+          <canvas id="grabSigCanvas" width="320" height="110" style="width:100%;height:110px;border-radius:8px;cursor:crosshair;touch-action:none;display:block"></canvas>
+          <div id="grabSigPh" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:11px;color:#bbb;font-weight:700;pointer-events:none;white-space:nowrap">✍️ Dito pipirma ang customer</div>
+        </div>
+        <div id="grabBalanceLine" style="font-size:13px;font-weight:900;color:#1e8449;margin-top:8px"></div>
       </div>
     </div>
     <div id="payMethodHead"><div style="font-size:10px;font-weight:800;color:var(--muted);letter-spacing:1px;margin-bottom:8px">PAYMENT METHOD</div></div>
@@ -3543,6 +3551,7 @@ async function sbSaveTxn(txn){
     grab_ref:txn.grabRef||null,
     grab_amount:txn.grabAmount||null,
     grab_proof:txn.grabProof||null,
+    grab_signature:txn.grabSignature||null,
     card_last4:txn.cardLast4||null,
     card_type:txn.cardType||null,
     cash_tendered:txn.cashTendered||null,
@@ -8068,12 +8077,12 @@ async function renderGrabDineLog(from,to){
   const body=document.getElementById('adminBody');
   body.innerHTML='<div style="text-align:center;padding:40px;color:#ccc">Loading...</div>';
   try{
-    gdRows=await sbPaginateAll((f,t)=>sb.from('transactions').select('id,or_num,ts,total,payment_method,grab_ref,grab_amount,grab_proof,cashier_name').eq('is_voided',false).not('grab_ref','is',null).gte('ts',gdFrom+'T00:00:00+08:00').lte('ts',gdTo+'T23:59:59.999+08:00').order('ts').order('id').range(f,t));
+    gdRows=await sbPaginateAll((f,t)=>sb.from('transactions').select('id,or_num,ts,total,payment_method,grab_ref,grab_amount,grab_proof,grab_signature,cashier_name').eq('is_voided',false).not('grab_ref','is',null).gte('ts',gdFrom+'T00:00:00+08:00').lte('ts',gdTo+'T23:59:59.999+08:00').order('ts').order('id').range(f,t));
   }catch(e){body.innerHTML='<div class="card" style="color:var(--red);font-weight:700;text-align:center">Hindi ma-load. I-check ang internet.</div>';return;}
   const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const tBill=gdRows.reduce((s,r)=>s+(+r.total||0),0),tGrab=gdRows.reduce((s,r)=>s+grabPart(r),0);
   const rowsHtml=gdRows.map((r,i)=>{const g=grabPart(r),bal=roundCents((+r.total||0)-g);const d=new Date(r.ts);
-    return `<tr><td>${manilaDateKey(r.ts)}<br><span style="color:var(--muted)">${d.toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Manila'})}</span></td><td>${esc(r.or_num)}</td><td style="font-weight:800">${esc(r.grab_ref)}</td><td class="num">${fmt(r.total)}</td><td class="num gr">${fmt(g)}</td><td class="num">${bal>0?fmt(bal)+'<br><span style="color:var(--muted);font-size:10px">'+esc(r.payment_method)+'</span>':'—'}</td><td>${esc(r.cashier_name)}</td><td>${r.grab_proof?`<button class="act-btn edit" onclick="gdShowProof(${i})">Tingnan</button>`:'<span style="color:var(--red);font-weight:700">Wala</span>'}</td></tr>`;}).join('');
+    return `<tr><td>${manilaDateKey(r.ts)}<br><span style="color:var(--muted)">${d.toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Manila'})}</span></td><td>${esc(r.or_num)}</td><td style="font-weight:800">${esc(r.grab_ref)}</td><td class="num">${fmt(r.total)}</td><td class="num gr">${fmt(g)}</td><td class="num">${bal>0?fmt(bal)+'<br><span style="color:var(--muted);font-size:10px">'+esc(r.payment_method)+'</span>':'—'}</td><td>${esc(r.cashier_name)}</td><td>${r.grab_proof||r.grab_signature?`<button class="act-btn edit" onclick="gdShowProof(${i})">Tingnan</button>`:''}${r.grab_signature?'':'<br><span style="color:var(--red);font-weight:700;font-size:10px">Walang pirma</span>'}</td></tr>`;}).join('');
   body.innerHTML=`
   <div class="card">
     <div class="card-title"><div class="red-bar"></div>🟢 Grab Dine Out Log</div>
@@ -8089,10 +8098,10 @@ async function renderGrabDineLog(from,to){
       <div class="metric"><div class="metric-val">${fmt(tBill)}</div><div class="metric-lbl">Kabuuang bill (store price)</div></div>
       <div class="metric"><div class="metric-val gr">${fmt(tGrab)}</div><div class="metric-lbl">Bayad sa Grab</div></div>
     </div>
-    ${gdRows.length?`<div style="overflow-x:auto"><table class="tbl"><tr><th>Petsa</th><th>OR #</th><th>Grab Ref</th><th class="num">Bill</th><th class="num">Grab</th><th class="num">Balance</th><th>Cashier</th><th>Proof</th></tr>${rowsHtml}</table></div>`:'<div style="text-align:center;color:#bbb;padding:20px">Walang Grab Dine Out sa petsang ito.</div>'}
+    ${gdRows.length?`<div style="overflow-x:auto"><table class="tbl"><tr><th>Petsa</th><th>OR #</th><th>Grab Ref</th><th class="num">Bill</th><th class="num">Grab</th><th class="num">Balance</th><th>Cashier</th><th>Voucher at pirma</th></tr>${rowsHtml}</table></div>`:'<div style="text-align:center;color:#bbb;padding:20px">Walang Grab Dine Out sa petsang ito.</div>'}
   </div>`;
 }
-function gdShowProof(i){const r=gdRows[i];if(!r||!r.grab_proof)return;const w=window.open('');if(w){w.document.write('<title>'+String(r.grab_ref).replace(/[<>&]/g,'')+'</title><img src="'+r.grab_proof+'" style="max-width:100%">');}}
+function gdShowProof(i){const r=gdRows[i];if(!r)return;const w=window.open('');if(w){w.document.write('<title>'+String(r.grab_ref).replace(/[<>&]/g,'')+'</title>'+(r.grab_proof?'<h3>Digital voucher</h3><img src="'+r.grab_proof+'" style="max-width:100%">':'')+(r.grab_signature?'<h3>Pirma ng customer</h3><img src="'+r.grab_signature+'" style="max-width:100%;border:1px solid #ccc">':''));}}
 function gdExport(){
   const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
   const out=[['Date','Time','OR #','Grab Ref','Bill (store price)','Paid via Grab','Balance','Balance method','Cashier'].map(q).join(',')];
@@ -8102,12 +8111,24 @@ function gdExport(){
 
 // ══════ PAYMENT ══════
 // Grab Dine Out state (see the GRAB DINE OUT box in the pay modal)
-let grabDineOn=false,grabProofData=null;
+let grabDineOn=false,grabProofData=null,grabSigData=null,grabSigInit=false;
+function initGrabSig(){
+  const c=document.getElementById('grabSigCanvas');if(!c||grabSigInit)return;grabSigInit=true;
+  const ctx=c.getContext('2d');let drawing=false,inked=false;
+  const pos=e=>{const r=c.getBoundingClientRect(),p=e.touches?e.touches[0]:e;return{x:(p.clientX-r.left)*c.width/r.width,y:(p.clientY-r.top)*c.height/r.height};};
+  const start=e=>{e.preventDefault();drawing=true;const p=pos(e);ctx.beginPath();ctx.moveTo(p.x,p.y);};
+  const move=e=>{if(!drawing)return;e.preventDefault();const p=pos(e);ctx.lineWidth=2.2;ctx.lineCap='round';ctx.strokeStyle='#111';ctx.lineTo(p.x,p.y);ctx.stroke();inked=true;};
+  const end=()=>{if(!drawing)return;drawing=false;if(inked){grabSigData=c.toDataURL('image/png');const ph=document.getElementById('grabSigPh');if(ph)ph.style.display='none';updateConfirmBtn();}};
+  c.addEventListener('mousedown',start);c.addEventListener('mousemove',move);window.addEventListener('mouseup',end);
+  c.addEventListener('touchstart',start,{passive:false});c.addEventListener('touchmove',move,{passive:false});c.addEventListener('touchend',end);
+  c._reset=()=>{inked=false;};
+}
+function clearGrabSig(){const c=document.getElementById('grabSigCanvas');if(c){c.getContext('2d').clearRect(0,0,c.width,c.height);c._reset&&c._reset();}grabSigData=null;const ph=document.getElementById('grabSigPh');if(ph)ph.style.display='';updateConfirmBtn();}
 function grabAmtVal(){if(!grabDineOn)return 0;const v=+(document.getElementById('grabAmt')?.value)||0;return Math.min(Math.max(0,roundCents(v)),currentOrderTotal);}
 function payDue(){return roundCents(Math.max(0,currentOrderTotal-grabAmtVal()));} // what is paid at the counter
 function grabCoversAll(){return grabDineOn&&grabAmtVal()>0&&payDue()<=0;}
 function resetGrabDine(){
-  grabDineOn=false;grabProofData=null;
+  grabDineOn=false;grabProofData=null;clearGrabSig();
   const ids={grabRef:'',grabAmt:''};Object.keys(ids).forEach(k=>{const e=document.getElementById(k);if(e)e.value='';});
   const fi=document.getElementById('grabProofInput');if(fi)fi.value='';
   const pv=document.getElementById('grabProofPreview');if(pv){pv.style.display='none';pv.src='';}
@@ -8117,7 +8138,7 @@ function resetGrabDine(){
 }
 function toggleGrabDine(){
   grabDineOn=!grabDineOn;
-  if(grabDineOn){const a=document.getElementById('grabAmt');if(a&&!a.value)a.value=currentOrderTotal.toFixed(2);setTimeout(()=>document.getElementById('grabRef')?.focus(),50);}
+  if(grabDineOn){initGrabSig();const a=document.getElementById('grabAmt');if(a&&!a.value)a.value=currentOrderTotal.toFixed(2);setTimeout(()=>document.getElementById('grabRef')?.focus(),50);}
   refreshGrabDine();
 }
 function refreshGrabDine(quiet){
@@ -8179,6 +8200,7 @@ function updateConfirmBtn(){
     if(!(document.getElementById('grabRef')?.value||'').trim())ok=false;
     if(grabAmtVal()<=0)ok=false;
     if(!grabProofData)ok=false;
+    if(!grabSigData)ok=false; // customer signs when redeeming
   }
   const disc=getDisc();
   if(isIdDisc(disc)){
@@ -8760,12 +8782,12 @@ async function confirmCharge(){
   const cardType=currentPayMethod==='card'?document.getElementById('cardType').value:'';
   const discountName=disc==='grab'?('Grab Dine Out '+Math.round(grabDiscRate*100)+'%'):document.getElementById('discountName').value.trim();
   const discountIdNum=document.getElementById('discountIdNum').value.trim();
-  if(disc==='grab'&&!grabDineOn){alert('Ang Grab Dine Out discount ay kailangan ng Grab Dine Out payment (Ref at GrabMerchant photo).');return;}
+  if(disc==='grab'&&!grabDineOn){alert('Ang Grab Dine Out discount ay kailangan ng Grab Dine Out payment (Ref, litrato ng voucher at pirma).');return;}
   // Grab Dine Out: one voucher / reference can be used only once. Needs internet (the voucher is validated online anyway).
   const grabRef=grabDineOn?(document.getElementById('grabRef').value||'').trim().toUpperCase():'';
   const grabAmount=grabDineOn?grabAmtVal():0;
   if(grabDineOn){
-    if(!grabRef||grabAmount<=0||!grabProofData){alert('Kulang ang Grab Dine Out: Voucher/Ref, halaga at litrato ng GrabMerchant confirmation.');return;}
+    if(!grabRef||grabAmount<=0||!grabProofData||!grabSigData){alert('Kulang ang Grab Dine Out: Voucher/Ref, halaga, litrato ng digital voucher at pirma ng customer.');return;}
     try{
       const{data:dup,error:dupErr}=await sb.from('transactions').select('or_num,ts').eq('is_voided',false).ilike('grab_ref',grabRef).limit(1);
       if(dupErr)throw dupErr;
@@ -8774,7 +8796,7 @@ async function confirmCharge(){
   }
   const payMethodFinal=grabAmount>0&&roundCents(total-grabAmount)<=0?'grabdineout':currentPayMethod;
   const dueHere=roundCents(Math.max(0,total-grabAmount));
-  const txn={channel:window._onlineOrder?'online':'store',orNum,ts:tsNow(),table,orderType:txnOrderType,items:[...items],subtotal:sub,discount:disc,discountAmount:discAmt,total,paymentMethod:payMethodFinal,grabRef:grabRef||null,grabAmount:grabAmount>0?grabAmount:null,grabProof:grabAmount>0?grabProofData:null,cashTendered:payMethodFinal==='cash'?cashTendered:dueHere,change:payMethodFinal==='cash'?Math.max(0,cashTendered-dueHere):0,cardLast4,cardType,discountName,discountIdNum,discountIdPhoto:(discountIdPhotoData&&discountIdPhotoData!=='NO_CAMERA')?discountIdPhotoData:null,discountSignature:isIdDisc(disc)?signatureData:null,cashlessProofPhoto:(payMethodFinal!=='grabdineout'&&cashlessProofPhotoData&&cashlessProofPhotoData!=='NO_CAMERA')?cashlessProofPhotoData:null,discountApprovedBy:(disc!=='none'?approvedByName:null)};
+  const txn={channel:window._onlineOrder?'online':'store',orNum,ts:tsNow(),table,orderType:txnOrderType,items:[...items],subtotal:sub,discount:disc,discountAmount:discAmt,total,paymentMethod:payMethodFinal,grabRef:grabRef||null,grabAmount:grabAmount>0?grabAmount:null,grabProof:grabAmount>0?grabProofData:null,grabSignature:grabAmount>0?grabSigData:null,cashTendered:payMethodFinal==='cash'?cashTendered:dueHere,change:payMethodFinal==='cash'?Math.max(0,cashTendered-dueHere):0,cardLast4,cardType,discountName,discountIdNum,discountIdPhoto:(discountIdPhotoData&&discountIdPhotoData!=='NO_CAMERA')?discountIdPhotoData:null,discountSignature:isIdDisc(disc)?signatureData:null,cashlessProofPhoto:(payMethodFinal!=='grabdineout'&&cashlessProofPhotoData&&cashlessProofPhotoData!=='NO_CAMERA')?cashlessProofPhotoData:null,discountApprovedBy:(disc!=='none'?approvedByName:null)};
   kitchenTickets.unshift({id:kitchenTickets.length+1,table,items:[...items],time:timeStr(txn.ts),status:'new'});
   LS.set('kitchen_tickets',kitchenTickets);
   const loyaltyPhone=document.getElementById('loyaltyPhoneInput')?document.getElementById('loyaltyPhoneInput').value.trim():'';
