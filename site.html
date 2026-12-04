@@ -236,7 +236,7 @@ footer a{text-decoration:none}footer a:hover{text-decoration:underline}
       <a class="l" href="#donburi">Donburi</a>
       <a class="l" href="#story">Our story</a>
       <a class="l" href="#visit">Visit</a>
-      <button class="music" type="button" id="musicBtn" aria-pressed="false" title="Play Sakura Sakura, a Japanese folk song">♪ <span>Music</span></button>
+      <button class="music" type="button" id="musicBtn" aria-pressed="false" title="Play Japanese café jazz">♪ <span>Music</span></button>
       <a class="btn order" href="/order">Order online</a>
     </nav>
   </div>
@@ -502,35 +502,54 @@ async function renderBest(){
   }catch(e){}
 }
 
-// ===== Background music: "Sakura Sakura" (さくらさくら), a traditional Japanese folk song (public domain),
-// played as a koto-style melody right in the browser. Off until the visitor taps ♪ (browsers block autoplay).
+// Original Japanese café jazz (lo-fi / city-pop feel): electric piano 9th chords, soft bass, brushed drums,
+// and a pentatonic melody. All synthesized; no recordings.
+function buildJazz(ctx,dest){
+  const out=ctx.createGain();out.gain.value=.8;
+  const rev=ctx.createConvolver(),len=ctx.sampleRate*2.2,ir=ctx.createBuffer(2,len,ctx.sampleRate);
+  for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3);}
+  rev.buffer=ir;const wet=ctx.createGain();wet.gain.value=.22;out.connect(dest);out.connect(rev);rev.connect(wet);wet.connect(dest);
+  const mtof=m=>440*Math.pow(2,(m-69)/12);
+  function ep(m,t,dur,vol){ // Rhodes-like: sine + soft bell partial, tremolo
+    const f=mtof(m),o=ctx.createOscillator(),o2=ctx.createOscillator(),g=ctx.createGain(),g2=ctx.createGain(),trem=ctx.createOscillator(),tg=ctx.createGain(),lp=ctx.createBiquadFilter();
+    o.type='sine';o.frequency.value=f;o2.type='sine';o2.frequency.value=f*4.01;g2.gain.setValueAtTime(vol*.35,t);g2.gain.exponentialRampToValueAtTime(.0001,t+.4);
+    trem.frequency.value=4.2;tg.gain.value=vol*.18;trem.connect(tg);tg.connect(g.gain);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(vol*.35,t+.6);g.gain.exponentialRampToValueAtTime(.0001,t+dur+.6);
+    lp.type='lowpass';lp.frequency.value=2200;o.connect(g);o2.connect(g2);g2.connect(g);g.connect(lp);lp.connect(out);
+    [o,o2,trem].forEach(x=>{x.start(t);x.stop(t+dur+.7);});}
+  function bass(m,t,dur){const o=ctx.createOscillator(),g=ctx.createGain(),lp=ctx.createBiquadFilter();o.type='triangle';o.frequency.value=mtof(m);lp.type='lowpass';lp.frequency.value=500;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.32,t+.02);g.gain.exponentialRampToValueAtTime(.06,t+dur*.9);g.gain.linearRampToValueAtTime(0,t+dur);o.connect(lp);lp.connect(g);g.connect(out);o.start(t);o.stop(t+dur+.05);}
+  let nb=null;function noise(){if(nb)return nb;const n=ctx.sampleRate*.5;nb=ctx.createBuffer(1,n,ctx.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;return nb;}
+  function brush(t,vol,dur){const s=ctx.createBufferSource(),hp=ctx.createBiquadFilter(),g=ctx.createGain();s.buffer=noise();hp.type='highpass';hp.frequency.value=6000;
+    g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(hp);hp.connect(g);g.connect(out);s.start(t);s.stop(t+dur+.02);}
+  function kick(t){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(45,t+.12);g.gain.setValueAtTime(.35,t);g.gain.exponentialRampToValueAtTime(.001,t+.25);o.connect(g);g.connect(out);o.start(t);o.stop(t+.3);}
+  // 8-bar progression in D major (city-pop ii-V-I): Em9 A13 Dmaj9 Bm9 | Gmaj9 F#m7 Em9 A7sus
+  const PROG=[[52,[64,67,71,74,78]],[45,[61,66,67,71,73]],[50,[61,66,69,73,76]],[47,[62,66,69,73,76]],
+              [43,[62,66,69,71,74]],[42,[61,64,66,69,73]],[52,[62,66,67,71,74]],[45,[62,64,67,69,71]]];
+  // pentatonic melody (D major penta: D E F# A B), [midi, beats], null = rest
+  const MEL=[[78,1],[76,.5],[74,1.5],[null,1],[71,.5],[74,.5],[76,1],[78,2],[null,2],
+             [81,1],[78,.5],[76,.5],[74,2],[null,1],[71,1],[69,1],[71,.5],[74,1.5],[null,3],
+             [78,1],[81,.5],[83,1.5],[81,1],[78,1],[76,2],[null,1],[74,1],[76,.5],[78,.5],[76,1],[74,3],[null,4]];
+  const BEAT=60/78; // 78 bpm, relaxed
+  return function playCycle(start,withMelody){
+    let t=start;
+    PROG.forEach(([root,ch],bi)=>{
+      const sw=BEAT*.62; // swing
+      ch.forEach((m,i)=>ep(m,t+i*.012,BEAT*1.8,.07));ch.forEach((m,i)=>ep(m,t+BEAT*2+sw*.5+i*.01,BEAT*1.2,.05));
+      bass(root,t,BEAT*.95);bass(root+7,t+BEAT,BEAT*.9);bass(root+12,t+BEAT*2,BEAT*.9);bass(root+(bi%2?5:4),t+BEAT*3,BEAT*.9);
+      for(let b=0;b<4;b++){brush(t+b*BEAT,.05,.18);brush(t+b*BEAT+sw,.03,.1);if(b===0||b===2)kick(t+b*BEAT);}
+      t+=BEAT*4;});
+    if(withMelody){let mt=start;MEL.forEach(([m,b])=>{if(m)ep(m,mt,b*BEAT,.11);mt+=b*BEAT;});}
+    return BEAT*4*PROG.length;
+  };
+}
+
+// ===== Background music: original Japanese café jazz (made in the browser, no recordings). Off until the visitor taps ♪.
 (function(){
-  const btn=document.getElementById('musicBtn');let ctx=null,timer=null,on=false,master=null;
-  const F={B3:246.94,C4:261.63,E4:329.63,F4:349.23,A4:440,B4:493.88,C5:523.25};
-  const SONG=[['A4',1],['A4',1],['B4',2],['A4',1],['A4',1],['B4',2],
-    ['A4',1],['B4',1],['C5',1],['B4',1],['A4',1],['B4',.5],['A4',.5],['F4',2],
-    ['E4',1],['C4',1],['E4',1],['F4',1],['E4',1],['E4',.5],['C4',.5],['B3',2],
-    ['A4',1],['B4',1],['C5',1],['B4',1],['A4',1],['B4',.5],['A4',.5],['F4',2],
-    ['E4',1],['C4',1],['E4',1],['F4',1],['E4',1],['E4',.5],['C4',.5],['B3',2],
-    ['A4',1],['A4',1],['B4',2],['A4',1],['A4',1],['B4',2],
-    ['E4',1],['F4',1],['B4',.5],['A4',.5],['F4',1],['E4',4],[null,2]];
-  const BEAT=.78;
-  function pluck(f,t,len,vol){const o=ctx.createOscillator(),o2=ctx.createOscillator(),g=ctx.createGain(),lp=ctx.createBiquadFilter();
-    o.type='triangle';o2.type='sine';o.frequency.value=f;o2.frequency.value=f*2.005;lp.type='lowpass';lp.frequency.value=2600;
-    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.006);g.gain.exponentialRampToValueAtTime(.0006,t+len);
-    o.connect(lp);o2.connect(lp);lp.connect(g);g.connect(master);o.start(t);o2.start(t);o.stop(t+len+.05);o2.stop(t+len+.05);}
-  function playSong(){
-    let t=ctx.currentTime+.1;
-    SONG.forEach(([n,beats],i)=>{
-      if(n){pluck(F[n],t,Math.max(1.2,beats*BEAT*1.6),.17);
-        if(beats>=2)pluck(F[n]/2,t,beats*BEAT*1.4,.07);}   // soft low string on long notes
-      t+=beats*BEAT;
-    });
-    return (t-ctx.currentTime)*1000;
-  }
-  function loop(){if(!on)return;const ms=playSong();timer=setTimeout(loop,ms);}
-  btn.onclick=()=>{on=!on;btn.setAttribute('aria-pressed',on);btn.querySelector('span').textContent=on?'Sakura Sakura ♪':'Music';
-    if(on){if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=.9;master.connect(ctx.destination);}
+  const btn=document.getElementById('musicBtn');let ctx=null,timer=null,on=false,play=null,master=null,cycle=0;
+  function loop(){if(!on)return;const len=play(ctx.currentTime+.08,cycle%2===1);cycle++;timer=setTimeout(loop,len*1000-60);}
+  btn.onclick=()=>{on=!on;btn.setAttribute('aria-pressed',on);btn.querySelector('span').textContent=on?'Jazz on':'Music';
+    if(on){if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=.9;master.connect(ctx.destination);play=buildJazz(ctx,master);}
       ctx.resume();loop();}
     else{clearTimeout(timer);ctx&&ctx.suspend();}};
 })();
