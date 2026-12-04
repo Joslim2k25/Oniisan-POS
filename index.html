@@ -315,6 +315,14 @@ button{cursor:pointer;font-family:inherit}
 @keyframes loadpulse{0%{opacity:1}50%{opacity:.4}100%{opacity:1}}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1a1a1a;color:#fff;padding:10px 20px;border-radius:10px;font-size:13px;font-weight:600;z-index:999;display:none}
 @media print{.no-print{display:none!important}.screen{display:block!important}body{background:#fff}}
+/* RECEIPT PRINT: when the receipt is open, print ONLY the receipt, sized for an 80mm (72mm printable) thermal roll */
+@media print{
+  body.printing-receipt>*:not(#printReceiptModal){display:none!important}
+  body.printing-receipt #printReceiptModal{page:receipt;position:static!important;display:block!important;background:none!important;padding:0!important;inset:auto!important}
+  body.printing-receipt #printReceiptModal .modal{width:72mm!important;max-width:none!important;box-shadow:none!important;border-radius:0!important;margin:0!important;transform:none!important;animation:none!important}
+  body.printing-receipt #printReceiptContent{padding:0 1mm!important;color:#000!important}
+  body.printing-receipt #printReceiptContent *{color:#000!important}
+}
 /* LOYALTY PROGRAM */
 .loyalty-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:5000;align-items:center;justify-content:center;padding:20px}
 .loyalty-overlay.active{display:flex}
@@ -792,8 +800,8 @@ button{cursor:pointer;font-family:inherit}
   <div class="modal" style="width:340px;max-width:98vw;padding:0">
     <div id="printReceiptContent" style="padding:20px;font-family:'Courier New',monospace;font-size:11px;line-height:1.6"></div>
     <div style="padding:12px;border-top:1px solid var(--border);display:flex;gap:8px" class="no-print">
-      <button class="mbtn secondary" onclick="document.getElementById('printReceiptModal').classList.remove('open')">Close</button>
-      <button class="mbtn primary" onclick="window.print()" style="background:var(--green)">🖨️ Print Receipt</button>
+      <button class="mbtn secondary" onclick="document.getElementById('printReceiptModal').classList.remove('open');document.body.classList.remove('printing-receipt')">Close</button>
+      <button class="mbtn primary" onclick="printReceipt()" style="background:var(--green)">🖨️ Print Receipt</button>
     </div>
   </div>
 </div>
@@ -8995,6 +9003,24 @@ async function confirmCharge(){
   deductInventoryForOrder(items);
   showPrintReceipt(txn);
 }
+
+function printReceipt(){
+  // Page = 80mm wide and exactly as tall as the receipt, so the thermal printer gets one strip, not A4/Letter.
+  const c=document.getElementById('printReceiptContent');
+  const prevW=c.style.width;c.style.width='72mm';
+  const hMm=Math.ceil(c.scrollHeight*25.4/96)+6;
+  c.style.width=prevW;
+  let st=document.getElementById('receiptPageStyle');
+  if(!st){st=document.createElement('style');st.id='receiptPageStyle';document.head.appendChild(st);}
+  st.textContent='@page receipt{size:80mm '+hMm+'mm;margin:0}';
+  document.body.classList.add('printing-receipt');
+  window.print();
+}
+// Receipt-only printing stays on only while the receipt is open, so other prints are unaffected.
+window.addEventListener('beforeprint',()=>{
+  const m=document.getElementById('printReceiptModal');
+  if(!m||!m.classList.contains('open'))document.body.classList.remove('printing-receipt');
+});
 
 function showPrintReceipt(txn){
   const modal=document.getElementById('printReceiptModal');
