@@ -677,7 +677,7 @@ button{cursor:pointer;font-family:inherit}
             <option value="staff">Staff Meal (20%)</option>
             <option value="sm_emp">SM Employee (20%)</option>
             <option value="oniisan_emp">Oniisan Employee (20%)</option>
-            <option value="grab">Grab Dine Out discount (%)</option>
+            <option value="grab">Grab Dine Out (20%)</option>
             <option value="online" hidden>Online promo 30%</option>
           </select>
         </div>
@@ -3483,7 +3483,7 @@ const cashlessTotalOf=txns=>(txns||[]).reduce((s,t)=>s+(+t.total||0)-pmAmt(t,'ca
 const ID_DISCS=['pwd','senior','sm_emp','oniisan_emp'];
 const isIdDisc=d=>ID_DISCS.includes(d);
 const isVatExemptDisc=d=>d==='pwd'||d==='senior';
-const DISC_NAMES={pwd:'PWD',senior:'Senior',staff:'Staff Meal 20%',sm_emp:'SM Employee 20%',oniisan_emp:'Oniisan Employee 20%',grab:'Grab Dine Out discount',online:'Online promo 30%'};
+const DISC_NAMES={pwd:'PWD',senior:'Senior',staff:'Staff Meal 20%',sm_emp:'SM Employee 20%',oniisan_emp:'Oniisan Employee 20%',grab:'Grab Dine Out 20%',online:'Online promo 30%'};
 const discName=d=>DISC_NAMES[d]||String(d||'').toUpperCase();
 function discountSplit(t){
   const r=t.discount_amount||0;
@@ -6614,7 +6614,7 @@ function buildReadingContent(txns,now,type,exps,smRental,cashInfo){
   </div>
   ${divider('Discount Summary')}
   <div style="font-size:11px;margin-bottom:6px">
-    ${[['senior','Senior (20%)'],['pwd','PWD (20%)'],['staff','Staff Meal (20%)'],['sm_emp','SM Employee (20%)'],['oniisan_emp','Oniisan Employee (20%)'],['grab','Grab Dine Out discount'],['online','Online promo (30%)']].map(([k,l])=>{const a=txns.filter(t=>t.discount===k);return a.length?line(`${a.length} ${l}`,fmtn(a.reduce((s,t)=>s+(t.discount_amount||0),0))):'';}).join('')}
+    ${[['senior','Senior (20%)'],['pwd','PWD (20%)'],['staff','Staff Meal (20%)'],['sm_emp','SM Employee (20%)'],['oniisan_emp','Oniisan Employee (20%)'],['grab','Grab Dine Out (20%)'],['online','Online promo (30%)']].map(([k,l])=>{const a=txns.filter(t=>t.discount===k);return a.length?line(`${a.length} ${l}`,fmtn(a.reduce((s,t)=>s+(t.discount_amount||0),0))):'';}).join('')}
     ${line('Kabuuang bawas (discount + VAT exemption)',fmtn(split.discount+split.vat))}
     ${line('Less: VAT Exemption',fmtn(split.vat))}
     ${divider()}
@@ -8644,12 +8644,7 @@ function onDiscountChange(){
     return;
   }
 
-  if(disc==='grab'){
-    const ans=prompt('Ilang % ang Grab Dine Out discount? (tingnan ang deal sa Grab app / GrabMerchant)',String(Math.round(grabDiscRate*100)));
-    const r=Number(String(ans||'').replace('%','').trim());
-    if(!(r>0&&r<=100)){document.getElementById('discountSelect').value='none';showToast('Walang Grab discount na nailagay.');renderOrderPanel();return;}
-    grabDiscRate=r/100;
-  }
+  if(disc==='grab')grabDiscRate=0.20; // Grab Dine Out deal: fixed 20% OFF the bill
   if(isIdDisc(disc)){
     warningBox.style.display='block';
     check.checked=false;
