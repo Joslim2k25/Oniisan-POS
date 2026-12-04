@@ -51,8 +51,9 @@ label{display:block;font-weight:700;font-size:15px;margin:14px 0 6px}
 label small{font-weight:400;color:var(--sumi-soft)}
 input[type=text],input[type=tel],input[type=email]{width:100%;font:inherit;padding:12px 14px;border:1.5px solid #cfc9b8;background:#fff;border-radius:2px}
 input:focus{border-color:var(--ai);outline:none}
-.pay{display:grid;grid-template-columns:180px 1fr;gap:20px;align-items:center}
-.pay img{width:180px;height:180px;image-rendering:pixelated}
+.pay{display:grid;grid-template-columns:220px 1fr;gap:20px;align-items:center}
+.pay img{width:220px;height:220px}
+.saveqr{display:block;text-align:center;font-size:14px;font-weight:700;color:var(--ai);margin-top:6px}
 .amt{font-family:var(--mincho);font-weight:800;font-size:34px;color:var(--shu);line-height:1.1}
 .acct{font-weight:700;margin-top:8px}.acct span{display:block;font-weight:400;font-size:14px;color:var(--sumi-soft)}
 .hint{font-size:14px;color:var(--sumi-soft);margin-top:6px}
@@ -113,12 +114,12 @@ input:focus{border-color:var(--ai);outline:none}
     <section class="card" aria-labelledby="s3">
       <h2 id="s3"><span class="n" aria-hidden="true">三</span>Pay by QR</h2>
       <div class="pay">
-        <img src="/img/pay-qrph.png" alt="Oniisan QR Ph payment code" width="180" height="180"/>
+        <div><img src="/img/pay-qrph.png" alt="Oniisan QR Ph payment code" width="220" height="220"/><a class="saveqr" href="/img/pay-qrph.png" download="oniisan-qrph.png">⬇ Save QR image</a></div>
         <div>
           <div class="hint">Send exactly</div>
           <div class="amt" id="payAmt">₱800.00</div>
           <p class="acct">LIMJOE LEMONY JUICE STATION<span>Netbank ***-***-02064-0. This is Oniisan's official account name.</span></p>
-          <p class="hint">Scan with GCash, Maya or any bank app. On your phone? Screenshot the QR, then use “Upload QR” in your app.</p>
+          <p class="hint">Scan with GCash, Maya or any bank app. On your phone? Tap “Save QR image”, then use “Upload QR” in your app.</p>
         </div>
       </div>
       <label for="fProof">Screenshot of your payment</label>

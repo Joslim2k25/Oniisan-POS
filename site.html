@@ -215,8 +215,9 @@ section{padding:84px 0}
 .vstrip i{margin-left:auto;font-style:normal;font-size:26px;color:var(--shu);line-height:1}
 .vstrip:hover{background:var(--washi)}
 @media(max-width:520px){.vstrip{flex-wrap:wrap}.vstrip i{display:none}}
-.payqr{display:grid;grid-template-columns:200px 1fr;gap:28px;align-items:center;margin-top:36px;padding:24px;background:#fff;border:1px solid var(--washi-2);border-left:6px solid var(--ai);max-width:680px}
-.payqr img{width:200px;height:200px;display:block;image-rendering:pixelated}
+.payqr{display:grid;grid-template-columns:220px 1fr;gap:28px;align-items:center;margin-top:36px;padding:24px;background:#fff;border:1px solid var(--washi-2);border-left:6px solid var(--ai);max-width:680px}
+.payqr img{width:220px;height:220px;display:block}
+.payqr .saveqr{display:block;text-align:center;font-size:14px;font-weight:700;color:var(--ai);margin-top:6px}
 .payqr h3{font-size:20px;margin-bottom:6px}
 .payqr .acct{font-weight:700;margin-top:10px}
 .payqr .acct span{display:block;font-weight:400;color:var(--sumi-soft);font-size:14px}
@@ -424,7 +425,7 @@ footer a{text-decoration:none}footer a:hover{text-decoration:underline}
         <li><span class="k" aria-hidden="true">三</span><b>We cook and send it</b><span>Once we confirm your payment we start cooking. Follow your order code to see it being prepared, ready and on its way.</span></li>
       </ol>
       <div class="payqr" id="pay">
-        <img src="/img/pay-qrph.png" alt="Oniisan QR Ph payment code" width="200" height="200">
+        <div><img src="/img/pay-qrph.png" alt="Oniisan QR Ph payment code" width="220" height="220"><a class="saveqr" href="/img/pay-qrph.png" download="oniisan-qrph.png">⬇ Save QR image</a></div>
         <div>
           <h3>Our payment QR</h3>
           <p>Scan with GCash, Maya or any bank app that accepts QR Ph.</p>
