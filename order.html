@@ -156,6 +156,15 @@ const CFG={
 const SUPA_URL='https://edbneihfxiwkvczjecei.supabase.co';
 const SUPA_KEY='sb_publishable_OuSaDAf2MbGYBPjBIkkkjg_TQGByWrZ';
 const sb=supabase.createClient(SUPA_URL,SUPA_KEY);
+// Visit counter (totals only show in the POS Admin dashboard). One anonymous id per browser, nothing personal.
+(function(){try{
+  if(/[?&]test=1/.test(location.search))return;
+  let v=null;try{v=localStorage.getItem('oni_v');if(!v){v=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2,10));localStorage.setItem('oni_v',v);}}catch(e){v='s-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+  const r=(document.referrer||'')+' '+location.search;
+  const src=/facebook|fbclid|fb\.com|m\.me/i.test(r)?'facebook':/instagram/i.test(r)?'instagram':/google\./i.test(r)?'google':/tiktok/i.test(r)?'tiktok':null;
+  sb.from('site_visits').insert({page:'order',visitor:String(v).slice(0,40),source:src}).then(()=>{},()=>{});
+}catch(e){}})();
+
 const CAT_EMOJI={bento:'🍱',donburi:'🍚',ramen:'🍜',tempura:'🍤',svm:'⭐',alacarte:'🍽️',drinks:'🥤',add_ons:'➕',customize_foods:'🎨',family_set_meals:'👨‍👩‍👧‍👦',teishoku_set_meals:'🍣'};
 const peso=n=>'₱'+Number(n).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
