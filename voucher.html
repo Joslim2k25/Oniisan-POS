@@ -68,6 +68,12 @@ input:focus{border-color:var(--ai);outline:none}
 .btn[disabled]{opacity:.45;cursor:not-allowed}
 .btn .seal{font-family:var(--mincho);border:1.5px solid rgba(255,255,255,.75);padding:3px 5px;font-size:14px;line-height:1}
 .btn.quiet{background:transparent;color:var(--ai);border:2px solid var(--ai)}
+.flow{list-style:none;display:grid;gap:12px;margin-top:4px;counter-reset:f}
+.flow li{display:grid;grid-template-columns:38px 1fr;gap:12px;align-items:start}
+.flow .k{font-family:var(--mincho);font-weight:800;font-size:24px;color:var(--shu);line-height:1.2;text-align:center}
+.flow b{display:block}
+.flow span{color:var(--sumi-soft);font-size:15px}
+.where{margin-top:16px;padding:12px 14px;background:var(--washi);border-left:4px solid var(--ai);font-size:15px}
 .terms{font-size:14px;color:var(--sumi-soft);margin-top:26px}
 .terms li{margin-left:18px}
 /* the voucher itself: a kippu-style ticket */
@@ -98,6 +104,18 @@ input:focus{border-color:var(--ai);outline:none}
   <div id="buy" hidden>
     <h1>Pay ₱800, get ₱1,000.</h1>
     <p class="lead">Buy an Oniisan digital voucher and get 20% more to spend at our counter. We email the voucher to you as soon as we confirm your payment.</p>
+
+    <section class="card" aria-labelledby="sHow">
+      <h2 id="sHow">How it works</h2>
+      <ol class="flow">
+        <li><span class="k" aria-hidden="true">一</span><div><b>Buy here and pay by QR</b><span>Choose your voucher, pay 20% less with GCash, Maya or any bank app, and upload your receipt.</span></div></li>
+        <li><span class="k" aria-hidden="true">二</span><div><b>We confirm your payment</b><span>Our manager checks that your payment came in. We usually confirm within the same day, during store hours.</span></div></li>
+        <li><span class="k" aria-hidden="true">三</span><div><b>Get your voucher code</b><span>We email your code (for example ONI-7KQ2-M9XD). It also shows on your voucher link.</span></div></li>
+        <li><span class="k" aria-hidden="true">四</span><div><b>Visit our store to redeem</b><span>Order at our counter, then show your code to the cashier before you pay. The amount is deducted from your voucher.</span></div></li>
+        <li><span class="k" aria-hidden="true">五</span><div><b>Use the rest next time</b><span>Any balance stays on your voucher for your next visit. No expiry.</span></div></li>
+      </ol>
+      <p class="where"><b>Where to redeem:</b> Oniisan counter, 2nd Level Food Court, Building B, SM City Bicutan, Parañaque. Every day, 10 AM to 9 PM. Vouchers are for orders at the store only (dine-in or take-out), not for delivery.</p>
+    </section>
 
     <section class="card" aria-labelledby="s1">
       <h2 id="s1"><span class="n" aria-hidden="true">一</span>Choose your voucher</h2>
@@ -140,7 +158,7 @@ input:focus{border-color:var(--ai);outline:none}
     <div class="terms">
       <b>Good to know</b>
       <ul>
-        <li>Use it at our counter in SM City Bicutan, on one or several visits, until the balance runs out.</li>
+        <li>Redeem only at our counter in SM City Bicutan (dine-in or take-out), on one or several visits, until the balance runs out. Not valid for online or delivery orders.</li>
         <li>No expiry. Not convertible to cash.</li>
         <li>Keep your code private: anyone who has it can use the balance.</li>
       </ul>
@@ -164,6 +182,7 @@ input:focus{border-color:var(--ai);outline:none}
       </div>
     </div>
     <p class="hint" id="vNote" style="margin-top:14px"></p>
+    <p class="where" id="vWhere" hidden><b>How to redeem:</b> visit the Oniisan counter, 2nd Level Food Court, Building B, SM City Bicutan (every day, 10 AM to 9 PM). Order your food, then show this code to the cashier before you pay. Dine-in or take-out only.</p>
     <a class="btn quiet" href="/voucher" id="vAgain">Buy another voucher</a>
   </div>
 </main>
@@ -229,7 +248,7 @@ async function showView(track,fresh){
   $('vFace').textContent=peso0(v.face_value);$('vCode').textContent=v.code||'Shown once your payment is confirmed';
   $('vCode').style.fontSize=v.code?'':'16px';$('vCode').style.fontFamily=v.code?'':'inherit';
   const st=$('vStatus');st.className='status '+v.status;
-  $('vQr').innerHTML='';
+  $('vQr').innerHTML='';$('vWhere').hidden=v.status!=='active';
   if(v.status==='pending'){
     $('vTitle').textContent=fresh?'Thank you! We received your order.':'We are checking your payment';
     $('vLead').textContent=`We are checking your payment of ${peso(v.price)}. We emailed a confirmation, and we will email your voucher once your payment is confirmed. This page updates by itself.`;

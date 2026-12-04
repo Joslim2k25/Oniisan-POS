@@ -29,7 +29,8 @@ function build(v: any) {
     return { subject: `We received your Oniisan voucher order (${peso(v.face_value)})`, html: shell("Thank you! We received your order.", `
 <p>Hi ${name}, we received your order for a <b>${peso(v.face_value)}</b> Oniisan digital voucher and your payment details (<b>${peso(v.price)}</b>).</p>
 <p>Payment reference: <b>${esc(v.pay_ref)}</b></p>
-<p>We are checking that your payment came in. Your voucher code is released only after your payment is confirmed, and we will email it to you then. You can also check its status anytime:</p>
+<p><b>What happens next:</b> we check that your payment came in. Your voucher code is released only after your payment is confirmed, and we will email it to you then. Bring the code to our counter at SM City Bicutan to redeem it (dine-in or take-out).</p>
+<p>You can check the status anytime:</p>
 <p><a href="${link}" style="display:inline-block;background:#c8361f;color:#fff;padding:12px 18px;text-decoration:none;font-weight:bold">Check my voucher</a></p>`) };
   }
   if (v.status === "active") {
@@ -39,7 +40,14 @@ function build(v: any) {
 <td style="background:#c8361f;color:#fff;text-align:center;padding:16px;font-size:28px;font-weight:bold;width:40%">${peso(v.face_value)}</td>
 <td style="padding:14px 16px"><div style="font-size:12px;color:#55524c">Voucher code</div><div style="font-size:22px;font-weight:bold;letter-spacing:2px;font-family:Courier New,monospace">${esc(v.code)}</div>
 <div style="font-size:12px;color:#55524c;margin-top:4px">You paid ${peso(v.price)}</div></td></tr></table>
-<p><b>How to use:</b> show this code (or the link below) to our cashier when you pay at the counter. You can use it on one or several visits until the balance runs out. No expiry.</p>
+<p><b>How to redeem:</b></p>
+<ol style="padding-left:20px;margin:0 0 12px">
+<li>Visit the Oniisan counter: 2nd Level Food Court, Building B, SM City Bicutan, Parañaque (every day, 10 AM to 9 PM).</li>
+<li>Order your food at the counter (dine-in or take-out).</li>
+<li>Show this code (or the link below) to the cashier before you pay. The amount is deducted from your voucher.</li>
+<li>Any balance stays on your voucher for your next visit. No expiry.</li>
+</ol>
+<p style="font-size:13px;color:#55524c">Vouchers are for orders at the store only, not for online or delivery orders.</p>
 <p><a href="${link}" style="display:inline-block;background:#c8361f;color:#fff;padding:12px 18px;text-decoration:none;font-weight:bold">Open my voucher</a></p>
 <p style="font-size:12px;color:#55524c">Keep this code private. Anyone who has it can use the balance.</p>`) };
   }
