@@ -8202,11 +8202,11 @@ async function vchDecide(id,approve){
   let reason=null;
   if(approve){if(!confirm(`I-approve ang ${fmt(r.face_value)} voucher ni ${r.buyer_name}?\n\nSigurado ka bang pumasok sa account ang ${fmt(r.price)} na may ref no. ${r.pay_ref}?`))return;}
   else{reason=prompt('Bakit ire-reject? (makikita ito ng customer)','Hindi namin nakita ang bayad na may ganitong reference number.');if(reason===null)return;}
-  const pin=prompt('PIN ng manager:');if(!pin)return;
+  const pin=prompt('PIN ni Aimee o Joann (sila lang ang puwedeng mag-release ng voucher):');if(!pin)return;
   try{
     const{data,error}=await sb.rpc('voucher_decide',{p_id:id,p_pin:pin,p_approve:approve,p_reason:reason});
     if(error)throw error;
-    if(!data.ok){showToast(data.error==='wrong_pin'?'❌ Maling PIN.':'Na-handle na ito ng iba.');renderVouchers();return;}
+    if(!data.ok){showToast(data.error==='wrong_pin'?'❌ Maling PIN o walang permiso. Si Aimee o Joann lang ang puwede.':data.error==='locked'?'🔒 Masyadong maraming maling PIN. Subukan ulit pagkalipas ng 10 minuto.':'Na-handle na ito ng iba.');renderVouchers();return;}
     const m=await VCH_MAIL(id);
     showToast(approve?(m.ok?'✅ Approved. Na-email na ang voucher.':'✅ Approved. ⚠️ Hindi na-email, pindutin ang Ulitin.'):'Na-reject.'+(m.ok?' Na-email ang customer.':''));
   }catch(e){showToast('Hindi ma-save. I-check ang internet.');}

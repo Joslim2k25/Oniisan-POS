@@ -57,7 +57,7 @@ a{color:inherit}
 .burger{display:none;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:3px;font-size:18px;line-height:1;padding:8px 11px;cursor:pointer}
 .noren nav a.l:hover{opacity:1;text-decoration:underline;text-underline-offset:5px}
 .noren nav .btn{padding:11px 16px;font-size:14px}
-@media(max-width:1100px){
+@media(max-width:1240px){
   .burger{display:inline-block}
   .noren .links{display:none;position:absolute;left:0;right:0;top:100%;z-index:60;background:var(--ai-deep);flex-direction:column;gap:0;padding:6px 0;box-shadow:0 10px 20px rgba(0,0,0,.25)}
   .noren .links.open{display:flex}
@@ -209,8 +209,15 @@ section{padding:84px 0}
 .steps span{color:var(--sumi-soft)}
 @media(max-width:760px){.steps{grid-template-columns:1fr}}
 .how .cta{margin-top:32px}
-.payqr{display:grid;grid-template-columns:200px 1fr;gap:28px;align-items:center;margin-top:36px;padding:24px;background:#fff;border:1px solid var(--washi-2);border-left:6px solid var(--ai);max-width:680px}
-.payqr img{width:200px;height:200px;display:block;image-rendering:pixelated}
+.vstrip{display:flex;align-items:center;gap:12px;margin-top:18px;padding:12px 16px;background:#fff;border:2px solid var(--shu);border-left-width:6px;text-decoration:none;max-width:480px}
+.vstrip b{color:var(--shu-deep);white-space:nowrap}
+.vstrip span{color:var(--sumi-soft);font-size:15px;line-height:1.35}
+.vstrip i{margin-left:auto;font-style:normal;font-size:26px;color:var(--shu);line-height:1}
+.vstrip:hover{background:var(--washi)}
+@media(max-width:520px){.vstrip{flex-wrap:wrap}.vstrip i{display:none}}
+.payqr{display:grid;grid-template-columns:220px 1fr;gap:28px;align-items:center;margin-top:36px;padding:24px;background:#fff;border:1px solid var(--washi-2);border-left:6px solid var(--ai);max-width:680px}
+.payqr img{width:220px;height:220px;display:block}
+.payqr .saveqr{display:block;text-align:center;font-size:14px;font-weight:700;color:var(--ai);margin-top:6px}
 .payqr h3{font-size:20px;margin-bottom:6px}
 .payqr .acct{font-weight:700;margin-top:10px}
 .payqr .acct span{display:block;font-weight:400;color:var(--sumi-soft);font-size:14px}
@@ -264,6 +271,8 @@ footer a{text-decoration:none}footer a:hover{text-decoration:underline}
         <a class="l" href="#menu">Menu</a>
         <a class="l" href="#best">Best sellers</a>
         <a class="l" href="#donburi">Donburi</a>
+        <a class="l" href="#promo" id="navPromo" hidden>Promo</a>
+        <a class="l" href="/voucher">Voucher</a>
         <a class="l" href="#loyalty">Loyalty</a>
         <a class="l" href="#visit">Visit</a>
       </div>
@@ -288,6 +297,7 @@ footer a{text-decoration:none}footer a:hover{text-decoration:underline}
           <a class="btn order" href="/order"><span class="seal" aria-hidden="true">注文</span>Order online</a>
           <a class="btn quiet" href="#wall">See the menu</a>
         </div>
+        <a class="vstrip" href="/voucher"><b>🎟️ Digital voucher</b><span>Pay ₱800, get ₱1,000 to spend at our counter</span><i aria-hidden="true">›</i></a>
         <p class="status" id="status"><i></i><span>Open daily from 10 AM</span></p>
       </div>
       <div class="plate screen" aria-label="Food from our kitchen">
@@ -415,7 +425,7 @@ footer a{text-decoration:none}footer a:hover{text-decoration:underline}
         <li><span class="k" aria-hidden="true">三</span><b>We cook and send it</b><span>Once we confirm your payment we start cooking. Follow your order code to see it being prepared, ready and on its way.</span></li>
       </ol>
       <div class="payqr" id="pay">
-        <img src="/img/pay-qrph.png" alt="Oniisan QR Ph payment code" width="200" height="200">
+        <div><img src="/img/pay-qrph.png" alt="Oniisan QR Ph payment code" width="220" height="220"><a class="saveqr" href="/img/pay-qrph.png" download="oniisan-qrph.png">⬇ Save QR image</a></div>
         <div>
           <h3>Our payment QR</h3>
           <p>Scan with GCash, Maya or any bank app that accepts QR Ph.</p>
@@ -569,6 +579,7 @@ const PROMO={
   document.getElementById('promoUntil').textContent='Until '+new Date(PROMO.until+'T00:00:00').toLocaleDateString('en-PH',{month:'long',day:'numeric',year:'numeric'})+'.';
   document.getElementById('promoBtn').href=PROMO.link;document.getElementById('promoBtn').textContent=PROMO.linkText;
   document.getElementById('promo').hidden=false;
+  const np=document.getElementById('navPromo');if(np)np.hidden=false;
 })();
 
 // ===== Best sellers (last 30 days of sales, from the POS) =====
