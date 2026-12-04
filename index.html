@@ -677,6 +677,7 @@ button{cursor:pointer;font-family:inherit}
             <option value="staff">Staff Meal (20%)</option>
             <option value="sm_emp">SM Employee (20%)</option>
             <option value="oniisan_emp">Oniisan Employee (20%)</option>
+            <option value="grab">Grab Dine Out discount (%)</option>
             <option value="online" hidden>Online promo 30%</option>
           </select>
         </div>
@@ -3481,7 +3482,7 @@ const cashlessTotalOf=txns=>(txns||[]).reduce((s,t)=>s+(+t.total||0)-pmAmt(t,'ca
 const ID_DISCS=['pwd','senior','sm_emp','oniisan_emp'];
 const isIdDisc=d=>ID_DISCS.includes(d);
 const isVatExemptDisc=d=>d==='pwd'||d==='senior';
-const DISC_NAMES={pwd:'PWD',senior:'Senior',staff:'Staff Meal 20%',sm_emp:'SM Employee 20%',oniisan_emp:'Oniisan Employee 20%',online:'Online promo 30%'};
+const DISC_NAMES={pwd:'PWD',senior:'Senior',staff:'Staff Meal 20%',sm_emp:'SM Employee 20%',oniisan_emp:'Oniisan Employee 20%',grab:'Grab Dine Out discount',online:'Online promo 30%'};
 const discName=d=>DISC_NAMES[d]||String(d||'').toUpperCase();
 function discountSplit(t){
   const r=t.discount_amount||0;
@@ -6612,7 +6613,7 @@ function buildReadingContent(txns,now,type,exps,smRental,cashInfo){
   </div>
   ${divider('Discount Summary')}
   <div style="font-size:11px;margin-bottom:6px">
-    ${[['senior','Senior (20%)'],['pwd','PWD (20%)'],['staff','Staff Meal (20%)'],['sm_emp','SM Employee (20%)'],['oniisan_emp','Oniisan Employee (20%)'],['online','Online promo (30%)']].map(([k,l])=>{const a=txns.filter(t=>t.discount===k);return a.length?line(`${a.length} ${l}`,fmtn(a.reduce((s,t)=>s+(t.discount_amount||0),0))):'';}).join('')}
+    ${[['senior','Senior (20%)'],['pwd','PWD (20%)'],['staff','Staff Meal (20%)'],['sm_emp','SM Employee (20%)'],['oniisan_emp','Oniisan Employee (20%)'],['grab','Grab Dine Out discount'],['online','Online promo (30%)']].map(([k,l])=>{const a=txns.filter(t=>t.discount===k);return a.length?line(`${a.length} ${l}`,fmtn(a.reduce((s,t)=>s+(t.discount_amount||0),0))):'';}).join('')}
     ${line('Kabuuang bawas (discount + VAT exemption)',fmtn(split.discount+split.vat))}
     ${line('Less: VAT Exemption',fmtn(split.vat))}
     ${divider()}
@@ -7963,6 +7964,7 @@ const getDisc=()=>{
   return disc;
 };
 function isDiscountEligible(item){const cat=(item.cat||item.category||'').toLowerCase();return !NO_DISCOUNT_CATS.some(nc=>cat.includes(nc)||nc.includes(cat));}
+let grabDiscRate=0.20; // Grab Dine Out discount rate for the current order
 function calcDisc(items,discType){
   if(discType==='none'||!discType)return 0;
   // Online first-order promo (FIRST30): the customer already paid the discounted amount on the order page, so use exactly that figure (food only, never the delivery fee line).
@@ -7982,6 +7984,8 @@ function calcDisc(items,discType){
     return item.price*0.20;
   }
   const eligibleSubtotal=items.filter(i=>isDiscountEligible(i)).reduce((s,i)=>s+(i.price*i.qty),0);
+  // Grab Dine Out deal: % of the whole bill at store price (rate per the deal in the Grab app, typed by the cashier); no VAT exemption
+  if(discType==='grab'){return roundCents(items.reduce((s,i)=>s+i.price*i.qty,0)*grabDiscRate);}
   if(discType==='staff'){return eligibleSubtotal*0.20;} // Staff Meal: 20% (was 15% until 2026-11-22)
   return 0;
 }
@@ -8019,9 +8023,9 @@ function renderOrderPanel(){
     const eligibleCat=isDiscountEligible(i);
     const isPwdSel=isIdDisc(disc);
     const isChosen=isPwdSel&&String(i.id)===String(discItemKey);
-    const isDiscounted=disc==='online'?false:(isPwdSel?isChosen:(disc!=='none'&&eligibleCat));
+    const isDiscounted=disc==='online'?false:disc==='grab'?true:(isPwdSel?isChosen:(disc!=='none'&&eligibleCat));
     const itemDisc=isDiscounted?(isPwdSel?discAmt:calcDisc([i],disc)):0;
-    const rate=disc==='pwd'||disc==='senior'||disc==='sm_emp'||disc==='oniisan_emp'||disc==='staff'?0.20:0;
+    const rate=disc==='pwd'||disc==='senior'||disc==='sm_emp'||disc==='oniisan_emp'||disc==='staff'?0.20:disc==='grab'?grabDiscRate:0;
     const pickBtn=isPwdSel&&eligibleCat?`<button type="button" onclick="selectDiscItem('${i.id}')" style="font-size:9px;font-weight:800;padding:2px 6px;border-radius:4px;margin-left:4px;cursor:pointer;border:1px solid ${isChosen?'var(--green)':'#ccc'};background:${isChosen?'var(--green)':'#fff'};color:${isChosen?'#fff':'#888'}">${isChosen?'✓ 1 PC FOR ID':'Pick as 1 food'}</button>`:'';
     return `<div class="oitem"><div class="oitem-name" style="${isPwdSel&&!eligibleCat?'color:var(--muted)':''}">${i.name}${isPwdSel&&!eligibleCat?'<span style="font-size:9px;background:#fef9e7;color:var(--gold);padding:1px 4px;border-radius:4px;margin-left:4px">NO DISC</span>':''}${!isPwdSel&&!eligibleCat&&disc!=='none'?'<span style="font-size:9px;background:#fef9e7;color:var(--gold);padding:1px 4px;border-radius:4px;margin-left:4px">NO DISC</span>':''}${isDiscounted?`<span style="font-size:9px;background:var(--green-light);color:var(--green);padding:1px 4px;border-radius:4px;margin-left:4px">${isPwdSel?'20% OFF (1 pc)':Math.round(rate*100)+'% OFF'}</span>`:''}${pickBtn}</div>
     <div class="qty-ctrl"><button class="qbtn" onclick="removeItemQty('${i.id}')">−</button><span style="font-size:11px;font-weight:800;min-width:18px;text-align:center">${i.qty}</span><button class="qbtn" onclick="addItem('${i.id}')">+</button></div>
@@ -8108,6 +8112,7 @@ function resetGrabDine(){
   const pv=document.getElementById('grabProofPreview');if(pv){pv.style.display='none';pv.src='';}
   const box=document.getElementById('grabDineBox');if(box)box.style.display=window._onlineOrder?'none':'block';
   refreshGrabDine(true);
+  if(!window._onlineOrder&&getDisc()==='grab')toggleGrabDine(); // a Grab discount is always paid through Grab Dine Out
 }
 function toggleGrabDine(){
   grabDineOn=!grabDineOn;
@@ -8168,6 +8173,7 @@ function updateConfirmBtn(){
   if(!grabCoversAll()&&['gcash','maya','gotyme','card'].includes(currentPayMethod)){
     if(!cashlessProofPhotoData)ok=false;   // require payment screenshot proof
   }
+  if(getDisc()==='grab'&&!grabDineOn)ok=false; // Grab discount only with a validated Grab Dine Out payment
   if(grabDineOn){ // Grab Dine Out needs its reference, amount and the GrabMerchant confirmation photo
     if(!(document.getElementById('grabRef')?.value||'').trim())ok=false;
     if(grabAmtVal()<=0)ok=false;
@@ -8637,6 +8643,12 @@ function onDiscountChange(){
     return;
   }
 
+  if(disc==='grab'){
+    const ans=prompt('Ilang % ang Grab Dine Out discount? (tingnan ang deal sa Grab app / GrabMerchant)',String(Math.round(grabDiscRate*100)));
+    const r=Number(String(ans||'').replace('%','').trim());
+    if(!(r>0&&r<=100)){document.getElementById('discountSelect').value='none';showToast('Walang Grab discount na nailagay.');renderOrderPanel();return;}
+    grabDiscRate=r/100;
+  }
   if(isIdDisc(disc)){
     warningBox.style.display='block';
     check.checked=false;
@@ -8750,8 +8762,9 @@ async function confirmCharge(){
   const orNum=document.getElementById('receiptModal').dataset.orNum;
   const cardLast4=currentPayMethod==='card'?document.getElementById('cardLast4').value:'';
   const cardType=currentPayMethod==='card'?document.getElementById('cardType').value:'';
-  const discountName=document.getElementById('discountName').value.trim();
+  const discountName=disc==='grab'?('Grab Dine Out '+Math.round(grabDiscRate*100)+'%'):document.getElementById('discountName').value.trim();
   const discountIdNum=document.getElementById('discountIdNum').value.trim();
+  if(disc==='grab'&&!grabDineOn){alert('Ang Grab Dine Out discount ay kailangan ng Grab Dine Out payment (Ref at GrabMerchant photo).');return;}
   // Grab Dine Out: one voucher / reference can be used only once. Needs internet (the voucher is validated online anyway).
   const grabRef=grabDineOn?(document.getElementById('grabRef').value||'').trim().toUpperCase():'';
   const grabAmount=grabDineOn?grabAmtVal():0;
