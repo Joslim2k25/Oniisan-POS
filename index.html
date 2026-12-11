@@ -4532,16 +4532,19 @@ async function renderSalesLog(dateKey,silent){
             <th style="text-align:center;padding:3px 0">Qty</th>
             <th style="text-align:right;padding:3px 0">Unit Price</th>
             <th style="text-align:right;padding:3px 0">Amount</th>
+            ${canItemVoid(t)?'<th style="width:34px"></th>':''}
           </tr></thead>
           <tbody>
-            ${(t.items||[]).map(i=>`<tr>
+            ${(t.items||[]).map((i,ix)=>`<tr>
               <td style="padding:4px 0;font-weight:600">${i.name}</td>
               <td style="text-align:center;font-weight:800">${i.qty}</td>
               <td style="text-align:right;color:var(--muted)">${fmt(i.price)}</td>
               <td style="text-align:right;font-weight:700;color:var(--green)">${fmt(i.price*i.qty)}</td>
+              ${canItemVoid(t)?`<td style="text-align:right"><button onclick="voidItem('${t.id}',${ix})" title="I-void ang item na ito" style="padding:2px 7px;background:#fff;color:var(--red);border:1px solid #f5b7b1;border-radius:6px;font-size:10px;font-weight:900;cursor:pointer">✕</button></td>`:''}
             </tr>`).join('')}
           </tbody>
         </table>
+        ${voidedItemsHtml(t)}
         <!-- Subtotal, discount, total -->
         <div style="border-top:1px dashed var(--border);margin-top:8px;padding-top:8px">
           ${(t.subtotal||0)!==(t.total||0)?`
@@ -4637,6 +4640,100 @@ async function renderSalesLog(dateKey,silent){
     <div style="border-top:1px dashed var(--border);margin:8px 0"></div>
     <div class="sum-row net-row"><span class="sum-label">NET SALES</span><span class="sum-val">${fmt(netDay)}</span></div>
   </div>`;
+}
+
+// ══════ ITEM VOID (one line / some pieces, not the whole receipt) ══════
+// Checked again by the database (void_transaction_item): manager PIN, reason, and only for receipts
+// whose total is just the item prices (no discount, Grab, voucher or rebate).
+window.__slTxns=window.__slTxns||{};
+function canItemVoid(t){
+  if(!t||!t.id||t.is_voided||!isVoidManager())return false;
+  window.__slTxns[t.id]=t;
+  if(t.discount&&t.discount!=='none')return false;
+  if((+t.grab_amount||0)>0||(+t.voucher_amount||0)>0)return false;
+  const units=(t.items||[]).reduce((a,i)=>a+(+i.qty||0),0);
+  return units>1;
+}
+function voidedItemsHtml(t){
+  const v=Array.isArray(t.voided_items)?t.voided_items:[];
+  if(!v.length)return '';
+  const e=escHtml;
+  return `<div style="margin-top:8px;padding:8px 10px;background:#fdf2f0;border:1px dashed #f5b7b1;border-radius:8px;font-size:11px">
+    <div style="font-weight:900;color:var(--red);margin-bottom:4px">Na-void na item</div>
+    ${v.map(x=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:2px 0"><span><s>${e(x.qty)}× ${e(x.name)}</s> <span style="color:var(--muted)">— ${e(x.reason)} · ${e(x.by)} · ${x.at?timeStr(x.at):''}</span></span><b style="white-space:nowrap">−${fmt(+x.price*+x.qty)}</b></div>`).join('')}
+  </div>`;
+}
+function voidItem(id,ix){
+  if(!isVoidManager()){showToast('🔒 Walang access sa void. Manager lang.');return;}
+  const t=window.__slTxns[id];const it=t&&(t.items||[])[ix];
+  if(!it){showToast('Hindi mahanap ang item. I-refresh ang Sales Log.');return;}
+  const e=escHtml, units=(t.items||[]).reduce((a,i)=>a+(+i.qty||0),0), maxQ=Math.min(+it.qty||1,units-1);
+  const old=document.getElementById('voidApprovalOverlay');if(old)old.remove();
+  const ov=document.createElement('div');ov.id='voidApprovalOverlay';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:99999;padding:20px';
+  const opts=Array.from({length:maxQ},(_,k)=>`<option value="${k+1}">${k+1}</option>`).join('');
+  ov.innerHTML=`<div style="background:#fff;border-radius:16px;padding:22px;max-width:340px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3)">
+    <div style="text-align:center;font-size:15px;font-weight:900;margin-bottom:2px">VOID ITEM — ${e(t.or_num)}</div>
+    <div style="text-align:center;font-size:11px;color:var(--muted);margin-bottom:12px">Ang item lang ang mawawala. Mananatili ang ibang item sa resibo.</div>
+    <div style="background:#f8f8f8;border-radius:10px;padding:10px;margin-bottom:10px;font-size:13px"><b>${e(it.name)}</b><div style="color:var(--muted);font-size:11px">${e(it.qty)} × ${fmt(it.price)}</div></div>
+    ${maxQ>1?`<label style="font-size:11px;font-weight:800;color:var(--muted)">Ilan ang ivo-void?</label><select id="itemVoidQty" onchange="itemVoidPreview('${id}',${ix})" style="width:100%;padding:10px;font-size:14px;border:2px solid #e2e8f0;border-radius:10px;margin:4px 0 8px">${opts}</select>`:'<input type="hidden" id="itemVoidQty" value="1">'}
+    <div id="itemVoidPreview" style="font-size:12px;margin-bottom:10px"></div>
+    <select id="voidReason" style="width:100%;padding:10px;font-size:13px;border:2px solid #e2e8f0;border-radius:10px;margin-bottom:8px">
+      <option value="">— Piliin ang dahilan —</option>
+      <option>Maling item na na-punch</option>
+      <option>Nagbago ang isip ng customer</option>
+      <option>Naubos / hindi available</option>
+      <option>Sobra ang na-punch na dami</option>
+      <option>Iba pa</option>
+    </select>
+    <input id="voidReasonNote" type="text" maxlength="120" placeholder="Dagdag na detalye (kung kailangan)" style="width:100%;padding:10px;font-size:13px;border:2px solid #e2e8f0;border-radius:10px;margin-bottom:8px;box-sizing:border-box"/>
+    <input type="password" inputmode="numeric" maxlength="8" id="voidApprovalPin" placeholder="PIN ng Manager" style="width:100%;padding:12px;font-size:20px;text-align:center;letter-spacing:6px;border:2px solid #e2e8f0;border-radius:10px;margin-bottom:6px;box-sizing:border-box"/>
+    <div id="voidApprovalError" style="color:var(--red);font-size:11px;font-weight:700;min-height:16px;margin-bottom:8px;text-align:center"></div>
+    <div style="display:flex;gap:8px">
+      <button onclick="document.getElementById('voidApprovalOverlay').remove()" style="flex:1;padding:11px;background:#f1f5f9;border:none;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer">Cancel</button>
+      <button id="voidApprovalBtn" onclick="submitItemVoid('${id}',${ix})" style="flex:1;padding:11px;background:#c0392b;color:#fff;border:none;border-radius:10px;font-weight:800;font-size:13px;cursor:pointer">VOID ITEM</button>
+    </div>
+  </div>`;
+  document.body.appendChild(ov);
+  itemVoidPreview(id,ix);
+  document.getElementById('voidReason').focus();
+  document.getElementById('voidApprovalPin').addEventListener('keydown',ev=>{if(ev.key==='Enter')submitItemVoid(id,ix);});
+}
+function itemVoidPreview(id,ix){
+  const t=window.__slTxns[id],it=t&&(t.items||[])[ix],el=document.getElementById('itemVoidPreview');if(!it||!el)return;
+  const q=+document.getElementById('itemVoidQty').value||1, minus=roundCents(q*(+it.price||0)), nt=roundCents((+t.total||0)-minus);
+  const paidCash=(t.payment_method||'cash')==='cash';
+  el.innerHTML=`<div style="display:flex;justify-content:space-between"><span>Total ngayon</span><b>${fmt(t.total)}</b></div>
+    <div style="display:flex;justify-content:space-between;color:var(--red)"><span>Ibabawas</span><b>−${fmt(minus)}</b></div>
+    <div style="display:flex;justify-content:space-between;border-top:1px dashed #ddd;margin-top:3px;padding-top:3px"><span>Bagong total</span><b>${fmt(nt)}</b></div>
+    <div style="margin-top:6px;padding:6px 8px;background:#fff8e1;border-radius:8px;font-weight:800">💵 Ibalik sa customer: ${fmt(minus)}${paidCash?'':' <span style="font-weight:600">(bayad sa '+escHtml(t.payment_method)+')</span>'}</div>`;
+}
+async function submitItemVoid(id,ix){
+  if(!isVoidManager()){showToast('🔒 Walang access sa void. Manager lang.');return;}
+  const qty=+document.getElementById('itemVoidQty').value||1;
+  const pin=(document.getElementById('voidApprovalPin').value||'').trim();
+  const sel=document.getElementById('voidReason').value, note=(document.getElementById('voidReasonNote').value||'').trim();
+  const errBox=document.getElementById('voidApprovalError'), btn=document.getElementById('voidApprovalBtn');
+  if(!sel){errBox.textContent='Piliin ang dahilan ng void.';return;}
+  if(sel==='Iba pa'&&!note){errBox.textContent='Isulat ang dahilan sa "Dagdag na detalye".';return;}
+  if(!pin){errBox.textContent='Ilagay ang PIN ng manager.';return;}
+  errBox.textContent='Checking...';btn.disabled=true;
+  const ERR={wrong_pin:'❌ Maling PIN.',locked:'🔒 Masyadong maraming maling PIN. Subukan ulit pagkalipas ng 10 minuto.',already_voided:'Na-void na ang buong resibo.',
+    has_discount:'May discount ang resibong ito. I-void ang buong resibo at i-punch ulit.',has_split_payment:'May Grab o voucher na bayad. I-void ang buong resibo at i-punch ulit.',
+    has_rebate:'May loyalty rebate ang resibong ito. I-void ang buong resibo at i-punch ulit.',last_item:'Ito na lang ang natitirang item. Gamitin ang VOID ng buong resibo.',
+    bad_item:'Nagbago ang resibo. I-refresh ang Sales Log at subukan ulit.',bad_qty:'Maling dami. I-refresh ang Sales Log.',reason_required:'Kailangan ng dahilan.'};
+  try{
+    const{data,error}=await sb.rpc('void_transaction_item',{p_id:id,p_index:ix,p_qty:qty,p_pin:pin,
+      p_voided_by:(currentLoginEmp&&currentLoginEmp.name)||'(hindi alam)',p_reason:note?`${sel}: ${note}`:sel,p_device:getDeviceId()});
+    if(error)throw error;
+    if(data&&data.ok){
+      document.getElementById('voidApprovalOverlay').remove();
+      showToast(`${data.qty}× ${data.item} na-void sa ${data.or_num}. Ibalik sa customer: ${fmt(data.refund)}`,7000);
+      try{renderSalesLog(salesLogCurrentDate,true);}catch(e){}
+      return;
+    }
+    errBox.textContent=ERR[data&&data.error]||('Hindi na-void ('+((data&&data.error)||'error')+').');btn.disabled=false;
+  }catch(e){errBox.textContent='Walang koneksyon o error. Subukan ulit.';btn.disabled=false;}
 }
 
 async function voidTransaction(id, orNum){
