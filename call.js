@@ -172,8 +172,14 @@
   // Show the 📞 button wherever the Team Chat button is visible (POS after login, kitchen after its access gate).
   function tick(){
     ensureUi();const fab=document.getElementById('tcFab');const visible=!!(fab&&fab.style.display!=='none');
-    document.getElementById('callBtn').style.display=visible?'block':'none';
-    if(visible)join();
+    const cb=document.getElementById('callBtn');cb.style.display=visible?'block':'none';
+    if(visible){
+      // sit just above the 💬 Chat button wherever that is (POS has 🛵 Online Orders below Chat; kitchen does not)
+      const cs=getComputedStyle(fab),bottom=(parseFloat(cs.bottom)||20)+fab.offsetHeight+10;
+      cb.style.bottom=bottom+'px';cb.style.right=cs.right;cb.style.zIndex=String((parseInt(cs.zIndex)||201));
+      const pk=document.getElementById('callPick');if(pk)pk.style.bottom=(bottom+cb.offsetHeight+10)+'px';
+      join();
+    }
   }
   setInterval(tick,3000);setTimeout(tick,2000);
   ['pointerdown','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{try{ringCtx=ringCtx||new (window.AudioContext||window.webkitAudioContext)();if(ringCtx.state==='suspended')ringCtx.resume();}catch(e){}},{passive:true}));
