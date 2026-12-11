@@ -9,7 +9,9 @@
   if(window.__oniCall)return;window.__oniCall=true;
   const ICE=[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun.cloudflare.com:3478']}];
   const RING_MS=45000;
-  const myId=(()=>{try{let v=sessionStorage.getItem('call_id');if(!v){v=Math.random().toString(36).slice(2,10);sessionStorage.setItem('call_id',v);}return v;}catch(e){return Math.random().toString(36).slice(2,10);}})();
+  // A fresh id for every page load. (Not sessionStorage: the POS opens the kitchen with window.open, which copies
+  // sessionStorage, so both screens got the same id and could not see each other.)
+  const myId=(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36)).slice(0,12);
   const myName=()=>{try{return tcMe();}catch(e){return 'Oniisan';}};
   const myRole=()=>{try{return currentRole||'';}catch(e){return '';}};
   const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
