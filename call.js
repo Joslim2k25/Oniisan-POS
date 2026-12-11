@@ -73,17 +73,34 @@
   function hideOverlay(){const o=document.getElementById('callOverlay');if(o){o.style.display='none';o.classList.remove('ringing');}}
 
   // ---------- ringtone (loud, repeats while ringing) ----------
+  // Incoming: loud, piercing double-ring (square waves around 1.4-1.9 kHz, where ears are most sensitive), pushed
+  // through a compressor + soft clipper so it plays at full loudness. Outgoing: a soft ring-back tone.
+  let ringOut=null;
+  function ringOut_(c){
+    if(ringOut)return ringOut;
+    const comp=c.createDynamicsCompressor();comp.threshold.value=-30;comp.knee.value=0;comp.ratio.value=20;comp.attack.value=0;comp.release.value=.1;
+    const clip=c.createWaveShaper();const n=1024,curve=new Float32Array(n);for(let i=0;i<n;i++){const x=i*2/n-1;curve[i]=Math.tanh(3*x);}clip.curve=curve;
+    const master=c.createGain();master.gain.value=1;
+    comp.connect(clip);clip.connect(master);master.connect(c.destination);ringOut=comp;return comp;
+  }
   function ringOnce(incoming){
     try{ringCtx=ringCtx||new (window.AudioContext||window.webkitAudioContext)();const c=ringCtx;if(c.state==='suspended')c.resume();
-      const seq=incoming?[[0,880],[.15,1175],[.3,880],[.45,1175],[1.0,880],[1.15,1175],[1.3,880],[1.45,1175]]:[[0,440],[.0,480]];
-      const dur=incoming?.14:1.2;
-      seq.forEach(([t,f])=>{const o=c.createOscillator(),g=c.createGain();o.type=incoming?'square':'sine';o.frequency.value=f;
-        g.gain.setValueAtTime(.0001,c.currentTime+t);g.gain.exponentialRampToValueAtTime(incoming?.6:.15,c.currentTime+t+.02);g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+t+dur);
-        o.connect(g);g.connect(c.destination);o.start(c.currentTime+t);o.stop(c.currentTime+t+dur+.02);});
+      if(incoming){
+        const out=ringOut_(c);
+        // two "brrring" bursts: each burst alternates 1400/1900 Hz every 50 ms for 0.6 s
+        [0,0.9].forEach(b=>{for(let k=0;k<12;k++){const t=b+k*0.05,f=k%2?1900:1400;
+          const o=c.createOscillator(),g=c.createGain();o.type='square';o.frequency.value=f;
+          g.gain.setValueAtTime(0,c.currentTime+t);g.gain.linearRampToValueAtTime(1,c.currentTime+t+.005);g.gain.setValueAtTime(1,c.currentTime+t+.045);g.gain.linearRampToValueAtTime(0,c.currentTime+t+.05);
+          o.connect(g);g.connect(out);o.start(c.currentTime+t);o.stop(c.currentTime+t+.055);}});
+      }else{
+        [440,480].forEach(f=>{const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f;
+          g.gain.setValueAtTime(.0001,c.currentTime);g.gain.exponentialRampToValueAtTime(.12,c.currentTime+.05);g.gain.setValueAtTime(.12,c.currentTime+1.2);g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+1.3);
+          o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+1.35);});
+      }
     }catch(e){}
   }
-  function ringStart(incoming){ringStop();ringOnce(incoming);ringTimer=setInterval(()=>ringOnce(incoming),incoming?2500:4000);}
-  function ringStop(){if(ringTimer)clearInterval(ringTimer);ringTimer=null;}
+  function ringStart(incoming){ringStop();ringOnce(incoming);if(incoming)try{navigator.vibrate&&navigator.vibrate([600,200,600,200,600]);}catch(e){}ringTimer=setInterval(()=>ringOnce(incoming),incoming?2200:4000);}
+  function ringStop(){if(ringTimer)clearInterval(ringTimer);ringTimer=null;try{navigator.vibrate&&navigator.vibrate(0);}catch(e){}}
 
   // ---------- signalling ----------
   function send(type,to,data){if(ch)ch.send({type:'broadcast',event:'sig',payload:Object.assign({type,to,from:myId,fromName:myName(),fromRole:myRole(),callId:call&&call.id},data||{})});}
@@ -98,24 +115,43 @@
   // keep the announced name current (e.g. after a cashier logs in)
   let lastName='';setInterval(()=>{if(ch&&joined){const n=myName();if(n!==lastName){lastName=n;try{ch.track({name:n,role:myRole()});}catch(e){}}}},5000);
 
+  // ---------- playback ----------
+  // Browsers block sound that starts before the person taps the screen. The callee's audio arrives while it is still
+  // ringing (before "Sagutin"), so we (re)start playback inside the tap, and show a "tap to hear" button if still blocked.
+  function playRemote(){
+    const a=document.getElementById('callAudio');if(!a||!a.srcObject)return;
+    a.muted=false;a.volume=1;
+    const pr=a.play&&a.play();
+    if(pr&&pr.catch)pr.then(()=>hideHear()).catch(()=>showHear());
+  }
+  function showHear(){
+    if(document.getElementById('callHear'))return;
+    const b=document.createElement('button');b.id='callHear';b.textContent='🔊 I-tap para marinig';
+    b.style.cssText='margin-top:6px;background:#f1c40f;color:#000;border:0;border-radius:22px;padding:12px 20px;font-weight:900;font-size:16px;cursor:pointer';
+    b.onclick=()=>playRemote();document.getElementById('callOverlay').appendChild(b);
+  }
+  function hideHear(){const b=document.getElementById('callHear');if(b)b.remove();}
+
   // ---------- WebRTC ----------
   function newPc(){
     const pc=new RTCPeerConnection({iceServers:ICE});
     pc.onicecandidate=e=>{if(e.candidate&&call)send('ice',call.peerId,{c:e.candidate.toJSON()});};
-    pc.ontrack=e=>{const a=document.getElementById('callAudio');if(a&&a.srcObject!==e.streams[0]){a.srcObject=e.streams[0];a.play&&a.play().catch(()=>{});}};
+    pc.ontrack=e=>{const a=document.getElementById('callAudio');if(a&&a.srcObject!==e.streams[0]){a.srcObject=e.streams[0];}if(call&&call.state!=='ringing')playRemote();};
     pc.onconnectionstatechange=()=>{if(!call)return;const s=pc.connectionState;
-      if(s==='connected'){call.state='live';setStatus('Kausap ngayon');startClock();}
+      if(s==='connected'){call.state='live';setStatus('Kausap ngayon');startClock();playRemote();}
       else if(s==='failed'){setStatus('Hindi makakonekta. Subukan ulit, o mag-chat muna.');setTimeout(()=>endCall(true),2500);}
       else if(s==='disconnected'){setStatus('Mahina ang koneksyon…');}};
     return pc;
   }
   async function getMic(){
-    try{return await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});}
+    try{const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+      const tr=st.getAudioTracks()[0];if(!tr||tr.readyState!=='live'||tr.muted)setTimeout(()=>setStatus('⚠️ Walang naririnig sa mic ng device na ito. I-check ang mikropono.'),1500);
+      return st;}
     catch(e){alert('Hindi magamit ang mikropono.\n\nPayagan ang "Microphone" para sa site na ito (i-tap ang 🔒 sa address bar), at siguraduhing may mic ang device.');return null;}
   }
   let clock=null;function startClock(){const t0=Date.now();stopClock();clock=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);setStatus('Kausap ngayon · '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'));},1000);}
   function stopClock(){if(clock)clearInterval(clock);clock=null;}
-  function liveButtons(){return [['mute','🎙️','Mute',toggleMute],['end','📵','Ibaba',()=>endCall(true)]];}
+  function liveButtons(){return [['mute','🎙️','Mute',toggleMute],['mute','🔊','Lakasan',()=>playRemote()],['end','📵','Ibaba',()=>endCall(true)]];}
   function toggleMute(e){if(!call||!call.stream)return;const tr=call.stream.getAudioTracks()[0];tr.enabled=!tr.enabled;const b=e.currentTarget;b.textContent=tr.enabled?'🎙️':'🔇';b.nextSibling&&(b.parentNode.querySelector('.lbl').textContent=tr.enabled?'Mute':'Naka-mute');}
 
   async function startCall(peerId){
@@ -132,19 +168,21 @@
   }
   async function answer(){
     if(!call||call.dir!=='in')return;ringStop();
+    playRemote(); // inside the tap, so the browser allows the sound
     const stream=await getMic();if(!stream){decline();return;}
     call.stream=stream;call.state='connecting';clearTimeout(call.timer);
     stream.getTracks().forEach(t=>call.pc.addTrack(t,stream));
     const ans=await call.pc.createAnswer();await call.pc.setLocalDescription(ans);
     send('answer',call.peerId,{sdp:{type:call.pc.localDescription.type,sdp:call.pc.localDescription.sdp}});
     showOverlay(call.peerName,call.peerRole,'Kumokonekta…',liveButtons(),false);
+    playRemote();
   }
   function decline(){if(!call)return;send('decline',call.peerId);cleanup();}
   function endCall(notify){if(!call)return;if(notify)send('bye',call.peerId);cleanup();}
   function cleanup(){
     ringStop();stopClock();
     if(call){clearTimeout(call.timer);try{call.stream&&call.stream.getTracks().forEach(t=>t.stop());}catch(e){}try{call.pc&&call.pc.close();}catch(e){}}
-    call=null;const a=document.getElementById('callAudio');if(a)a.srcObject=null;hideOverlay();
+    call=null;const a=document.getElementById('callAudio');if(a)a.srcObject=null;hideHear();hideOverlay();
   }
   async function flushIce(){if(!call||!call.pc.remoteDescription)return;for(const c of call.pendingIce.splice(0)){try{await call.pc.addIceCandidate(c);}catch(e){}}}
   async function missedNote(name){try{await sb.from('team_messages').insert([{sender_name:myName(),sender_role:myRole()||null,body:'📞 Missed call kay '+name+'. Pakitawagan o i-chat po ako.'}]);}catch(e){}}
@@ -182,5 +220,18 @@
     }
   }
   setInterval(tick,3000);setTimeout(tick,2000);
-  ['pointerdown','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{try{ringCtx=ringCtx||new (window.AudioContext||window.webkitAudioContext)();if(ringCtx.state==='suspended')ringCtx.resume();}catch(e){}},{passive:true}));
+  // Until someone taps the screen once, the browser keeps it silent (no ring). Show a banner asking for one tap.
+  let unlocked=false;
+  function soundBanner(){
+    if(unlocked||document.getElementById('callSoundTip'))return;
+    const fab=document.getElementById('tcFab');if(!(fab&&fab.style.display!=='none'))return;
+    const d=document.createElement('div');d.id='callSoundTip';d.setAttribute('role','button');
+    d.textContent='🔔 I-tap dito para tumunog ang tawag at chat';
+    d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:8px;z-index:99999;background:#f1c40f;color:#000;font-weight:900;font-size:15px;padding:10px 18px;border-radius:24px;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer';
+    document.body.appendChild(d);
+  }
+  setInterval(soundBanner,3000);
+  function unlock(){if(unlocked)return;unlocked=true;try{ringCtx=ringCtx||new (window.AudioContext||window.webkitAudioContext)();if(ringCtx.state==='suspended')ringCtx.resume();}catch(e){}
+    const d=document.getElementById('callSoundTip');if(d)d.remove();}
+  ['pointerdown','touchstart','keydown'].forEach(ev=>document.addEventListener(ev,unlock,{passive:true}));
 })();
