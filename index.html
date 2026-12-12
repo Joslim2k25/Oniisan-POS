@@ -934,7 +934,7 @@ button{cursor:pointer;font-family:inherit}
         <div class="input-group" style="margin-bottom:8px"><div class="input-label">Halagang bayad sa Grab (₱)</div>
           <input class="inp" id="grabAmt" type="number" min="0" step="0.01" inputmode="decimal" oninput="refreshGrabDine()" style="font-weight:800;font-size:16px"/></div>
         <div class="input-label" style="margin-bottom:4px">📷 Litrato ng digital voucher ng customer (dapat kita ang Reference No.)</div>
-        <input id="grabProofInput" type="file" accept="image/*" capture="environment" onchange="onGrabProof(this)" style="font-size:12px;margin-bottom:6px"/>
+        <button type="button" id="grabCamBtn" onclick="openGrabCam()" style="width:100%;padding:12px;border-radius:10px;border:2px solid #1e8449;background:#fff;color:#1e8449;font-weight:900;font-size:14px;cursor:pointer;margin-bottom:6px">📷 Kunan ng litrato ang Grab receipt</button>
         <img id="grabProofPreview" alt="" style="display:none;max-width:100%;max-height:160px;border-radius:8px;margin-bottom:6px"/>
         <div style="display:flex;align-items:center;justify-content:space-between;margin:6px 0 4px">
           <div class="input-label">✍️ Pirma ng customer (pag-redeem)</div>
@@ -8275,6 +8275,7 @@ function resetGrabDine(){
   grabDineOn=false;grabProofData=null;clearGrabSig();
   const ids={grabRef:'',grabAmt:''};Object.keys(ids).forEach(k=>{const e=document.getElementById(k);if(e)e.value='';});
   const fi=document.getElementById('grabProofInput');if(fi)fi.value='';
+  const cb=document.getElementById('grabCamBtn');if(cb)cb.textContent='📷 Kunan ng litrato ang Grab receipt';
   const pv=document.getElementById('grabProofPreview');if(pv){pv.style.display='none';pv.src='';}
   const box=document.getElementById('grabDineBox');if(box)box.style.display=window._onlineOrder?'none':'block';
   refreshGrabDine(true);
@@ -8299,6 +8300,64 @@ function refreshGrabDine(quiet){
   if(full){document.getElementById('cashSection').style.display='none';document.getElementById('cashlessSection').style.display='none';}
   else if(!quiet){selectPayMethod(['grabdineout','voucher'].includes(currentPayMethod)?'cash':currentPayMethod);resetDenom();}
   updateConfirmBtn();
+}
+// ── Grab Dine Out proof: live camera only (no file attach), so the photo is taken at the counter, not picked from a gallery ──
+let grabCamStream=null;
+function grabCamUi(){
+  if(document.getElementById('grabCam'))return;
+  const d=document.createElement('div');d.id='grabCam';
+  d.style.cssText='display:none;position:fixed;inset:0;z-index:100002;background:#000;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px';
+  d.innerHTML=`<div style="color:#fff;font-weight:900;font-size:15px;text-align:center">📷 Kunan ang Grab Dine Out receipt / digital voucher<br><span style="font-weight:600;font-size:12px;opacity:.8">Dapat kita ang Reference No. at halaga</span></div>
+    <video id="grabCamVideo" autoplay playsinline muted style="max-width:100%;max-height:68vh;border-radius:10px;background:#111"></video>
+    <img id="grabCamShot" alt="Kuha" style="display:none;max-width:100%;max-height:68vh;border-radius:10px"/>
+    <div id="grabCamErr" style="display:none;color:#ffb3b3;font-weight:800;text-align:center;max-width:420px"></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+      <button type="button" id="grabCamSnap" onclick="snapGrabCam()" style="padding:14px 26px;border-radius:30px;border:0;background:#27ae60;color:#fff;font-weight:900;font-size:16px;cursor:pointer">📸 Kunan</button>
+      <button type="button" id="grabCamRetake" onclick="retakeGrabCam()" style="display:none;padding:14px 22px;border-radius:30px;border:0;background:#555;color:#fff;font-weight:900;font-size:15px;cursor:pointer">↺ Ulitin</button>
+      <button type="button" id="grabCamUse" onclick="useGrabCam()" style="display:none;padding:14px 22px;border-radius:30px;border:0;background:#27ae60;color:#fff;font-weight:900;font-size:15px;cursor:pointer">✅ Gamitin</button>
+      <button type="button" onclick="closeGrabCam()" style="padding:14px 22px;border-radius:30px;border:0;background:#c0392b;color:#fff;font-weight:900;font-size:15px;cursor:pointer">✖ Kanselahin</button>
+    </div>`;
+  document.body.appendChild(d);
+}
+let grabCamShotData=null;
+async function openGrabCam(){
+  grabCamUi();const d=document.getElementById('grabCam'),v=document.getElementById('grabCamVideo'),er=document.getElementById('grabCamErr');
+  d.style.display='flex';er.style.display='none';grabCamShotData=null;retakeGrabCam();
+  try{
+    grabCamStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
+    v.srcObject=grabCamStream;await v.play().catch(()=>{});
+  }catch(e){
+    v.style.display='none';document.getElementById('grabCamSnap').style.display='none';
+    er.style.display='block';
+    er.textContent=(e&&e.name==='NotAllowedError')?'Hindi pinayagan ang Camera. I-tap ang 🔒 sa address bar › Camera › Allow, tapos subukan ulit.':'Walang mabuksang camera sa device na ito. Kailangan ng tablet o phone na may camera (o webcam).';
+  }
+}
+function snapGrabCam(){
+  const v=document.getElementById('grabCamVideo');if(!v.videoWidth){showToast('Hinihintay pa ang camera…');return;}
+  const max=1100,s=Math.min(1,max/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement('canvas');
+  c.width=Math.round(v.videoWidth*s);c.height=Math.round(v.videoHeight*s);c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+  // stamp date/time on the photo
+  const ctx=c.getContext('2d'),stamp=new Date().toLocaleString('en-PH',{timeZone:'Asia/Manila'});
+  ctx.font='bold '+Math.max(14,Math.round(c.width/40))+'px sans-serif';const tw=ctx.measureText(stamp).width;
+  ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(8,c.height-Math.round(c.width/40)-18,tw+16,Math.round(c.width/40)+12);ctx.fillStyle='#fff';ctx.fillText(stamp,16,c.height-12);
+  grabCamShotData=c.toDataURL('image/jpeg',.75);
+  const im=document.getElementById('grabCamShot');im.src=grabCamShotData;im.style.display='block';v.style.display='none';
+  document.getElementById('grabCamSnap').style.display='none';document.getElementById('grabCamRetake').style.display='inline-block';document.getElementById('grabCamUse').style.display='inline-block';
+}
+function retakeGrabCam(){
+  grabCamShotData=null;const v=document.getElementById('grabCamVideo');if(!v)return;
+  v.style.display='block';document.getElementById('grabCamShot').style.display='none';
+  document.getElementById('grabCamSnap').style.display='inline-block';document.getElementById('grabCamRetake').style.display='none';document.getElementById('grabCamUse').style.display='none';
+}
+function useGrabCam(){
+  if(!grabCamShotData)return;grabProofData=grabCamShotData;
+  const pv=document.getElementById('grabProofPreview');if(pv){pv.src=grabProofData;pv.style.display='block';}
+  const b=document.getElementById('grabCamBtn');if(b)b.textContent='📷 Kunan ulit';
+  closeGrabCam();updateConfirmBtn();
+}
+function closeGrabCam(){
+  try{grabCamStream&&grabCamStream.getTracks().forEach(t=>t.stop());}catch(e){}grabCamStream=null;
+  const d=document.getElementById('grabCam');if(d)d.style.display='none';
 }
 function onGrabProof(inp){
   const f=inp.files&&inp.files[0];if(!f)return;
