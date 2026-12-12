@@ -5321,7 +5321,7 @@ async function renderMonthly(monthKey){
   const lastDay=new Date(+mk.split('-')[0],+mk.split('-')[1],0).getDate();
   const lastDayStr=String(lastDay).padStart(2,'0');
   const[allTxns,{data:allReps},{data:allExps},{data:allCash},{data:allSmRental},allVoids]=await Promise.all([
-    sbPaginateAll((from,to)=>sb.from('transactions').select('id,or_num,ts,table_name,total,payment_method,grab_ref,grab_amount,discount,discount_amount,discount_name,discount_id_num,items,is_voided,cashier_name').eq('is_voided',false).gte('ts',mk+'-01T00:00:00.000Z').lte('ts',mk+'-'+lastDayStr+'T23:59:59.999Z').order('ts').order('id').range(from,to)).catch(()=>null),
+    sbPaginateAll((from,to)=>sb.from('transactions').select('id,or_num,ts,table_name,total,payment_method,grab_ref,grab_amount,voucher_amount,discount,discount_amount,discount_name,discount_id_num,items,is_voided,cashier_name').eq('is_voided',false).gte('ts',mk+'-01T00:00:00.000Z').lte('ts',mk+'-'+lastDayStr+'T23:59:59.999Z').order('ts').order('id').range(from,to)).catch(()=>null),
     sb.from('daily_reports').select('*').gte('date_key',mk+'-01').lte('date_key',mk+'-'+lastDayStr).then(r=>r).catch(()=>({data:null})),
     sb.from('expenses').select('*').gte('date_key',mk+'-01').lte('date_key',mk+'-'+lastDayStr).then(r=>r).catch(()=>({data:null})),
     sb.from('cash_declarations').select('*').gte('date_key',mk+'-01').lte('date_key',mk+'-'+lastDayStr).order('created_at',{ascending:false}).then(r=>r).catch(()=>({data:null})),
