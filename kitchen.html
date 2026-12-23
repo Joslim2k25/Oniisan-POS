@@ -133,6 +133,13 @@ body{font-family:'Segoe UI',sans-serif;background:#111;color:#fff;min-height:100
 <div id="kAccessGate" style="position:fixed;inset:0;z-index:2147483647;background:#111;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:sans-serif;text-align:center;padding:24px">
   <div style="font-size:46px">🔒</div>
   <div id="kGateMsg" style="font-size:16px;font-weight:700">Sinusuri ang access...</div>
+  <div id="kLogin" style="display:none;flex-direction:column;gap:10px;width:min(320px,90vw)">
+    <div style="font-size:13px;opacity:.8">Kitchen staff o manager lang. Piliin ang pangalan mo at ilagay ang PIN.</div>
+    <select id="kLoginEmp" style="padding:12px;border-radius:10px;font-size:15px"></select>
+    <input id="kLoginPin" type="password" inputmode="numeric" maxlength="6" placeholder="PIN" style="padding:12px;border-radius:10px;font-size:18px;text-align:center;letter-spacing:6px" onkeydown="if(event.key==='Enter')kitchenLogin()"/>
+    <button onclick="kitchenLogin()" style="background:#27ae60;color:#fff;border:none;border-radius:10px;padding:12px;font-size:15px;font-weight:800;cursor:pointer">🍳 Buksan ang Kitchen</button>
+    <div id="kLoginErr" style="color:#ff7675;font-size:13px;min-height:16px"></div>
+  </div>
   <button id="kGateBtn" style="display:none;background:#c0392b;color:#fff;border:none;border-radius:8px;padding:10px 18px;font-size:13px;font-weight:700;cursor:pointer" onclick="goBackToLogin()">← Bumalik sa Login</button>
 </div>
 
@@ -143,7 +150,7 @@ body{font-family:'Segoe UI',sans-serif;background:#111;color:#fff;min-height:100
     <span class="clock" id="clock">00:00:00</span>
     <button class="sound-btn" onclick="toggleSound()" id="soundBtn">🔔 Sound ON</button>
     <button class="refresh-btn" onclick="loadOrders()">🔄</button>
-    <button onclick="goBackToLogin()" style="background:#c0392b;color:#fff;border:none;border-radius:8px;padding:6px 14px;font-size:11px;font-weight:700;cursor:pointer">← Logout</button>
+    <button onclick="kitchenLogout()" style="background:#c0392b;color:#fff;border:none;border-radius:8px;padding:6px 14px;font-size:11px;font-weight:700;cursor:pointer">← Logout</button>
   </div>
 </div>
 
@@ -244,22 +251,53 @@ function kitchenLock(msg){
   document.getElementById('kGateBtn').style.display='';
   document.getElementById('kAccessGate').style.display='flex';
 }
+// The Kitchen has its OWN login (cook / manager PIN). It no longer borrows whoever is logged in on the POS,
+// so a cashier can never mark kitchen orders done or clear them. Login lasts one shift (14 hours).
+const K_LOGIN_KEY='kitchen_login',K_LOGIN_HOURS=14;
+function kGetLogin(){try{const v=JSON.parse(localStorage.getItem(K_LOGIN_KEY));if(v&&v.id&&Date.now()-v.at<K_LOGIN_HOURS*3600e3)return v;}catch(e){}return null;}
+async function kShowLogin(msg){
+  kitchenLock(msg||'Mag-login sa Kitchen');
+  document.getElementById('kGateBtn').style.display='none';
+  const box=document.getElementById('kLogin');box.style.display='flex';
+  const sel=document.getElementById('kLoginEmp');
+  if(!sel.options.length){
+    try{const{data}=await sb.from('employees').select('id,name,role,is_active').in('role',KITCHEN_ROLES).order('name');
+      sel.innerHTML='<option value="">— Piliin ang pangalan —</option>'+(data||[]).filter(e=>e.is_active!==false).map(e=>`<option value="${e.id}">${String(e.name).replace(/</g,'&lt;')}</option>`).join('');
+    }catch(e){sel.innerHTML='<option value="">Walang internet</option>';}
+  }
+}
+async function kitchenLogin(){
+  const id=document.getElementById('kLoginEmp').value,pin=document.getElementById('kLoginPin').value.trim(),err=document.getElementById('kLoginErr');
+  if(!id){err.textContent='Piliin muna ang pangalan.';return;}
+  if(pin.length<4){err.textContent='Ilagay ang PIN.';return;}
+  err.textContent='Sinusuri...';
+  try{
+    const{data,error}=await sb.rpc('verify_employee_pin',{p_emp_id:id,p_pin:pin});
+    if(error){err.textContent='Walang internet. Subukan ulit.';return;}
+    if(!(data&&data.ok)){err.textContent=data&&data.error==='locked'?'Naka-lock muna dahil sa maling PIN. Maghintay.':'Maling PIN.';document.getElementById('kLoginPin').value='';return;}
+  }catch(e){err.textContent='Walang internet. Subukan ulit.';return;}
+  localStorage.setItem(K_LOGIN_KEY,JSON.stringify({id,at:Date.now()}));
+  document.getElementById('kLoginPin').value='';err.textContent='';
+  const c=await kitchenCheck();
+  if(c.r==='allow'){document.getElementById('kLogin').style.display='none';kitchenRecheck();}
+  else{localStorage.removeItem(K_LOGIN_KEY);kShowLogin(c.msg);}
+}
+function kitchenLogout(){localStorage.removeItem(K_LOGIN_KEY);kitchenAllowed=false;kShowLogin('Naka-logout ang Kitchen.');}
 // returns 'allow' | 'deny' | 'unknown' (unknown = could not reach the database; never used to lock an already-open screen)
 async function kitchenCheck(){
-  let empId=null;try{empId=JSON.parse(localStorage.getItem('active_session_emp'));}catch(e){}
-  if(!empId)return{r:'deny',msg:'Walang access. Mag-login muna bilang kitchen staff o manager.'};
+  const lg=kGetLogin();
+  if(!lg)return{r:'deny',login:true,msg:'Mag-login sa Kitchen gamit ang PIN ng kitchen staff o manager.'};
   try{
-    const{data,error}=await sb.from('employees').select('id,name,role,is_active').eq('id',empId).maybeSingle();
+    const{data,error}=await sb.from('employees').select('id,name,role,is_active').eq('id',lg.id).maybeSingle();
     if(error)return{r:'unknown'};
-    if(!data)return{r:'deny',msg:'Walang access. Mag-login ulit.'};
-    if(data.is_active===false||!KITCHEN_ROLES.includes(String(data.role||'').toLowerCase()))return{r:'deny',msg:'Walang access sa Kitchen. Para lang sa kitchen staff at manager.'};
+    if(!data||data.is_active===false||!KITCHEN_ROLES.includes(String(data.role||'').toLowerCase())){localStorage.removeItem(K_LOGIN_KEY);return{r:'deny',login:true,msg:'Walang access sa Kitchen. Para lang sa kitchen staff at manager.'};}
     if(typeof currentLoginEmp!=='undefined')currentLoginEmp={name:'🍳 '+(data.name||'Kitchen')};
     return{r:'allow'};
   }catch(e){return{r:'unknown'};}
 }
 async function kitchenRecheck(){
   const c=await kitchenCheck();
-  if(c.r==='deny'){kitchenLock(c.msg);return;}
+  if(c.r==='deny'){kShowLogin(c.msg);return;}
   if(c.r==='allow'&&!kitchenAllowed){ // (re)opened by an allowed person
     kitchenAllowed=true;document.getElementById('kAccessGate').style.display='none';
     try{setFilter('active');}catch(e){} loadOrders();
@@ -269,7 +307,8 @@ async function kitchenRecheck(){
 async function kitchenGate(){
   const c=await kitchenCheck();
   if(c.r==='allow')return true;
-  kitchenLock(c.r==='deny'?c.msg:'Hindi ma-check ang access. Siguraduhing may internet, tapos mag-login ulit.');
+  if(c.r==='deny')kShowLogin(c.msg);
+  else kitchenLock('Hindi ma-check ang access. Siguraduhing may internet, tapos i-refresh.');
   return false;
 }
 
@@ -469,6 +508,7 @@ function toggleItem(orderId, idx, total){
 
 // ── Bump Status ──
 async function bumpStatus(id,newStatus){
+  if(!kitchenAllowed){showKitchenToast('🔒 Kitchen staff lang ang puwedeng mag-update ng order.');return;}
   const btn=document.querySelector(`#ticket-${id} .bump-btn`);
   if(btn){btn.disabled=true;btn.textContent='Saving...';}
 
@@ -547,6 +587,7 @@ function showKitchenToast(msg){
 }
 
 async function autoCompleteOldOrders(){
+  if(!kitchenAllowed)return;
   const now=Date.now();
   const oldActive=allOrders.filter(o=>{
     if(o.kitchen_status==='done')return false;
@@ -588,7 +629,7 @@ try{
 (async()=>{
   if(!(await kitchenGate())){ // keep watching: if a manager / cook logs in later, this screen opens by itself
     setInterval(kitchenRecheck,5000);
-    window.addEventListener('storage',e=>{if(e.key==='active_session_emp')kitchenRecheck();});
+    window.addEventListener('storage',e=>{if(e.key===K_LOGIN_KEY)kitchenRecheck();});
     return;
   }
   kitchenAllowed=true;
@@ -597,7 +638,7 @@ try{
   loadOrders();
   // keep re-checking while the screen is open
   setInterval(kitchenRecheck,20000);
-  window.addEventListener('storage',e=>{if(e.key==='active_session_emp')kitchenRecheck();});
+  window.addEventListener('storage',e=>{if(e.key===K_LOGIN_KEY)kitchenRecheck();});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)kitchenRecheck();});
 })();
 
