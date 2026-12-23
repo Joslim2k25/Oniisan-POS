@@ -25,6 +25,16 @@ button{cursor:pointer;font-family:inherit}
 .brand-name{font-size:14px;font-weight:800;color:var(--red);letter-spacing:1px;text-transform:uppercase}
 .brand-sub{font-size:11px;color:var(--muted)}
 .topbar-right{display:flex;align-items:center;gap:8px}
+/* Tawag / Chat / Online Orders sit in the top bar so they never cover figures */
+#topDock>button{position:static!important;right:auto!important;bottom:auto!important;left:auto!important;top:auto!important;box-shadow:none!important;padding:6px 10px!important;font-size:12px!important;border-radius:16px!important;white-space:nowrap}
+body.topDocked #tcPanel{top:56px!important;bottom:auto!important;height:min(460px,calc(100vh - 70px))!important}
+body.topDocked #callPick{top:56px!important;bottom:auto!important}
+#topDock{display:flex;align-items:center;gap:6px}
+.pos-acts #onlineFab{border:2px solid #fff!important}
+#topDock.floatDock{position:fixed;top:8px;right:10px;z-index:950}
+#topDock.floatDock>button{box-shadow:0 2px 8px rgba(0,0,0,.25)!important}
+@media (max-width:900px){body.topDocked #topPillStore{display:none}}
+
 .pill{background:var(--red-light);color:var(--red);font-size:11px;font-weight:700;padding:4px 10px;border-radius:20px;border:1px solid #f5b7b1}
 .role-pill{font-size:11px;font-weight:800;padding:4px 10px;border-radius:20px}
 .role-pill.owner{background:#fef9e7;color:#c8900a;border:1px solid #f9e29a}
@@ -602,7 +612,7 @@ button{cursor:pointer;font-family:inherit}
       </div>
     </div>
     <div class="topbar-right">
-      <span class="pill">SM Bicutan</span>
+      <span class="pill" id="topPillStore">SM Bicutan</span>
       <span class="role-pill" id="currentRolePill">Admin</span>
       <button class="btn-sm" onclick="logoutAdmin()">Logout</button>
     </div>
@@ -9871,5 +9881,23 @@ async function onlineOrderCharged(txn){
 </script>
 
 <script src="/call.js?v=4"></script>
+<script>
+// Move the floating Tawag / Chat / Online Orders buttons into the top bar of whatever screen is open,
+// so they never sit on top of figures. Screens without a top bar get a slim strip at the top-right corner.
+(function(){
+  function dock(){
+    let d=document.getElementById('topDock');
+    if(!d){d=document.createElement('span');d.id='topDock';}
+    const scr=document.querySelector('.screen.active');
+    const host=scr&&scr.querySelector('.topbar-right,.pos-acts');
+    if(host){if(d.parentNode!==host)host.insertBefore(d,host.firstChild);d.classList.remove('floatDock');}
+    else{if(d.parentNode!==document.body)document.body.appendChild(d);d.classList.add('floatDock');}
+    ['callBtn','tcFab','onlineFab'].forEach(id=>{const b=document.getElementById(id);if(b&&b.parentNode!==d)d.appendChild(b);});
+    document.body.classList.add('topDocked');
+  }
+  setInterval(dock,800);document.addEventListener('DOMContentLoaded',dock);
+  document.addEventListener('click',()=>setTimeout(dock,50),true);
+})();
+</script>
 </body>
 </html>
