@@ -324,7 +324,7 @@ body.topDocked #callPick{top:56px!important;bottom:auto!important}
 .loading-bar.active{display:block;animation:loadpulse 1s ease-in-out infinite}
 @keyframes loadpulse{0%{opacity:1}50%{opacity:.4}100%{opacity:1}}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1a1a1a;color:#fff;padding:10px 20px;border-radius:10px;font-size:13px;font-weight:600;z-index:999;display:none}
-@media print{.no-print{display:none!important}.screen{display:block!important}body{background:#fff}}
+@media print{.no-print{display:none!important}.screen:not(.active){display:none!important}.screen.active{display:block!important}body{background:#fff}}
 /* 80mm thermal receipt (Fujitsu FP-2000 etc.): kapag bukas ang receipt, resibo lang ang napi-print */
 @media print{
 html.print-receipt80,html.print-receipt80 body{margin:0!important;padding:0!important;height:auto!important;min-height:0!important;overflow:visible!important;background:#fff!important}
@@ -6652,10 +6652,10 @@ async function renderXReading(dateKey){
   document.getElementById('adminBody').innerHTML=`
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px" class="no-print">
     <div style="font-size:15px;font-weight:800;display:flex;align-items:center;gap:8px"><div class="red-bar"></div>X Reading <span style="font-size:11px;color:var(--muted);font-weight:400">(Interim — does not close day)</span></div>
-    <button class="btn-green no-print" onclick="window.print()" style="padding:8px 16px">🖨️ Print X Reading</button>
+    <button class="btn-green no-print" onclick="printReading('xzReadingContent','X Reading')" style="padding:8px 16px">🖨️ Print X Reading</button>
   </div>
   ${readingDatePicker('X',dk)}
-  <div class="card" style="max-width:500px;margin:0 auto;font-family:monospace">
+  <div class="card" id="xzReadingContent" style="max-width:500px;margin:0 auto;font-family:monospace">
     ${buildReadingContent(txns,now,'X',undefined,undefined,cashInfo)}
   </div>`;
 }
@@ -6680,11 +6680,12 @@ async function openCashierZReading(){
   }
 }
 // Ang 24mm na puwang at "- END -" sa dulo ang nagtutulak sa huling linya lampas ng cutter ng thermal printer.
-function printCashierZ(){
-  const html=document.getElementById('cashierZContent').innerHTML;
+function printCashierZ(){printReading('cashierZContent','Z Reading');}
+function printReading(id,title){
+  const html=document.getElementById(id).innerHTML;
   const w=window.open('','_blank','width=460,height=700');
   if(!w){window.print();return;}
-  w.document.write('<!DOCTYPE html><html><head><title>Z Reading</title><style>*{box-sizing:border-box}body{font-family:monospace;padding:16px;max-width:440px;margin:0 auto}@media print{*{color:#000!important}}</style></head><body>'+html+'<div style="height:24mm"></div><div style="text-align:center;font-size:11px">- END -</div><scr'+'ipt>window.onload=function(){window.print();}</scr'+'ipt></body></html>');
+  w.document.write('<!DOCTYPE html><html><head><title>'+title+'</title><style>*{box-sizing:border-box}body{font-family:monospace;padding:16px;max-width:440px;margin:0 auto}@media print{*{color:#000!important}}</style></head><body>'+html+'<div style="height:24mm"></div><div style="text-align:center;font-size:11px">- END -</div><scr'+'ipt>window.onload=function(){window.print();}</scr'+'ipt></body></html>');
   w.document.close();
 }
 
@@ -6712,10 +6713,10 @@ async function renderZReading(dateKey){
   document.getElementById('adminBody').innerHTML=`
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px" class="no-print">
     <div style="font-size:15px;font-weight:800;display:flex;align-items:center;gap:8px"><div class="red-bar"></div>Z Reading <span style="font-size:11px;color:var(--red);font-weight:700">(End of Day Report)</span></div>
-    <button class="btn-green no-print" onclick="window.print()" style="padding:8px 16px">🖨️ Print Z Reading</button>
+    <button class="btn-green no-print" onclick="printReading('xzReadingContent','Z Reading')" style="padding:8px 16px">🖨️ Print Z Reading</button>
   </div>
   ${readingDatePicker('Z',dk)}
-  <div class="card" style="max-width:500px;margin:0 auto;font-family:monospace">
+  <div class="card" id="xzReadingContent" style="max-width:500px;margin:0 auto;font-family:monospace">
     ${buildReadingContent(txns,now,'Z',exps,await sbGetSmRentalTotal(dk),cashInfo)}
   </div>`;
 }
