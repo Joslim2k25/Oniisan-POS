@@ -325,6 +325,15 @@ body.topDocked #callPick{top:56px!important;bottom:auto!important}
 @keyframes loadpulse{0%{opacity:1}50%{opacity:.4}100%{opacity:1}}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1a1a1a;color:#fff;padding:10px 20px;border-radius:10px;font-size:13px;font-weight:600;z-index:999;display:none}
 @media print{.no-print{display:none!important}.screen{display:block!important}body{background:#fff}}
+/* 80mm thermal receipt (Fujitsu FP-2000 etc.): kapag bukas ang receipt, resibo lang ang napi-print */
+@media print{
+html.print-receipt80,html.print-receipt80 body{margin:0!important;padding:0!important;height:auto!important;min-height:0!important;overflow:visible!important;background:#fff!important}
+html.print-receipt80 body>*:not(#printReceiptModal){display:none!important}
+html.print-receipt80 #printReceiptModal{display:block!important;position:static!important;background:#fff!important}
+html.print-receipt80 #printReceiptModal .modal{width:100%!important;max-width:72mm!important;max-height:none!important;margin:0 auto!important;padding:0!important;overflow:visible!important;border-radius:0!important;box-shadow:none!important}
+html.print-receipt80 #printReceiptContent{padding:2mm 1mm 4mm!important;zoom:1.25;font-weight:600;line-height:1.4!important}
+html.print-receipt80 #printReceiptContent *{color:#000!important;border-color:#000!important}
+}
 /* LOYALTY PROGRAM */
 .loyalty-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:5000;align-items:center;justify-content:center;padding:20px}
 .loyalty-overlay.active{display:flex}
@@ -803,7 +812,7 @@ body.topDocked #callPick{top:56px!important;bottom:auto!important}
     <div id="printReceiptContent" style="padding:20px;font-family:'Courier New',monospace;font-size:11px;line-height:1.6"></div>
     <div style="padding:12px;border-top:1px solid var(--border);display:flex;gap:8px" class="no-print">
       <button class="mbtn secondary" onclick="document.getElementById('printReceiptModal').classList.remove('open')">Close</button>
-      <button class="mbtn primary" onclick="window.print()" style="background:var(--green)">🖨️ Print Receipt</button>
+      <button class="mbtn primary" onclick="printReceipt80()" style="background:var(--green)">🖨️ Print Receipt</button>
     </div>
   </div>
 </div>
@@ -9147,16 +9156,14 @@ function showPrintReceipt(txn){
   <div style="text-align:center;margin-bottom:8px">
     <div style="font-size:15px;font-weight:900">ONIISAN TEMPURA FOOD CART</div>
     <div style="font-size:10px">SM City Bicutan, Parañaque City</div>
-    <div style="font-size:10px">VAT REG TIN: 000-000-000-000</div>
-    <div style="font-size:10px">MIN: 00000000000000</div>
-    <div style="font-size:10px">Serial No. FLC0000001</div>
+    <div style="font-size:13px;font-weight:900;margin-top:6px">ORDER SLIP</div>
   </div>
   ${divider()}
   <div style="font-size:10px;margin-bottom:4px">
     ${line('Date:',new Date(txn.ts).toLocaleDateString('en-PH'))}
     ${line('Time:',new Date(txn.ts).toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit'}))}
-    ${line('OR #:',txn.orNum,true)}
-    ${line('Order:',txn.table||'—')}
+    ${line('Order #:',txn.orNum,true)}
+    ${line('Table/Type:',txn.table||'—')}
     ${line('Cashier:',currentLoginEmp?.name||'—')}
   </div>
   ${divider()}
@@ -9188,7 +9195,7 @@ function showPrintReceipt(txn){
   <div style="text-align:center;font-size:10px;color:#666">
     <div>Thank you for dining with us!</div>
     <div>ありがとうございます</div>
-    <div style="margin-top:4px">This serves as your official receipt.</div>
+    <div style="margin-top:6px;font-size:11px;font-weight:900;color:#000">THIS IS NOT AN OFFICIAL RECEIPT</div>
   </div>`;
   modal.classList.add('open');
   setTimeout(()=>{
@@ -9196,6 +9203,28 @@ function showPrintReceipt(txn){
     if(qrEl&&typeof QRCode!=='undefined'){qrEl.innerHTML='';new QRCode(qrEl,{text:menuUrl,width:100,height:100,colorDark:'#000000',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});}
   },300);
 }
+
+// Ihanda ang page para sa 80mm thermal printer. Tumatakbo bago ang bawat print: kapag sarado ang receipt modal,
+// inaalis ang 80mm setup para hindi maapektuhan ang ibang print (Z Reading, reports, payslip).
+function prepReceipt80(){
+  const open=document.getElementById('printReceiptModal').classList.contains('open');
+  document.documentElement.classList.toggle('print-receipt80',open);
+  let st=document.getElementById('receipt80Page');
+  if(!open){if(st)st.remove();return;}
+  if(!st){st=document.createElement('style');st.id='receipt80Page';document.head.appendChild(st);}
+  // sukatin ang resibo sa mismong lapad ng print para walang sobrang papel sa dulo
+  const c=document.getElementById('printReceiptContent').cloneNode(true);
+  c.removeAttribute('id');
+  c.style.cssText="box-sizing:border-box;padding:2mm 1mm 4mm;font-family:'Courier New',monospace;font-size:11px;font-weight:600;line-height:1.4;zoom:1.25";
+  const wrap=document.createElement('div');
+  wrap.style.cssText='position:absolute;left:-9999px;top:0;width:72mm';
+  wrap.appendChild(c);document.body.appendChild(wrap);
+  const mm=Math.ceil(wrap.getBoundingClientRect().height*25.4/96)+4;
+  wrap.remove();
+  st.textContent='@page{size:80mm '+Math.max(mm,80)+'mm;margin:0}';
+}
+window.addEventListener('beforeprint',prepReceipt80);
+function printReceipt80(){prepReceipt80();window.print();}
 
 async function showPaymentDetail(pm,dateKey){
   const dk=dateKey||getTodayKey();
