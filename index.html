@@ -666,6 +666,7 @@ html.print-receipt80 #printReceiptContent *{color:#000!important;border-color:#0
     <div class="pos-brand">Oniisan Tempura · SM Bicutan</div>
     <div class="pos-acts">
       <button class="pos-btn loyalty-nav-btn" onclick="openLoyaltyQR()">🎉 Loyalty QR</button>
+      <button class="pos-btn" onclick="reprintLastReceipt()">🖨️ Reprint</button>
       <button class="pos-btn" id="posKitchenBtn" style="display:none" onclick="openKitchen()">Kitchen</button>
       <button class="pos-btn" onclick="goBackFromPOS()">← Back</button>
     </div>
@@ -812,8 +813,9 @@ html.print-receipt80 #printReceiptContent *{color:#000!important;border-color:#0
     <div id="printReceiptContent" style="padding:20px;font-family:'Courier New',monospace;font-size:11px;line-height:1.6"></div>
     <div style="padding:12px;border-top:1px solid var(--border);display:flex;gap:8px" class="no-print">
       <button class="mbtn secondary" onclick="document.getElementById('printReceiptModal').classList.remove('open')">Close</button>
-      <button class="mbtn primary" onclick="printReceipt80()" style="background:var(--green)">🖨️ Print Receipt</button>
+      <button class="mbtn primary" onclick="printReceiptDirect()" style="background:var(--green)">🖨️ Print Receipt</button>
     </div>
+    <div style="padding:0 12px 12px;text-align:center" class="no-print"><button onclick="printReceipt80()" style="background:none;border:none;color:#666;font-size:12px;text-decoration:underline;padding:8px;cursor:pointer">Ayaw mag-print? Gamitin ang print preview</button></div>
   </div>
 </div>
 
@@ -6677,11 +6679,12 @@ async function openCashierZReading(){
     box.innerHTML='<div style="text-align:center;padding:24px;color:#c0392b;font-weight:700">Hindi ma-load ang Z Reading. I-check ang internet at subukan ulit.</div>';
   }
 }
+// Ang 24mm na puwang at "- END -" sa dulo ang nagtutulak sa huling linya lampas ng cutter ng thermal printer.
 function printCashierZ(){
   const html=document.getElementById('cashierZContent').innerHTML;
   const w=window.open('','_blank','width=460,height=700');
   if(!w){window.print();return;}
-  w.document.write('<!DOCTYPE html><html><head><title>Z Reading</title><style>*{box-sizing:border-box}body{font-family:monospace;padding:16px;max-width:440px;margin:0 auto}</style></head><body>'+html+'<scr'+'ipt>window.onload=function(){window.print();}</scr'+'ipt></body></html>');
+  w.document.write('<!DOCTYPE html><html><head><title>Z Reading</title><style>*{box-sizing:border-box}body{font-family:monospace;padding:16px;max-width:440px;margin:0 auto}@media print{*{color:#000!important}}</style></head><body>'+html+'<div style="height:24mm"></div><div style="text-align:center;font-size:11px">- END -</div><scr'+'ipt>window.onload=function(){window.print();}</scr'+'ipt></body></html>');
   w.document.close();
 }
 
@@ -9146,7 +9149,14 @@ async function confirmCharge(){
   showPrintReceipt(txn);
 }
 
-function showPrintReceipt(txn){
+let _receiptTxn=null; // ang resibong nakabukas ngayon sa modal
+function showPrintReceipt(txn,isReprint){
+  // Itabi (sa tab na ito lang) ang laman ng resibo para sa Reprint; hindi kasama ang mga proof photo.
+  const keep={};
+  ['orNum','ts','table','items','subtotal','discount','discountAmount','discountName','discountIdNum','total','paymentMethod','voucherAmount','voucherCode','cashTendered','change','cardType','cardLast4'].forEach(k=>{if(txn[k]!=null)keep[k]=txn[k];});
+  keep.cashier=txn.cashier||currentLoginEmp?.name||'—';
+  _receiptTxn={...keep,isReprint:!!isReprint};
+  if(!isReprint){try{sessionStorage.setItem('last_receipt',JSON.stringify(keep));}catch(e){}}
   const modal=document.getElementById('printReceiptModal');
   const content=document.getElementById('printReceiptContent');
   const menuUrl='https://oniisan-pos.vercel.app/menu.html';
@@ -9155,8 +9165,10 @@ function showPrintReceipt(txn){
   content.innerHTML=`
   <div style="text-align:center;margin-bottom:8px">
     <div style="font-size:15px;font-weight:900">ONIISAN TEMPURA FOOD CART</div>
-    <div style="font-size:10px">SM City Bicutan, Parañaque City</div>
-    <div style="font-size:13px;font-weight:900;margin-top:6px">ORDER SLIP</div>
+    <div style="font-size:10px">Prop: JOANN B. DE JANO</div>
+    <div style="font-size:10px">FS 4 2nd Level, SM City Bicutan Bldg. B, Doña Soledad Ave., Don Bosco, Parañaque City</div>
+    <div style="font-size:10px">TIN: 606-826-958-000</div>
+    <div style="font-size:13px;font-weight:900;margin-top:6px">ORDER SLIP${isReprint?' (REPRINT)':''}</div>
   </div>
   ${divider()}
   <div style="font-size:10px;margin-bottom:4px">
@@ -9164,7 +9176,7 @@ function showPrintReceipt(txn){
     ${line('Time:',new Date(txn.ts).toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit'}))}
     ${line('Order #:',txn.orNum,true)}
     ${line('Table/Type:',txn.table||'—')}
-    ${line('Cashier:',currentLoginEmp?.name||'—')}
+    ${line('Cashier:',keep.cashier)}
   </div>
   ${divider()}
   <div style="font-size:10px;margin-bottom:4px">
@@ -9195,7 +9207,6 @@ function showPrintReceipt(txn){
   <div style="text-align:center;font-size:10px;color:#666">
     <div>Thank you for dining with us!</div>
     <div>ありがとうございます</div>
-    <div style="margin-top:6px;font-size:11px;font-weight:900;color:#000">THIS IS NOT AN OFFICIAL RECEIPT</div>
   </div>`;
   modal.classList.add('open');
   setTimeout(()=>{
@@ -9225,6 +9236,92 @@ function prepReceipt80(){
 }
 window.addEventListener('beforeprint',prepReceipt80);
 function printReceipt80(){prepReceipt80();window.print();}
+
+// ══════ DIREKTANG PRINT SA RAWBT (Android) ══════
+// Ipinapasa ang resibo bilang ESC/POS sa RawBT app, kaya hindi na dadaan sa print preview ng Chrome.
+// 80mm na papel = 576 dots = 48 letra bawat linya (Font A).
+const RCPT_COLS=48;
+function escposReceipt(t){
+  const out=[];
+  const raw=(...b)=>{for(const x of b)out.push(x);};
+  // ASCII lang ang ligtas sa lahat ng code page ng printer: P ang piso, n ang enye
+  const clean=v=>String(v==null?'':v).replace(/₱/g,'P').replace(/[–—·•]/g,'-').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7e]/g,'').replace(/ {2,}/g,' ').trim();
+  const put=v=>{for(let i=0;i<v.length;i++)out.push(v.charCodeAt(i)&0x7f);out.push(10);};
+  const wrap=(v,w)=>{const rows=[];let cur='';clean(v).split(' ').forEach(word=>{while(word.length>w){if(cur){rows.push(cur);cur='';}rows.push(word.slice(0,w));word=word.slice(w);}if(!cur)cur=word;else if((cur+' '+word).length<=w)cur+=' '+word;else{rows.push(cur);cur=word;}});if(cur)rows.push(cur);return rows.length?rows:[''];};
+  const text=(v,w)=>wrap(v,w||RCPT_COLS).forEach(put);
+  const line=(l,r)=>{l=clean(l);r=clean(r);if(l.length+r.length+1<=RCPT_COLS)put(l+' '.repeat(RCPT_COLS-l.length-r.length)+r);else{text(l);wrap(r,RCPT_COLS).forEach(x=>put(x.padStart(RCPT_COLS)));}};
+  const rule=()=>put('-'.repeat(RCPT_COLS));
+  const align=n=>raw(27,97,n), bold=n=>raw(27,69,n), size=n=>raw(29,33,n);
+  const peso=n=>'P'+(+n||0).toFixed(2);
+  raw(27,64);                       // reset
+  align(1);bold(1);size(0x11);text('ONIISAN TEMPURA',24);size(0);text('FOOD CART');bold(0);
+  text('Prop: JOANN B. DE JANO');
+  text('FS 4 2nd Level, SM City Bicutan Bldg. B');
+  text('Dona Soledad Ave., Don Bosco, Paranaque City');
+  text('TIN: 606-826-958-000');
+  bold(1);size(0x01);text('ORDER SLIP'+(t.isReprint?' (REPRINT)':''));size(0);bold(0);
+  align(0);rule();
+  const d=new Date(t.ts);
+  line('Date:',d.toLocaleDateString('en-PH'));
+  line('Time:',d.toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit'}).replace(/\s/g,' '));
+  bold(1);line('Order #:',t.orNum||'-');bold(0);
+  line('Table/Type:',t.table||'-');line('Cashier:',t.cashier||'-');rule();
+  (t.items||[]).forEach(i=>{bold(1);text(i.name);bold(0);line('  '+i.qty+' x '+peso(i.price),peso(i.qty*i.price));});
+  rule();
+  if(t.discount&&t.discount!=='none'){
+    const s=discountSplit({discount:t.discount,discount_amount:t.discountAmount||0});
+    line('Subtotal:',peso(t.subtotal));
+    if(t.discount==='senior'||t.discount==='pwd'){line('Less: 20% Discount (1 pc):','-'+peso(s.discount));line('Less: VAT Exemption:','-'+peso(s.vat));}
+    else line('Discount ('+discName(t.discount)+'):','-'+peso(t.discountAmount));
+    if(t.discountName)line('Name:',t.discountName);
+    if(t.discountIdNum)line('ID #:',t.discountIdNum);
+  }
+  bold(1);size(0x01);line('TOTAL:',peso(t.total));size(0);bold(0);
+  if(t.voucherAmount)line('Oniisan Voucher '+(t.voucherCode||'')+':',peso(t.voucherAmount));
+  const pm=String(t.paymentMethod||'cash');
+  line('Payment:',pm==='voucher'?'ONIISAN VOUCHER':pm.toUpperCase());
+  if(pm==='cash'){line('Cash:',peso(t.cashTendered));line('Change:',peso(t.change));}
+  if(t.cardType)line('Card:',t.cardType+' *'+(t.cardLast4||''));
+  rule();
+  const v=vatBreakdown({total:t.total,discount:t.discount,discount_amount:t.discountAmount||0});
+  line('VATable Sales:',peso(v.vatable_sales));line('VAT (12%):',peso(v.vat_amount));line('VAT Exempt:',peso(v.vat_exempt));
+  rule();align(1);
+  // Walang QR dito: nasisira ang data ng larawan sa FP-2000C + RawBT, kaya text lang ang ipinapadala
+  text('View our menu:');text('oniisan-pos.vercel.app/menu');put('');
+  text('Thank you for dining with us!');
+  raw(29,86,66,0);                  // i-feed hanggang cutter, saka partial cut
+  return out;
+}
+function isAndroidDevice(){
+  // Sa tablet, "desktop site" ang default ng Chrome kaya Linux ang lumalabas sa user agent, hindi Android
+  const ua=navigator.userAgent||'';
+  return /Android/i.test(ua)||(/Linux/i.test(ua)&&navigator.maxTouchPoints>0);
+}
+let _lastDirectPrint=0;
+function printReceiptDirect(){
+  if(!_receiptTxn||!isAndroidDevice()){printReceipt80();return;}
+  if(Date.now()-_lastDirectPrint<3000)return; // iwas dobleng print kapag nadoble ang pindot
+  _lastDirectPrint=Date.now();
+  let url;
+  try{
+    const b=escposReceipt(_receiptTxn);let bin='';for(let i=0;i<b.length;i++)bin+=String.fromCharCode(b[i]);
+    url='intent:base64,'+btoa(bin)+'#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;';
+  }catch(e){console.error(e);printReceipt80();return;}
+  showToast('🖨️ Ipinapadala sa printer...');
+  window.location.href=url;
+}
+async function reprintLastReceipt(){
+  let t=null;
+  try{t=JSON.parse(sessionStorage.getItem('last_receipt')||'null');}catch(e){}
+  if(!t){
+    try{
+      const rows=(await sbGetTransactions()).filter(x=>!x.is_voided);const x=rows[rows.length-1];
+      if(x)t={orNum:x.or_num,ts:x.ts,table:x.table_name,items:x.items||[],subtotal:+x.subtotal||0,discount:x.discount||'none',discountAmount:+x.discount_amount||0,discountName:x.discount_name,discountIdNum:x.discount_id_num,total:+x.total||0,paymentMethod:x.payment_method||'cash',voucherAmount:x.voucher_amount,cashTendered:+x.cash_tendered||0,change:+x.change_given||0,cardType:x.card_type,cardLast4:x.card_last4,cashier:x.cashier_name};
+    }catch(e){console.warn(e);}
+  }
+  if(!t){showToast('Wala pang resibo ngayong araw');return;}
+  showPrintReceipt(t,true);
+}
 
 async function showPaymentDetail(pm,dateKey){
   const dk=dateKey||getTodayKey();
