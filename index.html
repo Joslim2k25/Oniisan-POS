@@ -5413,6 +5413,7 @@ async function renderMonthly(monthKey){
   const fmtExp=v=>v>0?`<span style="color:#f87171;font-weight:700">-${fmt(v)}</span>`:'<span style="color:#555">—</span>';
   let mVAT=0;
 
+  window.__mrPrint={mk,rows,exps:allExps||[]};
   document.getElementById('adminBody').innerHTML=`
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
     <div style="font-size:15px;font-weight:800;display:flex;align-items:center;gap:8px"><div class="red-bar"></div>Monthly Report</div>
@@ -6457,11 +6458,51 @@ async function deleteHoliday(id,name){
 }
 
 function printMonthlyReport(){
-  const from=prompt('Print from date (YYYY-MM-DD):', getTodayKey().slice(0,8)+'01');
-  if(!from)return;
-  const to=prompt('Print to date (YYYY-MM-DD):', getTodayKey());
-  if(!to)return;
-  window.print();
+  const d=window.__mrPrint;if(!d||!d.rows){showToast('Buksan muna ang Monthly report.');return;}
+  const lastDay=new Date(+d.mk.split('-')[0],+d.mk.split('-')[1],0).getDate();
+  const from=prompt('Print from date (YYYY-MM-DD):', d.mk+'-01');if(!from)return;
+  const to=prompt('Print to date (YYYY-MM-DD):', d.mk+'-'+String(lastDay).padStart(2,'0'));if(!to)return;
+  const rows=d.rows.filter(r=>r.dk>=from&&r.dk<=to).sort((a,b)=>a.dk<b.dk?-1:1);
+  if(!rows.length){showToast('Walang data sa petsang iyan.');return;}
+  const esc=v=>String(v==null?'':v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const n=v=>(+v||0);const m=v=>n(v)?n(v).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
+  const cols=[['Gross','gross'],['GCash','gcash'],['Maya','maya'],['GoTyme','gotyme'],['FoodPanda','foodpanda'],['GrabFood','grabfood'],['Grab Dine Out','grabdineout'],['Voucher','voucher'],['Card','card'],['Discount','discount'],['VAT','vat'],['Expenses','expenses'],['SM Rental',r=>r.smRental?n(r.smRental.amount):0],['NET SALES','net']];
+  const val=(r,c)=>typeof c[1]==='function'?c[1](r):n(r[c[1]]);
+  const tot={};cols.forEach(c=>tot[c[0]]=rows.reduce((s,r)=>s+val(r,c),0));
+  let tTx=0,tVn=0,tVa=0,tDecl=0,tShort=0;
+  const body=rows.map(r=>{tTx+=n(r.txns);tVn+=n(r.voidN);tVa+=n(r.voidAmt);
+    const decl=r.cashDecl?n(r.cashDecl.declared_amount):null;if(decl!=null)tDecl+=decl;
+    const v=r.variance;if(v!=null&&v<0)tShort+=v;
+    const st=v==null?'—':v===0?'EXACT':v>0?'OVER '+m(v):'SHORT '+m(Math.abs(v));
+    const dt=new Date(r.dk+'T00:00:00');const day=dt.toLocaleDateString('en-PH',{weekday:'short'});
+    return `<tr><td class="l">${r.dk} <small>${day}</small></td><td>${n(r.txns)}</td>${cols.map(c=>`<td class="${c[1]==='net'?'b':''}">${m(val(r,c))}</td>`).join('')}<td>${n(r.voidN)||'—'}</td><td>${m(r.voidAmt)}</td><td>${decl==null?'—':m(decl)}</td><td class="${v<0?'red':''}">${st}</td><td class="l">${esc(r.cashDecl&&r.cashDecl.declared_by||'')}</td></tr>`;}).join('');
+  const exps=(d.exps||[]).filter(e=>e.date_key>=from&&e.date_key<=to).sort((a,b)=>a.date_key<b.date_key?-1:1);
+  const byCat={};exps.forEach(e=>{const k=e.category||'Other';byCat[k]=(byCat[k]||0)+n(e.amount);});
+  const expRows=exps.map(e=>`<tr><td class="l">${esc(e.date_key)}</td><td class="l">${esc(e.category)}</td><td class="l">${esc(e.description)}</td><td class="l">${esc(e.entered_by)}</td><td>${m(e.amount)}</td></tr>`).join('');
+  const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Oniisan Monthly Sales ${from} to ${to}</title><style>
+  @page{size:A4 landscape;margin:8mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#000;margin:0;padding:10px}
+  h1{font-size:15px;margin:0 0 2px}.sub{font-size:10px;color:#444;margin-bottom:8px}
+  table{width:100%;border-collapse:collapse;font-size:8.5px}th,td{border:1px solid #999;padding:3px 3px;text-align:right;white-space:nowrap}
+  th{background:#eee;font-weight:700}td.l,th.l{text-align:left}td.b{font-weight:700}td.red{color:#b00;font-weight:700}small{color:#555}
+  tfoot td{background:#f3d6d3;font-weight:700}tr{page-break-inside:avoid}thead{display:table-header-group}
+  .sum{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px}.sum div{border:1px solid #999;padding:4px 8px;font-size:10px}.sum b{display:block;font-size:12px}
+  h2{font-size:12px;margin:14px 0 4px}.pb{page-break-before:always}.btn{margin:8px 0}@media print{.btn{display:none}}</style></head><body>
+  <button class="btn" onclick="window.print()">🖨️ Print / Save PDF</button>
+  <h1>Oniisan Tempura · SM Bicutan — Monthly Sales Report (Daily Breakdown)</h1>
+  <div class="sub">${from} to ${to} · ${rows.length} araw · Printed ${new Date().toLocaleString('en-PH')}</div>
+  <div class="sum"><div>Gross<b>₱${m(tot['Gross'])}</b></div><div>Cashless (GCash+Maya+GoTyme+Card)<b>₱${m(tot['GCash']+tot['Maya']+tot['GoTyme']+tot['Card'])}</b></div><div>Grab + FoodPanda<b>₱${m(tot['GrabFood']+tot['Grab Dine Out']+tot['FoodPanda'])}</b></div><div>Discount<b>₱${m(tot['Discount'])}</b></div><div>VAT<b>₱${m(tot['VAT'])}</b></div><div>Expenses<b>₱${m(tot['Expenses'])}</b></div><div>SM Rental<b>₱${m(tot['SM Rental'])}</b></div><div>NET SALES<b>₱${m(tot['NET SALES'])}</b></div><div>Cash on hand submitted<b>₱${m(tDecl)}</b></div><div>Total shortages<b style="color:#b00">₱${m(Math.abs(tShort))}</b></div></div>
+  <table><thead><tr><th class="l">Date</th><th>Orders</th>${cols.map(c=>`<th>${c[0]}</th>`).join('')}<th>Voids</th><th>Void ₱</th><th>Cash on Hand</th><th>Status</th><th class="l">Closed by</th></tr></thead>
+  <tbody>${body}</tbody>
+  <tfoot><tr><td class="l">TOTAL</td><td>${tTx}</td>${cols.map(c=>`<td>${m(tot[c[0]])}</td>`).join('')}<td>${tVn}</td><td>${m(tVa)}</td><td>${m(tDecl)}</td><td>${tShort<0?'SHORT '+m(Math.abs(tShort)):''}</td><td></td></tr></tfoot></table>
+  <div style="font-size:9px;color:#444;margin-top:4px">NET SALES = Gross − GCash − Maya − GoTyme − FoodPanda − GrabFood − Card − Discount − VAT − Expenses − SM Rental. Voided orders are not included in Gross/Net.</div>
+  ${exps.length?`<div class="pb"></div><h2>Expenses breakdown (${exps.length} items)</h2>
+  <div class="sum">${Object.entries(byCat).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div>${esc(k)}<b>₱${m(v)}</b></div>`).join('')}</div>
+  <table><thead><tr><th class="l">Date</th><th class="l">Category</th><th class="l">Description</th><th class="l">Entered by</th><th>Amount</th></tr></thead><tbody>${expRows}</tbody>
+  <tfoot><tr><td class="l" colspan="4">TOTAL EXPENSES</td><td>${m(exps.reduce((s,e)=>s+n(e.amount),0))}</td></tr></tfoot></table>`:''}
+  <scr`+`ipt>window.onload=function(){setTimeout(function(){window.print()},300)}</scr`+`ipt></body></html>`;
+  const w=window.open('','_blank');
+  if(!w){showToast('Pakipayagan ang pop-up para ma-print.');return;}
+  w.document.open();w.document.write(html);w.document.close();
 }
 
 async function downloadMonthlyExcel(mk){
