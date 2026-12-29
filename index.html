@@ -5421,9 +5421,9 @@ async function renderMonthly(monthKey){
       <select class="inp" style="width:180px" onchange="renderMonthly(this.value)">
         ${months.map(m=>`<option value="${m.val}"${m.val===mk?'selected':''}>${m.label}</option>`).join('')}
       </select>
-      <button onclick="printMonthlyReport()" style="padding:8px 14px;background:#1a5fa8;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">🖨️ Print</button>
+      <button onclick="exportMonthlyXlsx(true)" style="padding:8px 14px;background:#1a5fa8;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">🖨️ Print</button>
       <button onclick="showDiscountIdLog('${mk}')" style="padding:8px 14px;background:var(--gold);color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">🪪 Discount ID Log</button>
-      <button onclick="downloadMonthlyExcel('${mk}')" style="padding:8px 14px;background:var(--green);color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">📥 Download Excel</button>
+      <button onclick="exportMonthlyXlsx(false)" style="padding:8px 14px;background:var(--green);color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">📥 Download Excel</button>
     </div>
   </div>
   <div class="metric-grid" style="margin-bottom:14px">
@@ -6503,6 +6503,107 @@ function printMonthlyReport(){
   const w=window.open('','_blank');
   if(!w){showToast('Pakipayagan ang pop-up para ma-print.');return;}
   w.document.open();w.document.write(html);w.document.close();
+}
+
+// Monthly report → real Excel (.xlsx) file: Daily Breakdown (all columns + TOTAL), Expenses (itemized), Cashless Details, Voids.
+// Uses the same numbers shown on the Monthly screen. Set up for printing: A4 landscape, fit to 1 page wide, header repeats.
+async function loadExcelJS(){
+  if(window.ExcelJS)return window.ExcelJS;
+  await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc);});
+  return window.ExcelJS;
+}
+async function exportMonthlyXlsx(forPrint){
+  const d=window.__mrPrint;if(!d||!d.rows){showToast('Buksan muna ang Monthly report.');return;}
+  const lastDay=new Date(+d.mk.split('-')[0],+d.mk.split('-')[1],0).getDate();
+  const from=prompt('From date (YYYY-MM-DD):', d.mk+'-01');if(!from)return;
+  const to=prompt('To date (YYYY-MM-DD):', d.mk+'-'+String(lastDay).padStart(2,'0'));if(!to)return;
+  const rows=d.rows.filter(r=>r.dk>=from&&r.dk<=to).sort((a,b)=>a.dk<b.dk?-1:1);
+  if(!rows.length){showToast('Walang data sa petsang iyan.');return;}
+  let X;try{setLoading(true);X=await loadExcelJS();}catch(e){setLoading(false);showToast('Hindi ma-load ang Excel tool. Check internet.');return;}
+  try{
+  const n=v=>Math.round((+v||0)*100)/100;
+  const wb=new X.Workbook();wb.creator='Oniisan POS';
+  const MONEY='#,##0.00;[Red]-#,##0.00;"-"';
+  const thin={style:'thin',color:{argb:'FF999999'}};const border={top:thin,left:thin,bottom:thin,right:thin};
+  const head=(ws,rowNo)=>{const r=ws.getRow(rowNo);r.eachCell(c=>{c.font={bold:true,color:{argb:'FFFFFFFF'},name:'Arial',size:9};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1A1A2E'}};c.alignment={horizontal:'center',vertical:'middle',wrapText:true};c.border=border;});r.height=28;};
+  const title=(ws,t,cols)=>{ws.mergeCells(1,1,1,cols);ws.getCell(1,1).value='Oniisan Tempura · SM Bicutan — '+t;ws.getCell(1,1).font={bold:true,size:13,name:'Arial'};
+    ws.mergeCells(2,1,2,cols);ws.getCell(2,1).value=from+' to '+to+'   ·   Printed '+new Date().toLocaleString('en-PH');ws.getCell(2,1).font={size:9,name:'Arial',color:{argb:'FF555555'}};};
+  const setup=(ws,lastCol)=>{ws.pageSetup={paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:0.25,right:0.25,top:0.4,bottom:0.4,header:0.2,footer:0.2},printTitlesRow:'4:4',horizontalCentered:true};
+    ws.headerFooter={oddFooter:'&L&8Oniisan Monthly Sales&R&8Page &P of &N'};ws.views=[{state:'frozen',ySplit:4,xSplit:1}];};
+  const body=(ws,r1,r2,moneyCols)=>{for(let r=r1;r<=r2;r++){const row=ws.getRow(r);row.eachCell({includeEmpty:true},(c,ci)=>{c.border=border;c.font=Object.assign({name:'Arial',size:9},c.font&&c.font.bold?{bold:true}:{} ,c.font&&c.font.color?{color:c.font.color}:{});if(moneyCols.includes(ci))c.numFmt=MONEY;});if((r-r1)%2===1)row.eachCell({includeEmpty:true},c=>{if(!c.fill||c.fill.pattern!=='solid')c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF4F6F8'}};});}};
+  const L=i=>{let s='';i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26);}return s;}; // 0-based index → column letter
+
+  // ── Sheet 1: Daily Breakdown ──
+  const ws=wb.addWorksheet('Daily Breakdown');
+  const H=['Date','Day','Orders','Gross','Cash','GCash','Maya','GoTyme','FoodPanda','GrabFood','Grab Dine Out','Oniisan Voucher','Card','Discount','VAT','Expenses','SM Rental','NET SALES','Cash on Hand (declared)','Variance','Status','Closed by','Voids','Void ₱'];
+  title(ws,'Monthly Sales Report (Daily Breakdown)',H.length);
+  ws.getRow(4).values=H;head(ws,4);
+  rows.forEach((r,i)=>{
+    const cash=typeof sumPM==='function'?sumPM(r.dayTxns||[],'cash'):0;
+    const v=r.variance;const st=v==null?'':v===0?'EXACT':v>0?'OVER':'SHORT';
+    const dt=new Date(r.dk+'T00:00:00');
+    ws.getRow(5+i).values=[dt,dt.toLocaleDateString('en-PH',{weekday:'short'}),n(r.txns),n(r.gross),n(cash),n(r.gcash),n(r.maya),n(r.gotyme),n(r.foodpanda),n(r.grabfood),n(r.grabdineout),n(r.voucher),n(r.card),n(r.discount),n(r.vat),n(r.expenses),n(r.smRental&&r.smRental.amount),n(r.net),r.cashDecl?n(r.cashDecl.declared_amount):null,v==null?null:n(v),st,(r.cashDecl&&r.cashDecl.declared_by)||'',n(r.voidN),n(r.voidAmt)];
+    ws.getCell(5+i,1).numFmt='yyyy-mm-dd';
+    if(st==='SHORT')ws.getCell(5+i,21).font={bold:true,color:{argb:'FFC0392B'}};
+    ws.getCell(5+i,18).font={bold:true};
+  });
+  const last=4+rows.length,tr=last+1;
+  const tot=ws.getRow(tr);tot.getCell(1).value='TOTAL';tot.getCell(2).value=rows.length+' days';
+  [3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,23,24].forEach(ci=>{const col=L(ci-1);tot.getCell(ci).value={formula:`SUM(${col}5:${col}${last})`};});
+  body(ws,5,tr,[4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,24]);
+  tot.eachCell({includeEmpty:true},c=>{c.font={bold:true,name:'Arial',size:9,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFC0392B'}};});
+  ws.getCell(tr+2,1).value='NET SALES = Gross − GCash − Maya − GoTyme − FoodPanda − GrabFood − Grab Dine Out − Voucher − Card − Discount − VAT − Expenses − SM Rental. Voided orders are NOT included in Gross / Net.';
+  ws.getCell(tr+2,1).font={italic:true,size:8,name:'Arial',color:{argb:'FF555555'}};
+  // summary box
+  const sum=[['Gross',4],['Cash',5],['GCash',6],['Maya',7],['Card',13],['Grab (Food + Dine Out)',[10,11]],['Discount',14],['VAT',15],['Expenses',16],['SM Rental',17],['NET SALES',18],['Cash on Hand declared',19]];
+  let sr=tr+4;ws.getCell(sr,1).value='SUMMARY';ws.getCell(sr,1).font={bold:true,name:'Arial',size:11};
+  sum.forEach(([lab,ci],k)=>{const r=sr+1+k;ws.getCell(r,1).value=lab;ws.mergeCells(r,1,r,3);const f=Array.isArray(ci)?ci.map(c=>`${L(c-1)}${tr}`).join('+'):`${L(ci-1)}${tr}`;ws.getCell(r,4).value={formula:f};ws.getCell(r,4).numFmt=MONEY;[1,4].forEach(c=>{ws.getCell(r,c).border=border;ws.getCell(r,c).font={name:'Arial',size:9,bold:lab==='NET SALES'};});});
+  const sh=sr+1+sum.length;ws.getCell(sh,1).value='Total shortages';ws.mergeCells(sh,1,sh,3);ws.getCell(sh,4).value={formula:`-SUMIF(T5:T${last},"<0")`};ws.getCell(sh,4).numFmt=MONEY;[1,4].forEach(c=>{ws.getCell(sh,c).border=border;ws.getCell(sh,c).font={name:'Arial',size:9,bold:true,color:{argb:'FFC0392B'}};});
+  ws.columns.forEach((c,i)=>{c.width=i===0?11:i===1?6:i===2?7:i===20?8:i===21?16:i===22?6:12;});
+  setup(ws,H.length);
+
+  // ── Sheet 2: Expenses (itemized) ──
+  const exps=(d.exps||[]).filter(e=>e.date_key>=from&&e.date_key<=to).sort((a,b)=>a.date_key<b.date_key?-1:1);
+  const we=wb.addWorksheet('Expenses');
+  title(we,'Expenses (itemized)',6);
+  we.getRow(4).values=['Date','Category','Description','Entered by','VAT','Amount'];head(we,4);
+  exps.forEach((e,i)=>{we.getRow(5+i).values=[e.date_key,e.category||'',e.description||'',e.entered_by||'',n(e.vat_amount),n(e.amount)];});
+  const eLast=4+exps.length,eT=eLast+1;
+  we.getCell(eT,1).value='TOTAL ('+exps.length+' items)';we.getCell(eT,5).value={formula:`SUM(E5:E${Math.max(eLast,5)})`};we.getCell(eT,6).value={formula:`SUM(F5:F${Math.max(eLast,5)})`};
+  body(we,5,eT,[5,6]);we.getRow(eT).eachCell({includeEmpty:true},c=>{c.font={bold:true,name:'Arial',size:9,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFC0392B'}};});
+  const cats=[...new Set(exps.map(e=>e.category||'Other'))].sort();
+  let cr=eT+2;we.getCell(cr,1).value='PER CATEGORY';we.getCell(cr,1).font={bold:true,name:'Arial',size:11};
+  cats.forEach((c,k)=>{const r=cr+1+k;we.getCell(r,2).value=c;we.getCell(r,6).value={formula:`SUMIF(B5:B${Math.max(eLast,5)},B${r},F5:F${Math.max(eLast,5)})`};we.getCell(r,6).numFmt=MONEY;[2,6].forEach(ci=>{we.getCell(r,ci).border=border;we.getCell(r,ci).font={name:'Arial',size:9};});});
+  we.columns=[{width:11},{width:22},{width:38},{width:18},{width:10},{width:12}];setup(we,6);
+
+  // ── Sheet 3: Cashless Details (every non-cash payment) ──
+  const wc=wb.addWorksheet('Cashless Details');
+  title(wc,'Cashless payments (GCash, Maya, Card, Grab, Voucher…)',7);
+  wc.getRow(4).values=['Date','Time','OR #','Payment','Amount','Card / Ref','Cashier'];head(wc,4);
+  const pms=['gcash','maya','gotyme','card','foodpanda','grabfood','grabdineout','voucher'];
+  const cl=[];rows.forEach(r=>(r.dayTxns||[]).forEach(t=>{pms.forEach(pm=>{const a=typeof pmAmt==='function'?pmAmt(t,pm):0;if(a>0)cl.push([r.dk,new Date(t.ts).toLocaleTimeString('en-PH',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit'}),t.or_num||'',pm.toUpperCase(),n(a),pm==='card'?((t.card_type||'')+' '+(t.card_last4?'•'+t.card_last4:'')).trim():(t.grab_ref||t.voucher_code||''),t.cashier_name||'']);});}));
+  cl.forEach((v,i)=>{wc.getRow(5+i).values=v;});
+  const cLast=4+cl.length,cT=cLast+1;wc.getCell(cT,1).value='TOTAL ('+cl.length+')';wc.getCell(cT,5).value={formula:`SUM(E5:E${Math.max(cLast,5)})`};
+  body(wc,5,cT,[5]);wc.getRow(cT).eachCell({includeEmpty:true},c=>{c.font={bold:true,name:'Arial',size:9,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFC0392B'}};});
+  wc.columns=[{width:11},{width:9},{width:11},{width:13},{width:12},{width:20},{width:20}];setup(wc,7);
+
+  // ── Sheet 4: Voids ──
+  const vd=(window.__monthlyVoids||[]).filter(t=>{const k=manilaDateKey(t.ts);return k>=from&&k<=to;});
+  const wv=wb.addWorksheet('Voids');
+  title(wv,'Voided orders (hindi kasama sa Gross / Net)',7);
+  wv.getRow(4).values=['Date','Time','OR #','Amount','Cashier','Voided by','Reason'];head(wv,4);
+  vd.forEach((t,i)=>{wv.getRow(5+i).values=[manilaDateKey(t.ts),new Date(t.ts).toLocaleTimeString('en-PH',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit'}),t.or_num||'',n(t.total),t.cashier_name||'',t.voided_by||'',t.void_reason||''];});
+  const vLast=4+vd.length,vT=vLast+1;wv.getCell(vT,1).value='TOTAL ('+vd.length+')';wv.getCell(vT,4).value={formula:`SUM(D5:D${Math.max(vLast,5)})`};
+  body(wv,5,vT,[4]);wv.getRow(vT).eachCell({includeEmpty:true},c=>{c.font={bold:true,name:'Arial',size:9,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFC0392B'}};});
+  wv.columns=[{width:11},{width:9},{width:11},{width:12},{width:20},{width:20},{width:36}];setup(wv,7);
+
+  const buf=await wb.xlsx.writeBuffer();
+  const blob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`Oniisan-Monthly-Sales-${from}-to-${to}.xlsx`;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);
+  showToast(forPrint?'📥 Na-download ang Excel. Buksan at i-Print (naka-landscape na, kasya sa isang page ang lapad).':'📥 Na-download ang Excel!');
+  }catch(e){console.error(e);showToast('Hindi nagawa ang Excel: '+(e&&e.message||e));}
+  finally{setLoading(false);}
 }
 
 async function downloadMonthlyExcel(mk){
