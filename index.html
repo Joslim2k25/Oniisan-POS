@@ -5420,7 +5420,7 @@ async function renderMonthly(monthKey){
       <select class="inp" style="width:180px" onchange="renderMonthly(this.value)">
         ${months.map(m=>`<option value="${m.val}"${m.val===mk?'selected':''}>${m.label}</option>`).join('')}
       </select>
-      <button onclick="printMonthlyReport()" style="padding:8px 14px;background:#1a5fa8;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">🖨️ Print</button>
+      <button onclick="printMonthlyReport('${mk}')" style="padding:8px 14px;background:#1a5fa8;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">🖨️ Print</button>
       <button onclick="showDiscountIdLog('${mk}')" style="padding:8px 14px;background:var(--gold);color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">🪪 Discount ID Log</button>
       <button onclick="downloadMonthlyExcel('${mk}')" style="padding:8px 14px;background:var(--green);color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">📥 Download Excel</button>
     </div>
@@ -6456,12 +6456,72 @@ async function deleteHoliday(id,name){
   showToast('Deleted.');renderHolidays();
 }
 
-function printMonthlyReport(){
-  const from=prompt('Print from date (YYYY-MM-DD):', getTodayKey().slice(0,8)+'01');
-  if(!from)return;
-  const to=prompt('Print to date (YYYY-MM-DD):', getTodayKey());
-  if(!to)return;
-  window.print();
+// Printable Monthly Report: opens a clean white A4-landscape page (not the dark screen) so all columns fit on paper.
+// Uses the rows already loaded by renderMonthly for the month on screen; the from/to range picks the days to print.
+function printMonthlyReport(mk){
+  mk=mk||getTodayKey().slice(0,7);
+  const all=window.__monthlyRows||[];
+  if(!all.length){showToast('Walang data para sa buwang ito.');return;}
+  const lastDay=new Date(+mk.split('-')[0],+mk.split('-')[1],0).getDate();
+  const first=mk+'-01',last=mk+'-'+String(lastDay).padStart(2,'0');
+  let from=prompt('Print from date (YYYY-MM-DD):',first);if(!from)return;
+  let to=prompt('Print to date (YYYY-MM-DD):',last);if(!to)return;
+  from=from.trim();to=to.trim();
+  if(from<first||to>last){showToast('⚠️ '+mk+' lang ang laman ng report na ito. Para sa ibang buwan, piliin muna ang buwan sa itaas.');}
+  const rows=all.filter(r=>r.dk>=from&&r.dk<=to);
+  if(!rows.length){showToast('Walang benta sa napiling petsa.');return;}
+  const n2=v=>Number(v||0).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const cell=v=>v?n2(v):'—';
+  const neg=v=>v?'-'+n2(v):'—';
+  const cols=[
+    {k:'gross',h:'Gross',f:cell,always:true},
+    {k:'gcash',h:'GCash',f:cell},{k:'maya',h:'Maya',f:cell},{k:'gotyme',h:'GoTyme',f:cell},
+    {k:'foodpanda',h:'FoodPanda',f:cell},{k:'grabfood',h:'GrabFood',f:cell},{k:'grabdineout',h:'Grab Dine Out',f:cell},
+    {k:'voucher',h:'Voucher',f:cell},{k:'card',h:'Card',f:cell},
+    {k:'discount',h:'Discount',f:neg},{k:'vat',h:'VAT',f:neg},{k:'expenses',h:'Expenses',f:neg},
+    {k:'sm',h:'SM Rental',f:neg},
+    {k:'net',h:'NET SALES',f:cell,always:true,b:true},
+  ];
+  const val=(r,k)=>k==='sm'?((r.smRental&&r.smRental.amount)||0):(r[k]||0);
+  const tot={};cols.forEach(c=>tot[c.k]=rows.reduce((s,r)=>s+val(r,c.k),0));
+  const show=cols.filter(c=>c.always||rows.some(r=>val(r,c.k)!==0)); // hide payment types with no sales in this range
+  const tTx=rows.reduce((s,r)=>s+(r.txns||0),0),tVn=rows.reduce((s,r)=>s+(r.voidN||0),0),tVa=rows.reduce((s,r)=>s+(r.voidAmt||0),0);
+  const tDecl=rows.reduce((s,r)=>s+(r.cashDecl?Number(r.cashDecl.declared_amount)||0:0),0);
+  const status=r=>r.variance===null?'—':r.variance===0?'EXACT':r.variance>0?'OVER '+n2(r.variance):'SHORT '+n2(Math.abs(r.variance));
+  const dayLbl=dk=>{const d=new Date(dk+'T00:00:00');return dk.slice(5)+' '+d.toLocaleDateString('en-PH',{weekday:'short'});};
+  const title=new Date(mk+'-01T00:00:00').toLocaleDateString('en-PH',{month:'long',year:'numeric'});
+  const body=rows.map(r=>`<tr><td class="l">${dayLbl(r.dk)}</td><td>${r.txns}</td>${show.map(c=>`<td class="${c.b?'b':''}">${c.f(val(r,c.k))}</td>`).join('')}<td>${r.voidN?r.voidN+' / '+n2(r.voidAmt):'—'}</td><td>${r.cashDecl?n2(r.cashDecl.declared_amount):'—'}</td><td class="${r.variance<0?'short':''}">${status(r)}</td><td class="l">${escHtml((r.cashDecl&&r.cashDecl.declared_by)||'')}</td></tr>`).join('');
+  const foot=`<tr><td class="l">TOTAL</td><td>${tTx}</td>${show.map(c=>`<td>${c.f(tot[c.k])}</td>`).join('')}<td>${tVn?tVn+' / '+n2(tVa):'—'}</td><td>${n2(tDecl)}</td><td colspan="2"></td></tr>`;
+  const sumBox=(l,v)=>`<div class="m"><div class="mv">₱${n2(v)}</div><div class="ml">${l}</div></div>`;
+  const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Monthly Report ${from} to ${to}</title><style>
+@page{size:A4 landscape;margin:8mm}
+*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font-family:Arial,Helvetica,sans-serif;color:#000;background:#fff;margin:0;padding:10px}
+h1{font-size:16px;margin:0}.sub{font-size:11px;color:#444;margin:2px 0 8px}
+.sum{display:flex;gap:8px;margin-bottom:8px}.m{flex:1;border:1px solid #999;border-radius:4px;padding:5px 8px}.mv{font-size:13px;font-weight:800}.ml{font-size:9px;color:#555;text-transform:uppercase}
+table{width:100%;border-collapse:collapse;font-size:8.5px;table-layout:auto}
+th,td{border:1px solid #999;padding:3px 4px;text-align:right;white-space:nowrap}
+th{background:#e5e5e5;font-weight:800}td.l,th.l{text-align:left}td.b{font-weight:800}td.short{font-weight:800;color:#b00}
+tbody tr:nth-child(even) td{background:#f6f6f6}
+tfoot td{font-weight:900;background:#ddd;border-top:2px solid #000}
+thead{display:table-header-group}tfoot{display:table-footer-group}tr{page-break-inside:avoid}
+.note{font-size:8.5px;color:#444;margin-top:6px}.sign{display:flex;gap:40px;margin-top:22px;font-size:10px}.sign div{flex:1;border-top:1px solid #000;padding-top:3px;text-align:center}
+.bar{margin-bottom:8px}.bar button{padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer}
+@media print{.bar{display:none}body{padding:0}}
+</style></head><body>
+<div class="bar"><button onclick="window.print()">🖨️ Print</button> <button onclick="window.close()">Close</button></div>
+<h1>Oniisan Tempura – SM Bicutan · Monthly Sales Report</h1>
+<div class="sub">${title} · ${from} to ${to} · ${rows.length} araw · Printed ${new Date().toLocaleString('en-PH',{timeZone:'Asia/Manila'})}</div>
+<div class="sum">${sumBox('Gross',tot.gross)}${sumBox('Expenses',tot.expenses)}${sumBox('SM Rental',tot.sm)}${sumBox('Net Sales',tot.net)}<div class="m"><div class="mv">${tTx}</div><div class="ml">Orders</div></div></div>
+<table><thead><tr><th class="l">Date</th><th>Orders</th>${show.map(c=>`<th>${c.h}</th>`).join('')}<th>Voids</th><th>Cash Declared</th><th>Status</th><th class="l">Closed by</th></tr></thead>
+<tbody>${body}</tbody><tfoot>${foot}</tfoot></table>
+<div class="note">NET SALES = Gross − Cashless − Discount − VAT − Expenses − SM Rental. Voided orders are not included in Gross / Net. Payment columns with no sales in this range are hidden.</div>
+<div class="sign"><div>Prepared by</div><div>Checked by</div><div>Approved by</div></div>
+<scr`+`ipt>window.onload=function(){setTimeout(function(){window.print();},300);}</scr`+`ipt>
+</body></html>`;
+  const w=window.open('','_blank');
+  if(!w){showToast('⚠️ Na-block ang print window. Payagan ang pop-ups para sa site na ito.');return;}
+  w.document.open();w.document.write(html);w.document.close();
 }
 
 async function downloadMonthlyExcel(mk){
