@@ -6528,7 +6528,7 @@ async function exportMonthlyXlsx(forPrint){
   const head=(ws,rowNo)=>{const r=ws.getRow(rowNo);r.eachCell(c=>{c.font={bold:true,color:{argb:'FFFFFFFF'},name:'Arial',size:9};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1A1A2E'}};c.alignment={horizontal:'center',vertical:'middle',wrapText:true};c.border=border;});r.height=28;};
   const title=(ws,t,cols)=>{ws.mergeCells(1,1,1,cols);ws.getCell(1,1).value='Oniisan Tempura · SM Bicutan — '+t;ws.getCell(1,1).font={bold:true,size:13,name:'Arial'};
     ws.mergeCells(2,1,2,cols);ws.getCell(2,1).value=from+' to '+to+'   ·   Printed '+new Date().toLocaleString('en-PH');ws.getCell(2,1).font={size:9,name:'Arial',color:{argb:'FF555555'}};};
-  const setup=(ws,lastCol)=>{ws.pageSetup={paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:0.25,right:0.25,top:0.4,bottom:0.4,header:0.2,footer:0.2},printTitlesRow:'4:4',horizontalCentered:true};
+  const setup=(ws,lastCol,onePage)=>{ws.pageSetup={paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:onePage?1:0,margins:{left:0.25,right:0.25,top:0.4,bottom:0.4,header:0.2,footer:0.2},printTitlesRow:'4:4',horizontalCentered:true};
     ws.headerFooter={oddFooter:'&L&8Oniisan Monthly Sales&R&8Page &P of &N'};ws.views=[{state:'frozen',ySplit:4,xSplit:1}];};
   const body=(ws,r1,r2,moneyCols)=>{for(let r=r1;r<=r2;r++){const row=ws.getRow(r);row.eachCell({includeEmpty:true},(c,ci)=>{c.border=border;c.font=Object.assign({name:'Arial',size:9},c.font&&c.font.bold?{bold:true}:{} ,c.font&&c.font.color?{color:c.font.color}:{});if(moneyCols.includes(ci))c.numFmt=MONEY;});if((r-r1)%2===1)row.eachCell({includeEmpty:true},c=>{if(!c.fill||c.fill.pattern!=='solid')c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF4F6F8'}};});}};
   const L=i=>{let s='';i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26);}return s;}; // 0-based index → column letter
@@ -6561,7 +6561,7 @@ async function exportMonthlyXlsx(forPrint){
   const sh=sr+1+sum.length;ws.getCell(sh,1).value='Total shortages';ws.mergeCells(sh,1,sh,3);ws.getCell(sh,4).value={formula:`-SUMIF(T5:T${last},"<0")`};ws.getCell(sh,4).numFmt=MONEY;[1,4].forEach(c=>{ws.getCell(sh,c).border=border;ws.getCell(sh,c).font={name:'Arial',size:9,bold:true,color:{argb:'FFC0392B'}};});
   ws.columns.forEach((c,i)=>{c.width=i===0?11:i===1?6:i===2?7:i===20?8:i===21?16:i===22?6:i===24?13:i===25?28:12;});
   for(let r=5;r<=last;r++){ws.getCell(r,25).alignment={horizontal:'center'};ws.getCell(r,26).alignment={wrapText:true};if(ws.getCell(r,25).value)ws.getCell(r,25).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFD5F5E3'}};}
-  setup(ws,H.length);
+  setup(ws,H.length,true); // Daily Breakdown always prints on ONE page
 
   // ── Sheet 2: Expenses (itemized) ──
   const exps=(d.exps||[]).filter(e=>e.date_key>=from&&e.date_key<=to).sort((a,b)=>a.date_key<b.date_key?-1:1);
