@@ -6535,14 +6535,14 @@ async function exportMonthlyXlsx(forPrint){
 
   // ── Sheet 1: Daily Breakdown ──
   const ws=wb.addWorksheet('Daily Breakdown');
-  const H=['Date','Day','Orders','Gross','Cash','GCash','Maya','GoTyme','FoodPanda','GrabFood','Grab Dine Out','Oniisan Voucher','Card','Discount','VAT','Expenses','SM Rental','NET SALES','Cash on Hand (declared)','Variance','Status','Closed by','Voids','Void ₱'];
+  const H=['Date','Day','Orders','Gross','Cash','GCash','Maya','GoTyme','FoodPanda','GrabFood','Grab Dine Out','Oniisan Voucher','Card','Discount','VAT','Expenses','SM Rental','NET SALES','Cash on Hand (declared)','Variance','Status','Closed by','Voids','Void ₱','Bank Deposited?','Notes'];
   title(ws,'Monthly Sales Report (Daily Breakdown)',H.length);
   ws.getRow(4).values=H;head(ws,4);
   rows.forEach((r,i)=>{
     const cash=typeof sumPM==='function'?sumPM(r.dayTxns||[],'cash'):0;
     const v=r.variance;const st=v==null?'':v===0?'EXACT':v>0?'OVER':'SHORT';
     const dt=new Date(r.dk+'T00:00:00');
-    ws.getRow(5+i).values=[dt,dt.toLocaleDateString('en-PH',{weekday:'short'}),n(r.txns),n(r.gross),n(cash),n(r.gcash),n(r.maya),n(r.gotyme),n(r.foodpanda),n(r.grabfood),n(r.grabdineout),n(r.voucher),n(r.card),n(r.discount),n(r.vat),n(r.expenses),n(r.smRental&&r.smRental.amount),n(r.net),r.cashDecl?n(r.cashDecl.declared_amount):null,v==null?null:n(v),st,(r.cashDecl&&r.cashDecl.declared_by)||'',n(r.voidN),n(r.voidAmt)];
+    ws.getRow(5+i).values=[dt,dt.toLocaleDateString('en-PH',{weekday:'short'}),n(r.txns),n(r.gross),n(cash),n(r.gcash),n(r.maya),n(r.gotyme),n(r.foodpanda),n(r.grabfood),n(r.grabdineout),n(r.voucher),n(r.card),n(r.discount),n(r.vat),n(r.expenses),n(r.smRental&&r.smRental.amount),n(r.net),r.cashDecl?n(r.cashDecl.declared_amount):null,v==null?null:n(v),st,(r.cashDecl&&r.cashDecl.declared_by)||'',n(r.voidN),n(r.voidAmt),(r.cashDecl&&r.cashDecl.bank_deposited)?'✅ Deposited':'',''];
     ws.getCell(5+i,1).numFmt='yyyy-mm-dd';
     if(st==='SHORT')ws.getCell(5+i,21).font={bold:true,color:{argb:'FFC0392B'}};
     ws.getCell(5+i,18).font={bold:true};
@@ -6559,7 +6559,8 @@ async function exportMonthlyXlsx(forPrint){
   let sr=tr+4;ws.getCell(sr,1).value='SUMMARY';ws.getCell(sr,1).font={bold:true,name:'Arial',size:11};
   sum.forEach(([lab,ci],k)=>{const r=sr+1+k;ws.getCell(r,1).value=lab;ws.mergeCells(r,1,r,3);const f=Array.isArray(ci)?ci.map(c=>`${L(c-1)}${tr}`).join('+'):`${L(ci-1)}${tr}`;ws.getCell(r,4).value={formula:f};ws.getCell(r,4).numFmt=MONEY;[1,4].forEach(c=>{ws.getCell(r,c).border=border;ws.getCell(r,c).font={name:'Arial',size:9,bold:lab==='NET SALES'};});});
   const sh=sr+1+sum.length;ws.getCell(sh,1).value='Total shortages';ws.mergeCells(sh,1,sh,3);ws.getCell(sh,4).value={formula:`-SUMIF(T5:T${last},"<0")`};ws.getCell(sh,4).numFmt=MONEY;[1,4].forEach(c=>{ws.getCell(sh,c).border=border;ws.getCell(sh,c).font={name:'Arial',size:9,bold:true,color:{argb:'FFC0392B'}};});
-  ws.columns.forEach((c,i)=>{c.width=i===0?11:i===1?6:i===2?7:i===20?8:i===21?16:i===22?6:12;});
+  ws.columns.forEach((c,i)=>{c.width=i===0?11:i===1?6:i===2?7:i===20?8:i===21?16:i===22?6:i===24?13:i===25?28:12;});
+  for(let r=5;r<=last;r++){ws.getCell(r,25).alignment={horizontal:'center'};ws.getCell(r,26).alignment={wrapText:true};if(ws.getCell(r,25).value)ws.getCell(r,25).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFD5F5E3'}};}
   setup(ws,H.length);
 
   // ── Sheet 2: Expenses (itemized) ──
