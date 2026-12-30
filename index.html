@@ -376,6 +376,7 @@ html.print-receipt80 #printReceiptContent *{color:#000!important;border-color:#0
 .loyalty-member-stat-val{font-size:18px;font-weight:900}
 .loyalty-member-stat-lbl{font-size:9px;opacity:.8;margin-top:2px}
 .loyalty-nav-btn{background:linear-gradient(135deg,#c0392b,#c8900a);color:#fff;border:none;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit}
+input[data-pin]{-webkit-text-security:disc;text-security:disc}
 </style>
 </head>
 <body>
@@ -407,7 +408,7 @@ html.print-receipt80 #printReceiptContent *{color:#000!important;border-color:#0
       <div id="pinSection" style="display:none">
         <div style="font-size:11px;font-weight:800;letter-spacing:1.5px;color:var(--muted);margin-bottom:8px" id="pinSectionLabel">ENTER PIN</div>
         <div style="display:flex;gap:8px">
-          <input id="unifiedPinInput" type="password" autocomplete="new-password" data-lpignore="true" data-form-type="other" maxlength="4" placeholder="● ● ● ●"
+          <input data-pin="1" inputmode="numeric" id="unifiedPinInput" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other" maxlength="4" placeholder="● ● ● ●"
             style="flex:1;padding:12px 16px;border:2px solid var(--border);border-radius:10px;font-size:22px;font-weight:800;letter-spacing:8px;text-align:center;outline:none;font-family:inherit"
             oninput="this.value=this.value.replace(/\D/g,'');if(this.value.length===4)checkUnifiedPin()"
             onkeydown="if(event.key==='Enter')checkUnifiedPin()"
@@ -1136,7 +1137,7 @@ html.print-receipt80 #printReceiptContent *{color:#000!important;border-color:#0
         <option value="owner">Owner</option>
       </select>
     </div>
-    <div class="input-group"><div class="input-label">4-digit PIN</div><input class="inp" id="empModalPin" type="password" autocomplete="new-password" data-lpignore="true" data-form-type="other" placeholder="e.g. 1234" maxlength="4"/></div>
+    <div class="input-group"><div class="input-label">4-digit PIN</div><input data-pin="1" inputmode="numeric" class="inp" id="empModalPin" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other" placeholder="e.g. 1234" maxlength="4"/></div>
     <div class="input-group"><div class="input-label">Shift Start Time (default — gagamitin kung walang schedule sa araw na iyon)</div><input class="inp" id="empModalShiftStart" type="time" value="09:00"/></div>
     <div class="input-group"><label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700"><input type="checkbox" id="empModalIncludeSched" checked/> Isama sa Weekly Schedule (naka-schedule sa operations)</label></div>
     <div class="input-group">
@@ -2026,7 +2027,7 @@ function askPosPin(){
     m.innerHTML=`<div style="background:#fff;border-radius:16px;padding:22px;width:100%;max-width:320px;text-align:center">
       <div style="font-size:16px;font-weight:800;margin-bottom:4px">POS PIN</div>
       <div style="font-size:12px;color:#777;margin-bottom:12px">${emp.name} — ilagay ang POS PIN (hindi ang personal PIN)</div>
-      <input id="posPinInp" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" style="width:100%;font-size:26px;letter-spacing:10px;text-align:center;padding:10px;border:2px solid #ddd;border-radius:10px">
+      <input data-pin="1" id="posPinInp" type="text" inputmode="numeric" maxlength="4" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" style="width:100%;font-size:26px;letter-spacing:10px;text-align:center;padding:10px;border:2px solid #ddd;border-radius:10px">
       <div id="posPinErr" style="color:#c0392b;font-size:12px;min-height:18px;margin:8px 0"></div>
       <div style="display:flex;gap:8px"><button id="posPinCancel" style="flex:1;padding:11px;background:#eee;border:none;border-radius:10px;font-weight:700">Cancel</button>
       <button id="posPinOk" style="flex:1;padding:11px;background:#1a1a1a;color:#fff;border:none;border-radius:10px;font-weight:800">OK</button></div></div>`;
@@ -4684,7 +4685,7 @@ async function voidTransaction(id, orNum){
       <option>Iba pa</option>
     </select>
     <input id="voidReasonNote" type="text" maxlength="120" placeholder="Dagdag na detalye (kung kailangan)" style="width:100%;padding:10px;font-size:13px;border:2px solid #e2e8f0;border-radius:10px;margin-bottom:8px;box-sizing:border-box"/>
-    <input type="password" autocomplete="new-password" data-lpignore="true" data-form-type="other" inputmode="numeric" maxlength="8" id="voidApprovalPin" placeholder="PIN ng Manager" style="width:100%;padding:12px;font-size:20px;text-align:center;letter-spacing:6px;border:2px solid #e2e8f0;border-radius:10px;margin-bottom:6px;box-sizing:border-box"/>
+    <input data-pin="1" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other" inputmode="numeric" maxlength="8" id="voidApprovalPin" placeholder="PIN ng Manager" style="width:100%;padding:12px;font-size:20px;text-align:center;letter-spacing:6px;border:2px solid #e2e8f0;border-radius:10px;margin-bottom:6px;box-sizing:border-box"/>
     <div id="voidApprovalError" style="color:var(--red);font-size:11px;font-weight:700;min-height:16px;margin-bottom:8px"></div>
     <div style="display:flex;gap:8px">
       <button onclick="document.getElementById('voidApprovalOverlay').remove()" style="flex:1;padding:11px;background:#f1f5f9;border:none;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer">Cancel</button>
@@ -8988,7 +8989,7 @@ function promptManagerApprovalForDiscount(pendingDiscType){
     <div style="font-size:36px;margin-bottom:6px">🔒</div>
     <div style="font-size:15px;font-weight:900;color:#1a1a1a;margin-bottom:4px">Manager/Supervisor Approval</div>
     <div style="font-size:11px;color:var(--muted);margin-bottom:14px">Kailangan ng Approval PIN (6 digit) bago mag-apply ng discount.</div>
-    <input type="password" autocomplete="new-password" data-lpignore="true" data-form-type="other" inputmode="numeric" maxlength="6" id="mgrApprovalPin" placeholder="Approval PIN" autofocus
+    <input data-pin="1" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other" inputmode="numeric" maxlength="6" id="mgrApprovalPin" placeholder="Approval PIN" autofocus
       style="width:100%;padding:12px;font-size:20px;text-align:center;letter-spacing:8px;border:2px solid #e2e8f0;border-radius:10px;margin-bottom:6px;box-sizing:border-box"/>
     <div id="mgrApprovalError" style="color:var(--red);font-size:11px;font-weight:700;min-height:16px;margin-bottom:8px"></div>
     <div style="display:flex;gap:8px">
@@ -10028,12 +10029,11 @@ async function onlineOrderCharged(txn){
 </script>
 <script>
 // PINs must never be remembered by the tablet: block the browser's "save password" / autofill on every PIN box.
-(function(){function lock(el){if(!el||el.type!=='password')return;el.setAttribute('autocomplete','new-password');el.setAttribute('data-lpignore','true');
-}
+(function(){function lock(el){if(!el||el.tagName!=='INPUT')return;if(el.type==='password'){el.type='text';el.setAttribute('data-pin','1');}if(!el.hasAttribute('data-pin'))return;el.setAttribute('autocomplete','off');el.setAttribute('data-lpignore','true');}
  document.addEventListener('focusin',e=>lock(e.target),true);
- new MutationObserver(()=>document.querySelectorAll('input[type=password]').forEach(lock)).observe(document.documentElement,{childList:true,subtree:true});
- document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll('input[type=password]').forEach(lock));
- window.addEventListener('pagehide',()=>document.querySelectorAll('input[type=password]').forEach(el=>el.value=''));})();
+ new MutationObserver(()=>document.querySelectorAll('input[data-pin],input[type=password]').forEach(lock)).observe(document.documentElement,{childList:true,subtree:true});
+ document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll('input[data-pin],input[type=password]').forEach(lock));
+ window.addEventListener('pagehide',()=>document.querySelectorAll('input[data-pin],input[type=password]').forEach(el=>el.value=''));})();
 </script>
 </body>
 </html>
