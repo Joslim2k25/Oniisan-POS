@@ -136,7 +136,7 @@ body{font-family:'Segoe UI',sans-serif;background:#111;color:#fff;min-height:100
   <div id="kLogin" style="display:none;flex-direction:column;gap:10px;width:min(320px,90vw)">
     <div style="font-size:13px;opacity:.8">Kitchen staff o manager lang. Piliin ang pangalan mo at ilagay ang PIN.</div>
     <select id="kLoginEmp" style="padding:12px;border-radius:10px;font-size:15px"></select>
-    <input id="kLoginPin" type="text" data-pin="1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" style="-webkit-text-security:disc;" inputmode="numeric" maxlength="6" placeholder="PIN" style="padding:12px;border-radius:10px;font-size:18px;text-align:center;letter-spacing:6px" onkeydown="if(event.key==='Enter')kitchenLogin()"/>
+    <input id="kLoginPin" type="text" data-pin="1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" inputmode="numeric" maxlength="6" placeholder="PIN" style="-webkit-text-security:disc;padding:12px;border-radius:10px;font-size:18px;text-align:center;letter-spacing:6px" onkeydown="if(event.key==='Enter')kitchenLogin()"/>
     <button onclick="kitchenLogin()" style="background:#27ae60;color:#fff;border:none;border-radius:10px;padding:12px;font-size:15px;font-weight:800;cursor:pointer">🍳 Buksan ang Kitchen</button>
     <div id="kLoginErr" style="color:#ff7675;font-size:13px;min-height:16px"></div>
   </div>
