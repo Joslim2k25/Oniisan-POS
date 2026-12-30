@@ -1,0 +1,17 @@
+{
+  "name": "Oniisan POS",
+  "short_name": "Oniisan POS",
+  "description": "Oniisan Tempura POS – SM Bicutan",
+  "start_url": "/?app=1",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1a1a2e",
+  "theme_color": "#c0392b",
+  "icons": [
+    {"src": "/img/pos-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/img/pos-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "/img/pos-icon-192-maskable.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
+    {"src": "/img/pos-icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
