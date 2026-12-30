@@ -6096,7 +6096,7 @@ function renderPayslipList(){
   if(!list.length){el.innerHTML='<div style="text-align:center;color:#bbb;padding:20px">Walang naka-save na payslip.</div>';return;}
   el.innerHTML=`<div style="overflow-x:auto"><table class="tbl"><tr><th>Empleyado</th><th>Cut-off</th><th class="num">Araw</th><th class="num">Basic</th><th class="num">OT</th><th class="num">Holiday</th><th class="num">Gross</th><th class="num">Bawas</th><th class="num">Net</th><th></th></tr>
   ${list.map(r=>`<tr><td>${psEsc(r.emp_name)}</td><td style="white-space:nowrap">${r.period_start} → ${r.period_end}</td><td class="num">${+r.days_worked||0}</td><td class="num">${fmt(r.basic_pay)}</td><td class="num">${fmt(r.ot_pay)}</td><td class="num">${fmt(r.holiday_pay)}</td><td class="num">${fmt(r.gross_pay)}</td><td class="num re">-${fmt(r.total_deduction)}</td><td class="num" style="font-weight:800">${fmt(r.net_pay)}</td>
-    <td><button class="btn-sm" onclick="psReprint('${psEsc(r.id)}')">🖨️ Payslip</button></td></tr>`).join('')}
+    <td><button class="btn-sm" onclick="psReprint('${psEsc(r.id)}')">🖨️ Payslip</button>${isLockedPeriod(r.period_end)?' 🔒':` <button class="btn-sm" onclick="psEditSaved('${psEsc(r.id)}')">✏️ Edit</button>`}</td></tr>`).join('')}
   <tr style="font-weight:900;border-top:2px solid var(--border)"><td colspan="3">KABUUAN (${list.length})</td><td class="num">${fmt(list.reduce((s,r)=>s+(+r.basic_pay||0),0))}</td><td class="num">${fmt(list.reduce((s,r)=>s+(+r.ot_pay||0),0))}</td><td class="num">${fmt(list.reduce((s,r)=>s+(+r.holiday_pay||0),0))}</td><td class="num">${fmt(list.reduce((s,r)=>s+(+r.gross_pay||0),0))}</td><td class="num re">-${fmt(list.reduce((s,r)=>s+(+r.total_deduction||0),0))}</td><td class="num">${fmt(list.reduce((s,r)=>s+(+r.net_pay||0),0))}</td><td></td></tr></table></div>`;
 }
 // Re-print exactly what was saved (no re-saving, no recalculation).
@@ -6297,6 +6297,14 @@ function showPayslip(name,daysWorked,totalHours,otHours,basicPay,otPay,holidayPa
   document.getElementById('payslipModal').classList.add('open');
   psvRender();psvCheck();
 }
+// Open an already-saved payslip (from the saved list) straight in the edit form, with its stored values.
+function psEditSaved(id){
+  const r=psRows.find(x=>String(x.id)===String(id));if(!r||isLockedPeriod(r.period_end))return;
+  const p={emp_name:r.emp_name,period_start:r.period_start,period_end:r.period_end,custom_deduction_label:r.custom_deduction_label||null,source:r.source||'manual',generated_by:currentLoginEmp?.name||'Admin'};
+  ['days_worked','total_hours','ot_hours','basic_pay','ot_pay','holiday_pay','gross_pay','statutory_deduction','custom_deduction_amount','total_deduction','net_pay'].forEach(k=>p[k]=+r[k]||0);
+  psv={p,existing:r,state:'saved',editing:true,msg:''};
+  document.getElementById('payslipModal').classList.add('open');psvRender();
+}
 async function psvFind(p){
   const{data,error}=await sb.from('payroll_records').select('*').eq('emp_name',p.emp_name).eq('period_start',p.period_start).eq('period_end',p.period_end).order('created_at',{ascending:false}).limit(1);
   if(error)throw error;
@@ -6359,12 +6367,12 @@ function psvApply(){
   const v=psv,p={...v.p},num=id=>+document.getElementById(id).value;
   const days=num('psvDays'),ot=num('psvOT'),hol=num('psvHol'),ded=num('psvDed');
   if([days,ot,hol,ded].some(x=>!isFinite(x)||x<0)){showToast('Bawal ang negative o maling numero.');return;}
-  if(days<=0){showToast('Enter days worked.');return;}
+  if(days<=0&&!psvSame(days,p.days_worked)){showToast('Enter days worked.');return;}
   // Unchanged fields keep their computed amounts; changed ones use the same rates as Compute.
   if(!psvSame(days,p.days_worked)){p.basic_pay=days*dailyRateFor(p.period_start);p.total_hours=days*8;p.days_worked=days;}
   if(!psvSame(ot,p.ot_hours)){p.ot_pay=ot*otRateFor(p.period_start);p.ot_hours=ot;}
   p.holiday_pay=hol;
-  p.statutory_deduction=document.getElementById('psvStat').checked?TOTAL_DEDUCTIONS:0;
+  p.statutory_deduction=document.getElementById('psvStat').checked?(p.statutory_deduction>0?p.statutory_deduction:TOTAL_DEDUCTIONS):0;
   p.custom_deduction_label=document.getElementById('psvDedLabel').value.trim()||null;
   p.custom_deduction_amount=ded;
   p.gross_pay=p.basic_pay+p.ot_pay+p.holiday_pay;
