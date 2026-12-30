@@ -312,6 +312,7 @@ body.topDocked #callPick{top:56px!important;bottom:auto!important}
 .modal{background:#fff;border-radius:16px;padding:24px;width:360px;max-height:90vh;overflow-y:auto}
 .modal-title{font-size:15px;font-weight:800;margin-bottom:14px;text-align:center}
 .modal-btns{display:flex;gap:8px;margin-top:14px}
+.psv-slip{font-family:'Courier New',monospace;font-size:12px;border:1px solid #ddd;border-radius:8px;padding:14px}.psv-slip .c{text-align:center}.psv-slip .b{font-weight:900}.psv-slip .r{color:#c0392b}.psv-slip .row{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px dotted #eee}.psv-slip .divider{border-top:1px dashed #999;margin:10px 0}
 .mbtn{flex:1;padding:10px;border-radius:8px;border:none;font-size:13px;font-weight:700}
 .mbtn.primary{background:var(--red);color:#fff}
 .mbtn.secondary{background:#f0f0f0;color:var(--text)}
@@ -938,6 +939,7 @@ input[data-pin]{-webkit-text-security:disc;text-security:disc}
 </div>
 
 <!-- PAYMENT MODAL -->
+<div class="modal-overlay" id="payslipModal"><div class="modal" style="width:420px;max-width:96vw" id="payslipModalBody"></div></div>
 <div class="modal-overlay" id="receiptModal">
   <div class="modal" style="width:420px;max-width:98vw">
     <div class="receipt-header">
@@ -6030,7 +6032,7 @@ async function renderPayroll(){
 }
 
 // ══════ SAVED PAYSLIPS + 13TH MONTH PAY ══════
-// Every generated payslip is stored in payroll_records (see showPayslip). This view lists them per employee,
+// Every generated payslip is stored in payroll_records (see psvSave). This view lists them per employee,
 // lets the owner re-print / export them, encode older payslips made outside the POS, and computes
 // 13th month pay = total BASIC pay of the calendar year ÷ 12 (OT, holiday pay and deductions are not included).
 // A cut-off belongs to the year its END date falls in (Dec 26–Jan 10 counts for January).
@@ -6277,93 +6279,137 @@ function computeManualPayslip(start,end){
   showPayslip(name,daysWorked,totalHours,otHours,basicPay,otPay,holidayPay,grossPay,statutoryDed,totalDed,netPay,start,end,customDedLabel,customDedAmt,'manual');
 }
 
-function showPayslip(name,daysWorked,totalHours,otHours,basicPay,otPay,holidayPay,grossPay,statutoryDed,totalDed,netPay,start,end,customDedLabel,customDedAmt,source){
-  let dr=dailyRateFor(start);
-  // Open the window synchronously first (browsers block popups opened after an await).
-  const w=window.open('','_blank','width=420,height=650');
-  // Save this payslip permanently — this is what 13th month pay computation will read from
-  // later, so it must not depend only on the payslip window staying open.
-  const lockedPeriod=isLockedPeriod(end);
-  const render=()=>{
-  w.document.write(`<!DOCTYPE html><html><head><title>Payslip - ${name}</title>
-  <style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:'Courier New',monospace;font-size:12px;padding:24px;max-width:380px}
-  .c{text-align:center}.b{font-weight:900}.r{color:#c0392b}
-  .row{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px dotted #eee}
-  .divider{border-top:1px dashed #999;margin:10px 0}
-  @media print{button{display:none}}</style></head><body>
-  <div class="c b r" style="font-size:18px;letter-spacing:3px">ONIISAN</div>
-  <div class="c" style="font-size:11px">Tempura &amp; Japanese Food · SM Bicutan</div>
-  <div class="c b" style="margin:8px 0;font-size:14px">PAYSLIP</div>
-  <div class="divider"></div>
-  <div class="row"><span>Employee:</span><span class="b">${name}</span></div>
-  <div class="row"><span>Period:</span><span>${start} to ${end}</span></div>
-  <div class="row"><span>Daily Rate:</span><span>₱${dr}.00</span></div>
-  <div class="divider"></div>
-  <div class="b" style="margin:6px 0 4px">EARNINGS</div>
-  <div class="row"><span>Basic Pay (${daysWorked} days × ₱${dr})</span><span>₱${basicPay.toFixed(2)}</span></div>
-  ${otHours>0?`<div class="row"><span>OT Pay (${otHours} hrs approved)</span><span>₱${otPay.toFixed(2)}</span></div>`:''}
-  ${holidayPay>0?`<div class="row"><span>Holiday Pay</span><span>₱${holidayPay.toFixed(2)}</span></div>`:''}
-  <div class="row b"><span>GROSS PAY</span><span>₱${grossPay.toFixed(2)}</span></div>
-  <div class="divider"></div>
-  ${totalDed>0?`<div class="b" style="margin:6px 0 4px">DEDUCTIONS</div>
-  ${statutoryDed>0?`<div class="row"><span>SSS Contribution</span><span>₱450.00</span></div>
-  <div class="row"><span>PhilHealth</span><span>₱200.00</span></div>
-  <div class="row"><span>Pag-IBIG Fund</span><span>₱200.00</span></div>`:''}
-  ${customDedAmt>0?`<div class="row"><span>${customDedLabel||'Other Deduction'}</span><span>₱${customDedAmt.toFixed(2)}</span></div>`:''}
-  <div class="row b"><span>TOTAL DEDUCTIONS</span><span>₱${totalDed.toFixed(2)}</span></div>
-  <div class="divider"></div>`:''}
-  <div class="row b r" style="font-size:16px"><span>NET PAY</span><span>₱${netPay.toFixed(2)}</span></div>
-  <div class="divider"></div>
-  <div style="margin-top:40px">
-    <div class="row"><span>Prepared by:</span><span style="border-bottom:1px solid #000;min-width:150px">&nbsp;</span></div>
-    <div class="row" style="margin-top:16px"><span>Received by:</span><span style="border-bottom:1px solid #000;min-width:150px">&nbsp;</span></div>
-    <div class="row" style="margin-top:16px"><span>Date:</span><span style="border-bottom:1px solid #000;min-width:150px">&nbsp;</span></div>
-  </div>
-  <div class="c" style="margin-top:20px;font-size:9px;color:#888">Generated: ${new Date().toLocaleString('en-PH')}</div>
-  <button onclick="window.print()" style="width:100%;margin-top:16px;padding:10px;background:#c0392b;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">🖨️ Print Payslip</button>
-  </body></html>`);
-  w.document.close();
-  };
+// ══════ PAYSLIP REVIEW: SAVE / EDIT / EXIT ══════
+// Nothing is written until the user presses Save. Save reads the stored row back and compares it before
+// reporting success. payroll_records is what the 13th month computation reads.
+// Past periods (isLockedPeriod) that already have a saved record are shown as saved and can't be changed.
+let psv=null; // {p:payslip record, existing:saved row|null, state:'checking'|'draft'|'saving'|'saved'|'error', editing, msg}
+const psvMoney=v=>'₱'+(+v||0).toFixed(2);
+const psvSame=(a,b)=>Math.abs((+a||0)-(+b||0))<0.01;
 
-  if(!lockedPeriod){
-  (async()=>{
-    const rec={
-      emp_name:name,period_start:start,period_end:end,days_worked:daysWorked,
-      total_hours:+totalHours,ot_hours:otHours,basic_pay:basicPay,ot_pay:otPay,
-      holiday_pay:holidayPay,gross_pay:grossPay,statutory_deduction:statutoryDed,
-      custom_deduction_label:customDedLabel||null,custom_deduction_amount:customDedAmt||0,
-      total_deduction:totalDed,net_pay:netPay,source:source||'manual',
-      generated_by:currentLoginEmp?.name||'Admin'
-    };
-    // FIX: previously always INSERTed, so re-generating the same employee's payslip for the
-    // same period (e.g. after a rate correction) created duplicate records instead of
-    // replacing the old one — check for an existing record first and update it if found.
-    const{data:ex}=await sb.from('payroll_records').select('id').eq('emp_name',name).eq('period_start',start).eq('period_end',end).limit(1).then(r=>r).catch(()=>({data:null}));
-    let error;
-    if(ex&&ex.length){({error}=await sb.from('payroll_records').update(rec).eq('id',ex[0].id));}
-    else{({error}=await sb.from('payroll_records').insert([rec]));}
-    if(!error)showToast('✅ Na-save ang payslip para sa 13th month pay records');
-    else showToast('⚠️ Hindi na-save ang payslip record: '+error.message);
-  })();
-    render();
-  }else{
-    // 🔒 PAST PERIOD (before Sept 26, 2026): never overwrite what is already saved/paid.
-    (async()=>{
-      try{
-        const{data:ex}=await sb.from('payroll_records').select('*').eq('emp_name',name).eq('period_start',start).eq('period_end',end).limit(1);
-        if(ex&&ex.length){
-          // (nothing is written; the saved record stays exactly as it is)
-          showToast('🔒 Naka-lock ang nakaraang payroll — hindi binago ang naka-save na record.');
-        }else{
-          const rec={emp_name:name,period_start:start,period_end:end,days_worked:daysWorked,total_hours:+totalHours,ot_hours:otHours,basic_pay:basicPay,ot_pay:otPay,holiday_pay:holidayPay,gross_pay:grossPay,statutory_deduction:statutoryDed,custom_deduction_label:customDedLabel||null,custom_deduction_amount:customDedAmt||0,total_deduction:totalDed,net_pay:netPay,source:source||'manual',generated_by:currentLoginEmp?.name||'Admin'};
-          const{error}=await sb.from('payroll_records').insert([rec]);
-          if(!error)showToast('✅ Na-save ang payslip para sa 13th month pay records');
-          else showToast('⚠️ Hindi na-save ang payslip record: '+error.message);
-        }
-      }catch(e){ showToast('⚠️ Hindi ma-check ang naka-save na payroll — walang binago.'); }
-      render();
-    })();
+function showPayslip(name,daysWorked,totalHours,otHours,basicPay,otPay,holidayPay,grossPay,statutoryDed,totalDed,netPay,start,end,customDedLabel,customDedAmt,source){
+  psv={p:{emp_name:name,period_start:start,period_end:end,days_worked:daysWorked,
+    total_hours:+totalHours,ot_hours:+otHours,basic_pay:basicPay,ot_pay:otPay,
+    holiday_pay:holidayPay,gross_pay:grossPay,statutory_deduction:statutoryDed,
+    custom_deduction_label:customDedLabel||null,custom_deduction_amount:customDedAmt||0,
+    total_deduction:totalDed,net_pay:netPay,source:source||'manual',
+    generated_by:currentLoginEmp?.name||'Admin'},existing:null,state:'checking',editing:false,msg:''};
+  document.getElementById('payslipModal').classList.add('open');
+  psvRender();psvCheck();
+}
+async function psvFind(p){
+  const{data,error}=await sb.from('payroll_records').select('*').eq('emp_name',p.emp_name).eq('period_start',p.period_start).eq('period_end',p.period_end).order('created_at',{ascending:false}).limit(1);
+  if(error)throw error;
+  return data&&data[0]||null;
+}
+async function psvCheck(){
+  const v=psv;v.state='checking';v.msg='';psvRender();
+  try{
+    v.existing=await psvFind(v.p);
+    if(v.existing&&isLockedPeriod(v.p.period_end)){v.p={...v.existing};v.state='saved';v.locked=true;}
+    else v.state='draft';
+  }catch(e){v.state='error';v.msg='Hindi ma-check ang database. I-check ang internet, tapos subukan ulit.';}
+  if(psv===v)psvRender();
+}
+function psvBody(p){
+  const row=(a,b,c='')=>`<div class="row ${c}"><span>${a}</span><span>${b}</span></div>`;
+  const dr=dailyRateFor(p.period_start),stat=+p.statutory_deduction||0,cust=+p.custom_deduction_amount||0;
+  return `<div class="c b r" style="font-size:18px;letter-spacing:3px">ONIISAN</div>
+  <div class="c" style="font-size:11px">Tempura &amp; Japanese Food · SM Bicutan</div>
+  <div class="c b" style="margin:8px 0;font-size:14px">PAYSLIP</div><div class="divider"></div>
+  ${row('Employee:',`<b>${psEsc(p.emp_name)}</b>`)}${row('Period:',p.period_start+' to '+p.period_end)}${row('Daily Rate:',psvMoney(dr))}
+  <div class="divider"></div><div class="b" style="margin:6px 0 4px">EARNINGS</div>
+  ${row(`Basic Pay (${+p.days_worked||0} days)`,psvMoney(p.basic_pay))}
+  ${+p.ot_pay>0?row(`OT Pay (${+p.ot_hours||0} hrs approved)`,psvMoney(p.ot_pay)):''}
+  ${+p.holiday_pay>0?row('Holiday Pay',psvMoney(p.holiday_pay)):''}
+  ${row('GROSS PAY',psvMoney(p.gross_pay),'b')}<div class="divider"></div>
+  ${+p.total_deduction>0?`<div class="b" style="margin:6px 0 4px">DEDUCTIONS</div>
+  ${psvSame(stat,TOTAL_DEDUCTIONS)?row('SSS Contribution','₱450.00')+row('PhilHealth','₱200.00')+row('Pag-IBIG Fund','₱200.00'):stat>0?row('SSS / PhilHealth / Pag-IBIG',psvMoney(stat)):''}
+  ${cust>0?row(psEsc(p.custom_deduction_label||'Other Deduction'),psvMoney(cust)):''}
+  ${row('TOTAL DEDUCTIONS',psvMoney(p.total_deduction),'b')}<div class="divider"></div>`:''}
+  <div class="row b r" style="font-size:16px"><span>NET PAY</span><span>${psvMoney(p.net_pay)}</span></div>`;
+}
+function psvRender(){
+  const v=psv;if(!v)return;const p=v.p,el=document.getElementById('payslipModalBody');
+  const btn=(txt,fn,bg,dis)=>`<button onclick="${fn}" ${dis?'disabled':''} style="flex:1;padding:12px 8px;background:${bg};color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:800;cursor:pointer;${dis?'opacity:.5':''}">${txt}</button>`;
+  const note=(txt,bg,col)=>`<div style="background:${bg};color:${col};border-radius:8px;padding:9px 12px;font-size:12px;font-weight:700;margin-bottom:12px">${txt}</div>`;
+  if(v.editing){
+    const f=(id,l,val,t='number')=>`<div style="margin-bottom:9px"><div class="input-label">${l}</div><input class="inp" id="${id}" type="${t}" ${t==='number'?'min="0" step="any"':''} value="${psEsc(val)}"/></div>`;
+    el.innerHTML=`<div class="modal-title">✏️ Edit Payslip — ${psEsc(p.emp_name)}</div>
+    ${f('psvDays','Days Worked',+p.days_worked||0)}${f('psvOT','OT Hours',+p.ot_hours||0)}${f('psvHol','Holiday Pay (₱)',+p.holiday_pay||0)}
+    <label style="display:flex;gap:8px;align-items:center;font-size:12px;font-weight:700;margin:4px 0 10px"><input type="checkbox" id="psvStat" ${+p.statutory_deduction>0?'checked':''}/> Ibawas ang SSS / PhilHealth / Pag-IBIG (₱${TOTAL_DEDUCTIONS})</label>
+    ${f('psvDedLabel','Custom Deduction Label',p.custom_deduction_label||'','text')}${f('psvDed','Custom Deduction (₱)',+p.custom_deduction_amount||0)}
+    <div class="modal-btns">${btn('✔️ I-apply','psvApply()','var(--blue)')}${btn('↩️ Bumalik','psv.editing=false;psvRender()','#888')}</div>`;
+    return;
   }
+  let n='';
+  if(v.state==='checking')n=note('Chine-check ang database...','#f2f2f2','#666');
+  else if(v.state==='saving')n=note('Sinasave...','#f2f2f2','#666');
+  else if(v.state==='error')n=note('⚠️ HINDI NA-SAVE. '+psEsc(v.msg),'var(--red-light)','var(--red)');
+  else if(v.locked)n=note('🔒 Naka-lock ang period na ito. Ito ang naka-save na record at hindi ito mababago.','var(--gold-light)','#8a5a00');
+  else if(v.state==='saved')n=note('✅ NA-SAVE at na-verify sa database.','var(--green-light)','var(--green)');
+  else n=note('📝 HINDI PA NAKA-SAVE. I-check muna, tapos pindutin ang Save.'+(v.existing?`<br>May naka-save nang payslip sa cut-off na ito (Net ${psvMoney(v.existing.net_pay)}). Papalitan ito kapag nag-Save.`:''),'var(--gold-light)','#8a5a00');
+  const busy=v.state==='checking'||v.state==='saving';
+  el.innerHTML=n+`<div class="psv-slip">${psvBody(p)}</div><div class="modal-btns">${v.state==='saved'
+    ?btn('🖨️ Print','psvPrint()','var(--red)')+(v.locked?'':btn('✏️ Edit','psvEdit()','var(--blue)'))+btn('✖ Exit','psvExit()','#888')
+    :btn('💾 Save','psvSave()','var(--green)',busy)+btn('✏️ Edit','psvEdit()','var(--blue)',busy)+btn('✖ Exit','psvExit()','#888',v.state==='saving')}</div>`;
+}
+function psvEdit(){if(!psv||psv.locked)return;psv.editing=true;psvRender();}
+function psvApply(){
+  const v=psv,p={...v.p},num=id=>+document.getElementById(id).value;
+  const days=num('psvDays'),ot=num('psvOT'),hol=num('psvHol'),ded=num('psvDed');
+  if([days,ot,hol,ded].some(x=>!isFinite(x)||x<0)){showToast('Bawal ang negative o maling numero.');return;}
+  if(days<=0){showToast('Enter days worked.');return;}
+  // Unchanged fields keep their computed amounts; changed ones use the same rates as Compute.
+  if(!psvSame(days,p.days_worked)){p.basic_pay=days*dailyRateFor(p.period_start);p.total_hours=days*8;p.days_worked=days;}
+  if(!psvSame(ot,p.ot_hours)){p.ot_pay=ot*otRateFor(p.period_start);p.ot_hours=ot;}
+  p.holiday_pay=hol;
+  p.statutory_deduction=document.getElementById('psvStat').checked?TOTAL_DEDUCTIONS:0;
+  p.custom_deduction_label=document.getElementById('psvDedLabel').value.trim()||null;
+  p.custom_deduction_amount=ded;
+  p.gross_pay=p.basic_pay+p.ot_pay+p.holiday_pay;
+  p.total_deduction=p.statutory_deduction+ded;
+  p.net_pay=p.gross_pay-p.total_deduction;
+  v.p=p;v.editing=false;v.state='draft';psvRender();
+}
+async function psvSave(){
+  const v=psv;if(!v||v.locked||v.state==='saving'||v.state==='checking')return;
+  v.state='saving';psvRender();
+  try{
+    const ex=await psvFind(v.p); // if this check fails we stop, so no duplicate is ever inserted
+    if(ex&&isLockedPeriod(v.p.period_end))throw new Error('Naka-lock ang period na ito at may naka-save na.');
+    // Someone saved or changed this payslip after it was opened: show that before replacing it.
+    if(ex&&(!v.existing||v.existing.id!==ex.id||!psvSame(v.existing.net_pay,ex.net_pay))){
+      v.existing=ex;v.state='draft';psvRender();showToast('⚠️ May bagong naka-save na payslip. I-check muna, tapos Save ulit.');return;
+    }
+    const q=ex?sb.from('payroll_records').update(v.p).eq('id',ex.id):sb.from('payroll_records').insert([v.p]);
+    const{data,error}=await q.select('id');
+    if(error)throw error;
+    if(!data||!data.length)throw new Error('Walang naisulat sa database.');
+    const{data:row,error:e2}=await sb.from('payroll_records').select('*').eq('id',data[0].id).single();
+    if(e2)throw new Error('Hindi ma-verify ang na-save. Pindutin ulit ang Save.');
+    const nums=['days_worked','ot_hours','basic_pay','ot_pay','holiday_pay','gross_pay','statutory_deduction','custom_deduction_amount','total_deduction','net_pay'];
+    if(row.emp_name!==v.p.emp_name||nums.some(k=>!psvSame(row[k],v.p[k])))throw new Error('Hindi tugma ang nasa database. Pindutin ulit ang Save.');
+    v.existing=row;v.state='saved';
+    showToast('✅ Na-save ang payslip ni '+v.p.emp_name);
+    if(psTab!=='add'&&document.getElementById('psHistBody'))renderPayslipHistory();
+  }catch(e){v.state='error';v.msg=e.message||'I-check ang internet.';}
+  if(psv===v)psvRender();
+}
+function psvExit(){
+  if(psv&&psv.state==='saving')return;
+  if(psv&&psv.state!=='saved'&&!confirm('Hindi pa naka-save ang payslip na ito. Lumabas nang hindi sine-save?'))return;
+  psv=null;document.getElementById('payslipModal').classList.remove('open');
+}
+function psvPrint(){
+  if(!psv||psv.state!=='saved')return;
+  const w=window.open('','_blank','width=420,height=650');
+  if(!w){showToast('Naka-block ang pop-up. I-allow ito para makapag-print.');return;}
+  const sig=l=>`<div class="row" style="margin-top:16px"><span>${l}</span><span style="border-bottom:1px solid #000;min-width:150px">&nbsp;</span></div>`;
+  w.document.write(`<!DOCTYPE html><html><head><title>Payslip - ${psEsc(psv.p.emp_name)}</title><style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:'Courier New',monospace;font-size:12px;padding:24px;max-width:380px}.c{text-align:center}.b{font-weight:900}.r{color:#c0392b}.row{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px dotted #eee}.divider{border-top:1px dashed #999;margin:10px 0}@media print{button{display:none}}</style></head><body>${psvBody(psv.p)}<div class="divider"></div><div style="margin-top:40px">${sig('Prepared by:')}${sig('Received by:')}${sig('Date:')}</div>
+  <div class="c" style="margin-top:20px;font-size:9px;color:#888">Generated: ${new Date().toLocaleString('en-PH')}</div>
+  <button onclick="window.print()" style="width:100%;margin-top:16px;padding:10px;background:#c0392b;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">🖨️ Print Payslip</button></body></html>`);
+  w.document.close();
 }
 
 async function loadOTApprovals(){
