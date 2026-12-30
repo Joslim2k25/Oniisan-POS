@@ -2,6 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"/>
+<link rel="manifest" href="/manifest.webmanifest"/>
+<meta name="theme-color" content="#c0392b"/>
+<link rel="apple-touch-icon" href="/img/pos-icon-192.png"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>Oniisan Tempura POS — SM Bicutan</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -8561,7 +8566,7 @@ async function topUpOrBlock(){
     if(!orStorageWorks())return;           // cannot keep a reserve here: do not waste numbers
     const blk=LS.get('or_block',[]);
     if(blk.length>0)return;                // reserve still available: nothing to do
-    const{data,error}=await sb.rpc('reserve_or_numbers',{p_count:3});
+    const{data,error}=await sb.rpc('reserve_or_numbers',{p_count:20}); // offline reserve: up to 20 sales without internet
     if(!error&&data&&data.first){for(let i=0;i<data.count;i++)blk.push(data.first+i);LS.set('or_block',blk);}
   }catch(e){}
 }
@@ -10035,5 +10040,14 @@ async function onlineOrderCharged(txn){
  document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll('input[data-pin],input[type=password]').forEach(lock));
  window.addEventListener('pagehide',()=>document.querySelectorAll('input[data-pin],input[type=password]').forEach(el=>el.value=''));})();
 </script>
+<script>
+// Installable app + works without internet (see /sw.js). Saves a copy of this page and its libraries on the tablet.
+if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js').catch(e=>console.warn('sw',e));});}
+let __installEvt=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();__installEvt=e;const b=document.getElementById('installAppBtn');if(b)b.style.display='inline-flex';});
+window.addEventListener('appinstalled',()=>{const b=document.getElementById('installAppBtn');if(b)b.style.display='none';try{showToast('✅ Na-install na ang Oniisan POS sa tablet.');}catch(e){}});
+async function installApp(){if(!__installEvt){alert('Sa Chrome: pindutin ang ⋮ (itaas na kanan) › "Install app" o "Add to Home screen".');return;}__installEvt.prompt();try{await __installEvt.userChoice;}catch(e){}__installEvt=null;const b=document.getElementById('installAppBtn');if(b)b.style.display='none';}
+</script>
+<button id="installAppBtn" onclick="installApp()" style="display:none;position:fixed;left:12px;bottom:12px;z-index:900;align-items:center;gap:6px;background:#1a1a2e;color:#fff;border:2px solid #fff;border-radius:20px;padding:10px 14px;font-weight:800;font-size:13px;box-shadow:0 2px 10px rgba(0,0,0,.3);cursor:pointer">📲 I-install ang POS</button>
 </body>
 </html>
