@@ -6361,7 +6361,8 @@ function psvRender(){
     const f=(id,l,val,t='number')=>`<div style="margin-bottom:9px"><div class="input-label">${l}</div><input class="inp" id="${id}" type="${t}" ${t==='number'?'min="0" step="any"':''} value="${psEsc(val)}"/></div>`;
     el.innerHTML=`<div class="modal-title">✏️ Edit Payslip — ${psEsc(p.emp_name)}</div>
     ${f('psvDays','Days Worked',+p.days_worked||0)}${f('psvOT','OT Hours',+p.ot_hours||0)}${f('psvHol','Holiday Pay (₱)',+p.holiday_pay||0)}
-    <label style="display:flex;gap:8px;align-items:center;font-size:12px;font-weight:700;margin:4px 0 10px"><input type="checkbox" id="psvStat" ${+p.statutory_deduction>0?'checked':''}/> Ibawas ang SSS / PhilHealth / Pag-IBIG (₱${TOTAL_DEDUCTIONS})</label>
+    ${f('psvStat','Benefits: SSS + PhilHealth + Pag-IBIG (₱, kabuuan)',+p.statutory_deduction||0)}
+    <div style="display:flex;gap:6px;margin:-3px 0 10px"><button class="btn-sm" type="button" onclick="document.getElementById('psvStat').value=${TOTAL_DEDUCTIONS}">Ilagay ang ₱${TOTAL_DEDUCTIONS}</button><button class="btn-sm" type="button" onclick="document.getElementById('psvStat').value=0">Walang bawas (₱0)</button></div>
     ${f('psvDedLabel','Custom Deduction Label',p.custom_deduction_label||'','text')}${f('psvDed','Custom Deduction (₱)',+p.custom_deduction_amount||0)}
     <div class="modal-btns">${btn('✔️ I-apply','psvApply()','var(--blue)')}${btn('↩️ Bumalik','psv.editing=false;psvRender()','#888')}</div>`;
     return;
@@ -6381,14 +6382,14 @@ function psvRender(){
 function psvEdit(){if(!psv||psv.locked)return;psv.editing=true;psvRender();}
 function psvApply(){
   const v=psv,p={...v.p},num=id=>+document.getElementById(id).value;
-  const days=num('psvDays'),ot=num('psvOT'),hol=num('psvHol'),ded=num('psvDed');
-  if([days,ot,hol,ded].some(x=>!isFinite(x)||x<0)){showToast('Bawal ang negative o maling numero.');return;}
+  const days=num('psvDays'),ot=num('psvOT'),hol=num('psvHol'),ded=num('psvDed'),stat=num('psvStat');
+  if([days,ot,hol,ded,stat].some(x=>!isFinite(x)||x<0)){showToast('Bawal ang negative o maling numero.');return;}
   if(days<=0&&!psvSame(days,p.days_worked)){showToast('Enter days worked.');return;}
   // Unchanged fields keep their computed amounts; changed ones use the same rates as Compute.
   if(!psvSame(days,p.days_worked)){p.basic_pay=days*dailyRateFor(p.period_start);p.total_hours=days*8;p.days_worked=days;}
   if(!psvSame(ot,p.ot_hours)){p.ot_pay=ot*otRateFor(p.period_start);p.ot_hours=ot;}
   p.holiday_pay=hol;
-  p.statutory_deduction=document.getElementById('psvStat').checked?(p.statutory_deduction>0?p.statutory_deduction:TOTAL_DEDUCTIONS):0;
+  p.statutory_deduction=stat;
   p.custom_deduction_label=document.getElementById('psvDedLabel').value.trim()||null;
   p.custom_deduction_amount=ded;
   p.gross_pay=p.basic_pay+p.ot_pay+p.holiday_pay;
