@@ -5970,6 +5970,7 @@ async function renderPayroll(){
     <strong>OT Rate:</strong> ₱${otRateFor(selStart).toFixed(2)}/hr (w/ approval) &nbsp;|&nbsp;
     <strong>Deductions:</strong> SSS ₱450 + PhilHealth ₱200 + Pag-IBIG ₱200 = ₱850 (every 30th)
   </div>
+  <div class="card" style="margin-bottom:14px" id="psStatusCard" data-start="${selStart}" data-end="${selEnd}"></div>
   <div id="payrollTable"><div style="text-align:center;padding:30px;color:#ccc;background:#fff;border-radius:10px">Click 🔄 Compute to generate payroll for this period</div></div>
   <div class="card" style="margin-top:14px">
     <div class="card-title"><div class="red-bar"></div>Manual Payroll Entry</div>
@@ -6029,6 +6030,21 @@ async function renderPayroll(){
   </div>`;
   loadOTApprovals();
   renderPayslipHistory();
+  psRenderStatus();
+}
+// Which employees already have a saved payslip for the selected cut-off. Read from the database, refreshed after every Save.
+async function psRenderStatus(){
+  const el=document.getElementById('psStatusCard');if(!el)return;
+  const{start,end}=el.dataset,title=t=>`<div class="card-title"><div class="red-bar"></div>Payslip ng cut-off na ito: ${start} to ${end}${t}</div>`;
+  if(!el.innerHTML)el.innerHTML=title('')+'<div style="color:#999;font-size:12px">Chine-check...</div>';
+  let rows=null;
+  try{const{data,error}=await sb.from('payroll_records').select('*').eq('period_start',start).eq('period_end',end);if(!error)rows=data||[];}catch(e){}
+  if(!el.isConnected)return;
+  if(!rows){el.innerHTML=title('')+'<div style="color:var(--red);font-weight:700;font-size:12px">Hindi ma-check kung alin ang naka-save. I-check ang internet. <button class="btn-sm" onclick="psRenderStatus()">Subukan ulit</button></div>';return;}
+  const saved={};rows.forEach(x=>{saved[x.emp_name]=x;});
+  const names=[...new Set([...Object.keys(saved),...employees.map(e=>e.name)])].sort((a,b)=>!!saved[b]-!!saved[a]||a.localeCompare(b));
+  el.innerHTML=title(` (${Object.keys(saved).length} naka-save)`)+`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px">${names.map(n=>{const x=saved[n];
+    return `<div data-ps-status="${x?'saved':'none'}" style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:9px 12px;border-radius:8px;font-size:12px;background:${x?'var(--green-light)':'#f6f6f6'};color:${x?'var(--green)':'#777'}"><span style="font-weight:700">${psEsc(n)}</span><span style="text-align:right;font-weight:800;white-space:nowrap">${x?'✅ Naka-save<br>'+fmt(x.net_pay):'❌ Hindi pa'}</span></div>`;}).join('')}</div>`;
 }
 
 // ══════ SAVED PAYSLIPS + 13TH MONTH PAY ══════
@@ -6400,6 +6416,7 @@ async function psvSave(){
     if(row.emp_name!==v.p.emp_name||nums.some(k=>!psvSame(row[k],v.p[k])))throw new Error('Hindi tugma ang nasa database. Pindutin ulit ang Save.');
     v.existing=row;v.state='saved';
     showToast('✅ Na-save ang payslip ni '+v.p.emp_name);
+    psRenderStatus();
     if(psTab!=='add'&&document.getElementById('psHistBody'))renderPayslipHistory();
   }catch(e){v.state='error';v.msg=e.message||'I-check ang internet.';}
   if(psv===v)psvRender();
